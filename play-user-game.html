@@ -54,13 +54,13 @@
   }
 </style>
 <script src="./vendor/peerjs.min.js"></script>
-<script src="./orb-wars-net.js?v=20261227h"></script>
-<script src="./ug-account.js?v=20261227h"></script>
+<script src="./orb-wars-net.js?v=20261227i"></script>
+<script src="./ug-account.js?v=20261227i"></script>
 </head>
 <body>
 <header class="bar">
   <div class="bar-l">
-    <a class="btn" href="./index.html?v=20261227h">&larr; UltimateGames</a>
+    <a class="btn" href="./index.html?v=20261227i">&larr; UltimateGames</a>
     <span class="gtitle" id="g-title">Loading User Game...</span>
     <span class="creator" id="g-creator"></span>
     <button class="btn fol" id="btn-follow" type="button" style="display:none">+ Follow</button>
@@ -84,7 +84,7 @@
     <div>
       <h2 style="color:#fff;margin:0 0 8px">Game Not Found</h2>
       <p>This user-made game may still be syncing or was deleted.</p>
-      <a class="btn" href="./index.html?v=20261227h">&larr; Back to UltimateGames</a>
+      <a class="btn" href="./index.html?v=20261227i">&larr; Back to UltimateGames</a>
     </div>
   </div>
 </div>
@@ -100,6 +100,7 @@
   let loadedHtml = null;
   let loadedSaveT = 0;
   let hasLocalWrite = false;
+  let accountReady = false;
   let playCounted = false;
   let curGame = null;
   let saveFlashTimer = null;
@@ -131,7 +132,7 @@
       const s = localStorage.getItem('ug_ugame_ls_v1_' + gameId);
       if (s) ls = JSON.parse(s) || {};
     } catch (_) {}
-    return { ls, ss: {}, ck: {}, hash: '', t: Object.keys(ls).length ? 1 : 0, source: 'local' };
+    return { ls, ss: {}, ck: {}, hash: '', wname: '', t: Object.keys(ls).length ? 1 : 0, source: 'local' };
   }
 
   function buildSafeShim(gameId, initialSave) {
@@ -139,7 +140,8 @@
       ls: (initialSave && initialSave.ls) || {},
       ss: (initialSave && initialSave.ss) || {},
       ck: (initialSave && initialSave.ck) || {},
-      hash: (initialSave && initialSave.hash) || ''
+      hash: (initialSave && initialSave.hash) || '',
+      wname: (initialSave && initialSave.wname) || ''
     }).replace(/</g, '\\u003c');
     const safeId = JSON.stringify(String(gameId || ''));
     return `<script>(function(){
@@ -148,25 +150,25 @@
       const ssData = Object.assign(Object.create(null), INIT.ss || {});
       const ckData = Object.assign(Object.create(null), INIT.ck || {});
       let curHash = typeof INIT.hash === 'string' ? INIT.hash : '';
-      let syncTimer = null;
+      let curWName = typeof INIT.wname === 'string' ? INIT.wname : '';
+      if (curWName) { try { window.name = curWName; } catch(_) {} }
 
+      // Always post synchronously so refreshing the page even 1ms later never loses progress
       function postSave(immediate){
-        if (syncTimer) { clearTimeout(syncTimer); syncTimer = null; }
-        const send = () => {
-          try {
-            parent.postMessage({
-              __ugGameSave: true,
-              gid: ${safeId},
-              ls: Object.assign({}, lsData),
-              ss: Object.assign({}, ssData),
-              ck: Object.assign({}, ckData),
-              hash: curHash,
-              immediate: !!immediate
-            }, '*');
-          } catch(_) {}
-        };
-        if (immediate) send();
-        else syncTimer = setTimeout(send, 120);
+        try {
+          const wn = (typeof window.name === 'string' && window.name.length <= 50000) ? window.name : curWName;
+          curWName = wn;
+          parent.postMessage({
+            __ugGameSave: true,
+            gid: ${safeId},
+            ls: Object.assign({}, lsData),
+            ss: Object.assign({}, ssData),
+            ck: Object.assign({}, ckData),
+            hash: curHash,
+            wname: curWName,
+            immediate: !!immediate
+          }, '*');
+        } catch(_) {}
       }
 
       function mkStore(d){
@@ -219,15 +221,31 @@
         } catch(__) {}
       }
 
+      // Restore hash before attaching hashchange listener so initial restore does not count as a new write
+      let restoringHash = false;
       if (curHash && curHash.startsWith('#')) {
+        restoringHash = true;
         try { if (location.hash !== curHash) location.hash = curHash; } catch(_) {}
+        setTimeout(() => { restoringHash = false; }, 50);
       }
       window.addEventListener('hashchange', () => {
+        if (restoringHash) return;
         try {
-          curHash = location.hash || '';
-          postSave(false);
+          const nextH = location.hash || '';
+          if (nextH !== curHash) {
+            curHash = nextH;
+            postSave(false);
+          }
         } catch(_) {}
       });
+      setInterval(() => {
+        try {
+          if (typeof window.name === 'string' && window.name !== curWName && window.name.length <= 50000) {
+            curWName = window.name;
+            postSave(false);
+          }
+        } catch(_) {}
+      }, 1500);
       window.addEventListener('pagehide', () => postSave(true));
       window.addEventListener('beforeunload', () => postSave(true));
       document.addEventListener('visibilitychange', () => {
@@ -242,7 +260,7 @@
   function wrapUserGameHtml(rawHtml, gameId) {
     const saved = getSavedState(gameId);
     loadedSaveT = saved.t || 0;
-    const hasData = (saved.ls && Object.keys(saved.ls).length) || (saved.ss && Object.keys(saved.ss).length) || (saved.ck && Object.keys(saved.ck).length) || !!saved.hash;
+    const hasData = (saved.ls && Object.keys(saved.ls).length) || (saved.ss && Object.keys(saved.ss).length) || (saved.ck && Object.keys(saved.ck).length) || !!saved.hash || !!saved.wname;
     if (hasData) {
       const signedIn = !!(window.UGAccount && UGAccount.getState && UGAccount.getState().signedIn);
       showSaveStatus(signedIn ? '💾 Resumed (Synced)' : '💾 Resumed', '#00e5ff');
@@ -261,7 +279,7 @@
     if (!m || m.gid !== gid) return;
     if (m.__ugGameSave) {
       hasLocalWrite = true;
-      const payload = { ls: m.ls || {}, ss: m.ss || {}, ck: m.ck || {}, hash: m.hash || '' };
+      const payload = { ls: m.ls || {}, ss: m.ss || {}, ck: m.ck || {}, hash: m.hash || '', wname: m.wname || '' };
       if (window.UGAccount && UGAccount.saveUserGameProgress) {
         UGAccount.saveUserGameProgress(gid, payload, !!m.immediate);
         const signedIn = !!(UGAccount.getState && UGAccount.getState().signedIn);
@@ -278,7 +296,7 @@
     if (m.__ugGameLS && typeof m.data === 'object') {
       hasLocalWrite = true;
       if (window.UGAccount && UGAccount.saveUserGameProgress) {
-        UGAccount.saveUserGameProgress(gid, { ls: m.data, ss: {}, ck: {}, hash: '' }, false);
+        UGAccount.saveUserGameProgress(gid, { ls: m.data, ss: {}, ck: {}, hash: '', wname: '' }, false);
       }
     }
   });
@@ -368,7 +386,7 @@
     }
 
     const nextHtml = g.html || '<!DOCTYPE html><body>Empty game</body>';
-    if (loadedHtml !== nextHtml) {
+    if (accountReady && loadedHtml !== nextHtml) {
       loadedHtml = nextHtml;
       frame.srcdoc = wrapUserGameHtml(nextHtml, g.id);
     }
@@ -407,6 +425,17 @@
   }, 4500);
 
   if (window.UGAccount) {
+    const markReady = () => {
+      if (accountReady) return;
+      accountReady = true;
+      renderMeta();
+    };
+    setTimeout(markReady, 300);
+    if (UGAccount.init) {
+      UGAccount.init().then(markReady, markReady);
+    } else {
+      markReady();
+    }
     UGAccount.onChange(renderMeta);
     UGAccount.onPlaysChange(renderMeta);
     UGAccount.onFollowsChange(renderMeta);

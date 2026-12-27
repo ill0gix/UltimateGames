@@ -2514,10 +2514,10 @@
   const userGameSaveTimers = new Map();
 
   function saveUidKey() {
-    return (state.signedIn && state.uid) ? state.uid : 'guest';
+    return (state.user && state.uid) ? state.uid : 'guest';
   }
-  function saveLocalKey(gid) {
-    return 'ug_ugame_save_v2_' + saveUidKey() + '_' + String(gid || '');
+  function saveLocalKey(gid, uidOverride) {
+    return 'ug_ugame_save_v2_' + (uidOverride || saveUidKey()) + '_' + String(gid || '');
   }
   function notifyUserGameSaves(gid) {
     userGameSaveListeners.forEach(fn => { try { fn(gid); } catch (_) {} });
@@ -2543,39 +2543,60 @@
     const ss = (raw.ss && typeof raw.ss === 'object') ? raw.ss : {};
     const ck = (raw.ck && typeof raw.ck === 'object') ? raw.ck : {};
     const hash = typeof raw.hash === 'string' ? raw.hash : '';
+    const wname = typeof raw.wname === 'string' ? raw.wname : '';
     const t = +raw.t || 0;
-    return { ls, ss, ck, hash, t };
+    return { ls, ss, ck, hash, wname, t };
+  }
+  function hasSaveContent(s) {
+    if (!s) return false;
+    return !!(
+      (s.ls && Object.keys(s.ls).length) ||
+      (s.ss && Object.keys(s.ss).length) ||
+      (s.ck && Object.keys(s.ck).length) ||
+      s.hash ||
+      s.wname
+    );
   }
   function getUserGameSave(gid) {
     const id = String(gid || '');
-    if (!id) return { ls: {}, ss: {}, ck: {}, hash: '', t: 0, source: 'empty' };
+    if (!id) return { ls: {}, ss: {}, ck: {}, hash: '', wname: '', t: 0, source: 'empty' };
     let localSave = null;
     try {
       const raw = localStorage.getItem(saveLocalKey(id));
       if (raw) localSave = normalizeSaveObj(JSON.parse(raw));
     } catch (_) {}
+    // If signed in and no account-scoped local save yet, check guest save so progress before signing in isn't lost
+    if (!hasSaveContent(localSave) && state.user && state.uid) {
+      try {
+        const guestRaw = localStorage.getItem(saveLocalKey(id, 'guest'));
+        if (guestRaw) {
+          const gNorm = normalizeSaveObj(JSON.parse(guestRaw));
+          if (hasSaveContent(gNorm)) localSave = gNorm;
+        }
+      } catch (_) {}
+    }
     // Fallback migration from legacy v1 localStorage-only key
-    if (!localSave) {
+    if (!hasSaveContent(localSave)) {
       try {
         const legacy = localStorage.getItem('ug_ugame_ls_v1_' + id);
         if (legacy) {
           const parsed = JSON.parse(legacy);
           if (parsed && typeof parsed === 'object' && Object.keys(parsed).length) {
-            localSave = { ls: parsed, ss: {}, ck: {}, hash: '', t: 1 };
+            localSave = { ls: parsed, ss: {}, ck: {}, hash: '', wname: '', t: 1 };
           }
         }
       } catch (_) {}
     }
     let cloudSave = null;
-    if (state.signedIn && state.uid) {
+    if (state.user && state.uid) {
       const doc = userGameSaveDocs[state.uid + '__' + id];
       if (doc && !doc._deleted) cloudSave = normalizeSaveObj(doc);
     }
-    if (cloudSave && (!localSave || cloudSave.t > localSave.t)) {
+    if (cloudSave && hasSaveContent(cloudSave) && (!localSave || cloudSave.t > localSave.t)) {
       return Object.assign({}, cloudSave, { source: 'cloud' });
     }
-    if (localSave) return Object.assign({}, localSave, { source: 'local' });
-    return { ls: {}, ss: {}, ck: {}, hash: '', t: 0, source: 'empty' };
+    if (localSave && hasSaveContent(localSave)) return Object.assign({}, localSave, { source: 'local' });
+    return { ls: {}, ss: {}, ck: {}, hash: '', wname: '', t: 0, source: 'empty' };
   }
   function saveUserGameProgress(gid, payload, immediate) {
     const id = String(gid || '');
@@ -2587,14 +2608,14 @@
       txt = JSON.stringify(norm);
     } catch (_) { return false; }
     if (txt.length > 180000) return false;
+    // Always write synchronously to localStorage so an instant page refresh never loses progress
     try { localStorage.setItem(saveLocalKey(id), txt); } catch (_) {}
-    // Also mirror ls to legacy key for backwards compatibility
     try {
       const lsTxt = JSON.stringify(norm.ls || {});
       if (lsTxt.length <= 180000) localStorage.setItem('ug_ugame_ls_v1_' + id, lsTxt);
     } catch (_) {}
 
-    if (state.signedIn && state.uid && db) {
+    if (state.user && state.uid && db) {
       const uid = state.uid;
       const docId = uid + '__' + id;
       const doc = Object.assign({ id: docId, uid, gid: id }, norm);
@@ -2605,7 +2626,7 @@
       };
       if (userGameSaveTimers.has(docId)) clearTimeout(userGameSaveTimers.get(docId));
       if (immediate) flush();
-      else userGameSaveTimers.set(docId, setTimeout(flush, 900));
+      else userGameSaveTimers.set(docId, setTimeout(flush, 600));
     }
     return true;
   }
@@ -2613,8 +2634,9 @@
     const id = String(gid || '');
     if (!id) return;
     try { localStorage.removeItem(saveLocalKey(id)); } catch (_) {}
+    try { localStorage.removeItem(saveLocalKey(id, 'guest')); } catch (_) {}
     try { localStorage.removeItem('ug_ugame_ls_v1_' + id); } catch (_) {}
-    if (state.signedIn && state.uid) {
+    if (state.user && state.uid) {
       const docId = state.uid + '__' + id;
       if (userGameSaveTimers.has(docId)) {
         clearTimeout(userGameSaveTimers.get(docId));
