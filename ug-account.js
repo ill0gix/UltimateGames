@@ -3217,4 +3217,363 @@
     ONLINE_MS,
     getDb: () => db
   };
+
+  // ---- Real Animated Canvas Fire & Particle Engine for GD-Style Ratings ----
+  (function initRatingFireEngine() {
+    if (typeof document === 'undefined' || typeof window === 'undefined') return;
+
+    const TIERS = {
+      featured: {
+        pad: 16, flames: 14, sparks: 8,
+        size: [4, 8.5], speed: [12, 24], life: [0.55, 0.95], sparkSpeed: [14, 28],
+        alpha: 0.48, burst: 0, sway: 8,
+        cOuter: [255, 170, 0], cMid: [255, 218, 30], cCore: [255, 250, 200]
+      },
+      epic: {
+        pad: 26, flames: 40, sparks: 24,
+        size: [9, 17], speed: [28, 56], life: [0.44, 0.84], sparkSpeed: [34, 72],
+        alpha: 0.80, burst: 0.05, sway: 16,
+        cOuter: [139, 38, 224], cMid: [217, 70, 239], cCore: [252, 226, 255]
+      },
+      legendary: {
+        pad: 36, flames: 72, sparks: 46,
+        size: [12, 23], speed: [44, 86], life: [0.40, 0.80], sparkSpeed: [54, 115],
+        alpha: 0.92, burst: 0.14, sway: 22,
+        cOuter: [2, 132, 199], cMid: [0, 229, 255], cCore: [228, 250, 255]
+      },
+      mythic: {
+        pad: 50, flames: 118, sparks: 78,
+        size: [15, 31], speed: [62, 128], life: [0.38, 0.86], sparkSpeed: [76, 168],
+        alpha: 1.0, burst: 0.34, sway: 32,
+        mythic: true,
+        cOuter: [0, 210, 255], cMid: [57, 255, 20], cCore: [240, 255, 248]
+      }
+    };
+
+    const styleEl = document.createElement('style');
+    styleEl.id = 'ug-gd-fire-css';
+    styleEl.textContent = `
+      .gd-rated { position: relative !important; overflow: visible !important; }
+      .gd-rated > .gd-fire-cv {
+        position: absolute; pointer-events: none; z-index: 1; display: block;
+      }
+      .gd-rated > .gd-fire-fg {
+        position: absolute; pointer-events: none; z-index: 4; display: block;
+      }
+      .gd-rated .gd-pt { display: none !important; }
+      .gd-rated.gd-epic .gd-fx::before { opacity: 0.38 !important; filter: blur(5px) !important; }
+      .gd-rated.gd-legendary .gd-fx::before { opacity: 0.45 !important; filter: blur(6px) !important; }
+      .gd-rated.gd-mythic .gd-fx::before { opacity: 0.52 !important; filter: blur(7px) !important; }
+    `;
+    (document.head || document.documentElement).appendChild(styleEl);
+
+    const activeMap = new Map(); // el -> instance
+    let rafId = 0;
+    let lastTs = 0;
+
+    function getTier(el) {
+      if (!el || !el.classList) return '';
+      if (el.classList.contains('gd-mythic')) return 'mythic';
+      if (el.classList.contains('gd-legendary')) return 'legendary';
+      if (el.classList.contains('gd-epic')) return 'epic';
+      if (el.classList.contains('gd-featured')) return 'featured';
+      return '';
+    }
+
+    function rnd(a, b) { return a + Math.random() * (b - a); }
+    function lerp(a, b, t) { return a + (b - a) * t; }
+    function rgbMix(c1, c2, t) {
+      return [Math.round(lerp(c1[0], c2[0], t)), Math.round(lerp(c1[1], c2[1], t)), Math.round(lerp(c1[2], c2[2], t))];
+    }
+
+    function spawnOnPerimeter(inst, isSpark) {
+      const cfg = TIERS[inst.tier];
+      const pad = cfg.pad;
+      const w = inst.w, h = inst.h;
+      const r = Math.random();
+      let x = pad, y = pad, vx = 0, vy = 0;
+      const spd = isSpark ? rnd(cfg.sparkSpeed[0], cfg.sparkSpeed[1]) : rnd(cfg.speed[0], cfg.speed[1]);
+      if (r < 0.46) {
+        // Top edge — roaring flames rising upward
+        x = pad + rnd(4, Math.max(8, w - 4));
+        y = pad + rnd(-2, 4);
+        vx = rnd(-14, 14);
+        vy = -spd;
+      } else if (r < 0.69) {
+        // Left edge — licking outward & up
+        x = pad + rnd(-2, 4);
+        y = pad + rnd(4, Math.max(8, h - 4));
+        vx = -spd * rnd(0.28, 0.62);
+        vy = -spd * rnd(0.45, 0.95);
+      } else if (r < 0.92) {
+        // Right edge — licking outward & up
+        x = pad + w + rnd(-4, 2);
+        y = pad + rnd(4, Math.max(8, h - 4));
+        vx = spd * rnd(0.28, 0.62);
+        vy = -spd * rnd(0.45, 0.95);
+      } else {
+        // Bottom edge — glowing under-lick flames
+        x = pad + rnd(6, Math.max(10, w - 6));
+        y = pad + h + rnd(-3, 2);
+        vx = rnd(-20, 20);
+        vy = spd * rnd(0.18, 0.45);
+      }
+      if (isSpark) {
+        return {
+          x, y, vx: vx * rnd(0.85, 1.35), vy: vy * rnd(0.95, 1.45),
+          size: rnd(1.3, inst.tier === 'mythic' ? 3.4 : (inst.tier === 'legendary' ? 2.6 : 2.1)),
+          age: 0, maxAge: rnd(0.45, inst.tier === 'mythic' ? 1.15 : 0.9),
+          phase: rnd(0, Math.PI * 2),
+          hueMix: Math.random(),
+          fg: inst.tier === 'mythic' ? (Math.random() < 0.45) : (inst.tier === 'legendary' ? (Math.random() < 0.3) : false)
+        };
+      }
+      return {
+        x, y, vx, vy,
+        size: rnd(cfg.size[0], cfg.size[1]),
+        age: 0, maxAge: rnd(cfg.life[0], cfg.life[1]),
+        phase: rnd(0, Math.PI * 2),
+        stretch: rnd(1.5, inst.tier === 'mythic' ? 2.6 : 2.1),
+        hueMix: Math.random()
+      };
+    }
+
+    function attach(el) {
+      const tier = getTier(el);
+      if (!tier) return;
+      const existing = activeMap.get(el);
+      if (existing && existing.tier === tier) return;
+      if (existing) detach(el);
+
+      const cfg = TIERS[tier];
+      const cv = document.createElement('canvas');
+      cv.className = 'gd-fire-cv';
+      cv.style.left = (-cfg.pad) + 'px';
+      cv.style.top = (-cfg.pad) + 'px';
+      el.insertBefore(cv, el.firstChild);
+
+      let fg = null;
+      if (tier === 'legendary' || tier === 'mythic') {
+        fg = document.createElement('canvas');
+        fg.className = 'gd-fire-fg';
+        fg.style.left = (-cfg.pad) + 'px';
+        fg.style.top = (-cfg.pad) + 'px';
+        el.appendChild(fg);
+      }
+
+      const inst = {
+        el, tier, cv, ctx: cv.getContext('2d'),
+        fg, fgCtx: fg ? fg.getContext('2d') : null,
+        w: 0, h: 0, flames: [], sparks: []
+      };
+      activeMap.set(el, inst);
+      ensureLoop();
+    }
+
+    function detach(el) {
+      const inst = activeMap.get(el);
+      if (!inst) return;
+      try { if (inst.cv && inst.cv.parentNode) inst.cv.parentNode.removeChild(inst.cv); } catch (_) {}
+      try { if (inst.fg && inst.fg.parentNode) inst.fg.parentNode.removeChild(inst.fg); } catch (_) {}
+      activeMap.delete(el);
+    }
+
+    function scan() {
+      const nodes = document.querySelectorAll('.gd-featured, .gd-epic, .gd-legendary, .gd-mythic');
+      const seen = new Set();
+      for (let i = 0; i < nodes.length; i++) {
+        seen.add(nodes[i]);
+        attach(nodes[i]);
+      }
+      for (const [el] of activeMap) {
+        if (!seen.has(el) || !el.isConnected) detach(el);
+      }
+    }
+
+    function drawFlameTongue(ctx, f, cOuter, cMid, cCore, alpha, tSec, cw, ch) {
+      const p = f.age / f.maxAge;
+      // Smoothly fade near canvas boundaries so flames never look clipped
+      const edgeFade = Math.min(1, f.x / 18, (cw - f.x) / 18, f.y / 22, (ch - f.y) / 16);
+      const a = Math.sin(p * Math.PI) * alpha * Math.max(0, edgeFade);
+      if (a <= 0.01) return;
+      const r = f.size * (1 - p * 0.55);
+      const h = r * f.stretch * (1 + p * 0.55);
+      const sway = Math.sin(tSec * 11 + f.phase + p * 6) * r * 0.72;
+      const midSway = Math.cos(tSec * 9 + f.phase) * r * 0.35;
+      const angle = Math.atan2(f.vy, f.vx) + Math.PI / 2;
+
+      ctx.save();
+      ctx.translate(f.x, f.y);
+      ctx.rotate(angle * 0.28);
+
+      const grad = ctx.createLinearGradient(0, r * 0.7, sway, -h);
+      grad.addColorStop(0, `rgba(${cCore[0]},${cCore[1]},${cCore[2]},${(a * 0.88).toFixed(3)})`);
+      grad.addColorStop(0.32, `rgba(${cMid[0]},${cMid[1]},${cMid[2]},${(a * 0.78).toFixed(3)})`);
+      grad.addColorStop(0.72, `rgba(${cOuter[0]},${cOuter[1]},${cOuter[2]},${(a * 0.38).toFixed(3)})`);
+      grad.addColorStop(1, `rgba(${cOuter[0]},${cOuter[1]},${cOuter[2]},0)`);
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(sway, -h);
+      ctx.bezierCurveTo(r * 0.95 + midSway, -h * 0.52, r * 1.15, -h * 0.05, r * 0.65, r * 0.45);
+      ctx.quadraticCurveTo(0, r * 0.95, -r * 0.65, r * 0.45);
+      ctx.bezierCurveTo(-r * 1.15, -h * 0.05, -r * 0.95 + midSway, -h * 0.52, sway, -h);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawSpark(ctx, s, cMid, cCore, alpha) {
+      const p = s.age / s.maxAge;
+      const flicker = 0.72 + 0.28 * Math.sin(s.age * 28 + s.phase);
+      const a = (1 - p) * alpha * flicker;
+      if (a <= 0.02) return;
+      const tailX = s.x - s.vx * 0.065;
+      const tailY = s.y - s.vy * 0.065;
+
+      ctx.strokeStyle = `rgba(${cMid[0]},${cMid[1]},${cMid[2]},${(a * 0.95).toFixed(3)})`;
+      ctx.lineWidth = Math.max(1.1, s.size * (1 - p * 0.45));
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(tailX, tailY);
+      ctx.lineTo(s.x, s.y);
+      ctx.stroke();
+
+      ctx.fillStyle = `rgba(${cCore[0]},${cCore[1]},${cCore[2]},${a.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, Math.max(1.0, s.size * 0.68 * (1 - p * 0.35)), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function step(ts) {
+      if (activeMap.size === 0) { rafId = 0; return; }
+      rafId = requestAnimationFrame(step);
+      if (document.hidden) { lastTs = ts; return; }
+      const dt = Math.min(0.05, lastTs ? (ts - lastTs) / 1000 : 0.016);
+      lastTs = ts;
+      const tSec = ts * 0.001;
+      const optMode = document.body && document.body.classList.contains('ug-opt-mode');
+      const scaleMult = optMode ? 0.55 : 1;
+      const vw = window.innerWidth || 1280;
+      const vh = window.innerHeight || 800;
+
+      for (const [el, inst] of activeMap) {
+        if (!el.isConnected) { detach(el); continue; }
+        const curTier = getTier(el);
+        if (curTier !== inst.tier) { attach(el); continue; }
+        const rect = el.getBoundingClientRect();
+        if (rect.width < 10 || rect.height < 10) continue;
+        if (rect.bottom < -80 || rect.top > vh + 80 || rect.right < -80 || rect.left > vw + 80) continue;
+
+        const cfg = TIERS[inst.tier];
+        const pad = cfg.pad;
+        const rw = Math.round(rect.width);
+        const rh = Math.round(rect.height);
+        const cw = rw + pad * 2;
+        const ch = rh + pad * 2;
+        if (inst.w !== rw || inst.h !== rh) {
+          inst.w = rw; inst.h = rh;
+          inst.cv.width = cw; inst.cv.height = ch;
+          inst.cv.style.width = cw + 'px'; inst.cv.style.height = ch + 'px';
+          if (inst.fg) {
+            inst.fg.width = cw; inst.fg.height = ch;
+            inst.fg.style.width = cw + 'px'; inst.fg.style.height = ch + 'px';
+          }
+        }
+
+        const targetFlames = Math.max(6, Math.round(cfg.flames * scaleMult));
+        const targetSparks = Math.max(4, Math.round(cfg.sparks * scaleMult));
+
+        // Seed or replenish flames
+        while (inst.flames.length < targetFlames) {
+          const f = spawnOnPerimeter(inst, false);
+          if (inst.flames.length < targetFlames * 0.5 && lastTs === ts) f.age = Math.random() * f.maxAge;
+          inst.flames.push(f);
+        }
+        while (inst.sparks.length < targetSparks) {
+          inst.sparks.push(spawnOnPerimeter(inst, true));
+        }
+        // Extra bursts for higher tiers (crazy for Mythic!)
+        if (cfg.burst > 0 && Math.random() < cfg.burst * scaleMult) {
+          const burstCount = inst.tier === 'mythic' ? 4 : 2;
+          for (let b = 0; b < burstCount && inst.sparks.length < targetSparks + 36; b++) {
+            inst.sparks.push(spawnOnPerimeter(inst, true));
+          }
+        }
+
+        const ctx = inst.ctx;
+        ctx.clearRect(0, 0, cw, ch);
+        ctx.globalCompositeOperation = 'lighter';
+        if (inst.fgCtx) {
+          inst.fgCtx.clearRect(0, 0, cw, ch);
+          inst.fgCtx.globalCompositeOperation = 'lighter';
+        }
+
+        // Update & draw flames
+        for (let i = inst.flames.length - 1; i >= 0; i--) {
+          const f = inst.flames[i];
+          f.age += dt;
+          if (f.age >= f.maxAge) {
+            inst.flames[i] = spawnOnPerimeter(inst, false);
+            continue;
+          }
+          f.x += (f.vx + Math.sin(tSec * 8 + f.phase + f.age * 9) * cfg.sway) * dt;
+          f.y += f.vy * dt;
+          f.vy -= (inst.tier === 'mythic' ? 32 : 16) * dt;
+
+          let cOuter = cfg.cOuter, cMid = cfg.cMid, cCore = cfg.cCore;
+          if (cfg.mythic) {
+            // Smooth moving wave between electric light blue (#00e5ff) and neon green (#39ff14)
+            const wave = 0.5 + 0.5 * Math.sin(tSec * 2.4 + (f.x / Math.max(1, cw)) * 4.2 + f.hueMix * 2.2);
+            cOuter = rgbMix([0, 175, 255], [22, 215, 32], wave);
+            cMid = rgbMix([56, 238, 255], [57, 255, 20], wave);
+            cCore = rgbMix([225, 252, 255], [235, 255, 220], wave);
+          }
+          drawFlameTongue(ctx, f, cOuter, cMid, cCore, cfg.alpha, tSec, cw, ch);
+        }
+
+        // Update & draw sparks/embers
+        for (let i = inst.sparks.length - 1; i >= 0; i--) {
+          const s = inst.sparks[i];
+          s.age += dt;
+          if (s.age >= s.maxAge) {
+            if (inst.sparks.length > targetSparks) inst.sparks.splice(i, 1);
+            else inst.sparks[i] = spawnOnPerimeter(inst, true);
+            continue;
+          }
+          s.x += (s.vx + Math.sin(tSec * 10 + s.phase) * cfg.sway * 1.1) * dt;
+          s.y += s.vy * dt;
+          s.vy -= 22 * dt;
+
+          let cMid = cfg.cMid, cCore = cfg.cCore;
+          if (cfg.mythic) {
+            const wave = 0.5 + 0.5 * Math.sin(tSec * 3.1 + s.hueMix * 6.28);
+            cMid = rgbMix([0, 229, 255], [57, 255, 20], wave);
+            cCore = [240, 255, 250];
+          }
+          const targetCtx = (s.fg && inst.fgCtx) ? inst.fgCtx : ctx;
+          drawSpark(targetCtx, s, cMid, cCore, cfg.alpha);
+        }
+      }
+    }
+
+    function ensureLoop() {
+      if (!rafId && activeMap.size > 0) {
+        lastTs = 0;
+        rafId = requestAnimationFrame(step);
+      }
+    }
+
+    function boot() {
+      scan();
+      try {
+        const mo = new MutationObserver(() => scan());
+        mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+      } catch (_) {}
+      setInterval(scan, 1500);
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+    else boot();
+  })();
 })(window);
