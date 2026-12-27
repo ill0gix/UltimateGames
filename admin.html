@@ -132,8 +132,8 @@
 </div>
 
 <script src="./vendor/peerjs.min.js"></script>
-<script src="./orb-wars-net.js?v=20261227i"></script>
-<script src="./ug-account.js?v=20261227i"></script>
+<script src="./orb-wars-net.js?v=20261227j"></script>
+<script src="./ug-account.js?v=20261227j"></script>
 <script>
 (function () {
   'use strict';
@@ -324,6 +324,7 @@
   }
 
   let gpGrantOpen = '';
+  let folAddOpen = '';
   function renderVault() {
     const st = UGAccount.getState();
     const q = qSearch.toLowerCase();
@@ -343,13 +344,25 @@
       const isSelf = p.uid === st.uid;
       const isOn = !p.banned && UGAccount.isOnline(p.uid, p.user);
       const bal = UGAccount.getGP(p.uid, p.user);
+      const totFol = UGAccount.getFollowerCount ? UGAccount.getFollowerCount(p.uid, p.user) : 0;
+      const realFol = UGAccount.getRealFollowerCount ? UGAccount.getRealFollowerCount(p.uid, p.user) : totFol;
+      const addFol = UGAccount.getAddedFollowerCount ? UGAccount.getAddedFollowerCount(p.uid, p.user) : 0;
       const openGP = gpGrantOpen === p.uid;
+      const openFol = folAddOpen === p.uid;
       const gpBox = openGP ? `
         <div style="width:100%;display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.08)">
           <input class="in" id="gpi_${esc(p.uid)}" type="number" step="1" placeholder="GamePoints amount (e.g. 50)" style="flex:1;min-width:170px;padding:7px 10px">
           <button class="chip green" data-gpgo="${esc(p.uid)}">Give GP</button>
           <button class="chip" data-gpcancel="${esc(p.uid)}">Cancel</button>
           <span class="err" id="gpe_${esc(p.uid)}"></span>
+        </div>` : '';
+      const folBox = openFol ? `
+        <div style="width:100%;display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.08)">
+          <input class="in" id="foli_${esc(p.uid)}" type="number" step="1" placeholder="Add/remove followers (e.g. 50 or -10)" style="flex:1;min-width:190px;padding:7px 10px">
+          <button class="chip green" data-folgo="${esc(p.uid)}">Apply</button>
+          <button class="chip" data-folcancel="${esc(p.uid)}">Cancel</button>
+          <small style="color:#94a3b8">Real: ${realFol.toLocaleString()} · Added: ${addFol.toLocaleString()}</small>
+          <span class="err" id="fole_${esc(p.uid)}"></span>
         </div>` : '';
       return `
         <div class="row">
@@ -362,9 +375,11 @@
             ${p.banned ? '<b style="color:#f87171;font-size:11px;margin-left:5px">[BANNED]</b>' : ''}
             <small style="color:#94a3b8;margin-left:6px">@${esc(p.user)}</small>
             <small style="color:#5eeeff;font-weight:800;margin-left:8px;display:inline-flex;align-items:center;gap:4px">${UGAccount.gpIconHtml ? UGAccount.gpIconHtml(14) : ''}<span>${UGAccount.fmtGP(bal)} GP</span></small>
+            <small style="color:#c084fc;font-weight:800;margin-left:8px">👥 ${totFol.toLocaleString()}${addFol > 0 ? ` <span style="color:#ffd400">(+${addFol.toLocaleString()} added)</span>` : ''}</small>
           </div>
           <div class="acts">
             <button class="chip" data-gp="${esc(p.uid)}" style="border-color:rgba(0,255,198,.65);color:#7effd4">Give GP</button>
+            <button class="chip" data-fol="${esc(p.uid)}" style="border-color:rgba(192,132,252,.65);color:#e9d5ff">+ Followers</button>
             <button class="chip" data-v="${esc(p.uid)}">${p.verified ? 'Unverify' : 'Verify'}</button>
             <button class="chip" data-vip="${esc(p.uid)}">${p.vip ? 'Remove VIP' : 'Make VIP'}</button>
             <button class="chip" data-g="${esc(p.uid)}">${p.isAdmin ? 'Remove admin' : 'Make admin'}</button>
@@ -376,6 +391,7 @@
             ` : ''}
           </div>
           ${gpBox}
+          ${folBox}
         </div>`;
     }).join('');
 
@@ -383,10 +399,11 @@
     bindTabs();
     const aq = document.getElementById('aq');
     aq.oninput = () => { qSearch = aq.value; renderVault(); };
-    if (!gpGrantOpen) { aq.focus(); aq.selectionStart = aq.selectionEnd = aq.value.length; }
+    if (!gpGrantOpen && !folAddOpen) { aq.focus(); aq.selectionStart = aq.selectionEnd = aq.value.length; }
 
     root.querySelectorAll('[data-gp]').forEach(b => b.onclick = () => {
       gpGrantOpen = (gpGrantOpen === b.dataset.gp ? '' : b.dataset.gp);
+      folAddOpen = '';
       renderVault();
       if (gpGrantOpen) { const inp = document.getElementById('gpi_' + gpGrantOpen); if (inp) inp.focus(); }
     });
@@ -397,6 +414,22 @@
       const res = await UGAccount.adminGrantGP(p.uid, p.user, inp ? inp.value : 0);
       if (res.err) { if (errEl) errEl.textContent = res.err; return; }
       gpGrantOpen = '';
+      renderVault();
+    });
+
+    root.querySelectorAll('[data-fol]').forEach(b => b.onclick = () => {
+      folAddOpen = (folAddOpen === b.dataset.fol ? '' : b.dataset.fol);
+      gpGrantOpen = '';
+      renderVault();
+      if (folAddOpen) { const inp = document.getElementById('foli_' + folAddOpen); if (inp) inp.focus(); }
+    });
+    root.querySelectorAll('[data-folcancel]').forEach(b => b.onclick = () => { folAddOpen = ''; renderVault(); });
+    root.querySelectorAll('[data-folgo]').forEach(b => b.onclick = async () => {
+      const uid = b.dataset.folgo, p = profiles.find(x => x.uid === uid); if (!p) return;
+      const inp = document.getElementById('foli_' + uid), errEl = document.getElementById('fole_' + uid);
+      const res = await UGAccount.adminAddFollowers(p.uid, p.user, inp ? inp.value : 0);
+      if (res.err) { if (errEl) errEl.textContent = res.err; return; }
+      folAddOpen = '';
       renderVault();
     });
 

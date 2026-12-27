@@ -2232,8 +2232,9 @@
     } catch (_) {}
   }
 
-  // ---- Follow System (ug_follows) ----
+  // ---- Follow System (ug_follows + ug_added_followers) ----
   let followDocs = [];
+  let addedFollowerDocs = [];
   let followsWatched = false;
   const followListeners = new Set();
 
@@ -2250,6 +2251,12 @@
         notifyFollows();
       }, () => {});
     } catch (_) {}
+    try {
+      db.collection('ug_added_followers').onSnapshot(snap => {
+        addedFollowerDocs = snap.docs.map(d => d.data()).filter(x => x && !x._deleted && (x.targetUid || x.targetUser));
+        notifyFollows();
+      }, () => {});
+    } catch (_) {}
   }
 
   function isFollowing(targetUid, targetUser) {
@@ -2258,7 +2265,7 @@
     return followDocs.some(f => f.followerUid === uid && ((targetUid && f.targetUid === targetUid) || (tKey && f.targetUser && nk(f.targetUser) === tKey)));
   }
 
-  function getFollowerCount(targetUid, targetUser) {
+  function getRealFollowerCount(targetUid, targetUser) {
     const tKey = targetUser ? nk(targetUser) : '';
     const seen = new Set();
     for (const f of followDocs) {
@@ -2267,6 +2274,22 @@
       }
     }
     return seen.size;
+  }
+
+  function getAddedFollowerCount(targetUid, targetUser) {
+    const tKey = targetUser ? nk(targetUser) : '';
+    let best = 0;
+    for (const a of addedFollowerDocs) {
+      if ((targetUid && a.targetUid === targetUid) || (tKey && a.targetUser && nk(a.targetUser) === tKey)) {
+        const c = Math.max(0, Math.round(+a.count || 0));
+        if (c > best) best = c;
+      }
+    }
+    return best;
+  }
+
+  function getFollowerCount(targetUid, targetUser) {
+    return getRealFollowerCount(targetUid, targetUser) + getAddedFollowerCount(targetUid, targetUser);
   }
 
   function getFollowingCount(targetUid, targetUser) {
@@ -2278,6 +2301,36 @@
       }
     }
     return seen.size;
+  }
+
+  async function adminAddFollowers(targetUid, targetUser, delta) {
+    await init();
+    if (!state.user || !isAdminAccount(state) || !db) return { err: 'Admin only.' };
+    const amt = Math.round(+delta || 0);
+    if (!amt) return { err: 'Enter a non-zero number of followers to add or remove.' };
+    const tUid = targetUid || '';
+    const tUser = targetUser || '';
+    const tKey = tUser ? nk(tUser) : '';
+    if (!tUid && !tKey) return { err: 'Invalid target account.' };
+    const existing = addedFollowerDocs.find(a =>
+      (tUid && a.targetUid === tUid) || (tKey && a.targetUser && nk(a.targetUser) === tKey)
+    );
+    const cur = existing ? Math.max(0, Math.round(+existing.count || 0)) : 0;
+    // Clamp at 0 so removing added followers can never remove real followers
+    const nextCount = Math.max(0, cur + amt);
+    const id = (existing && existing.id) || tUid || ('u_' + tKey);
+    const doc = {
+      id,
+      targetUid: tUid || (existing && existing.targetUid) || id,
+      targetUser: tUser || (existing && existing.targetUser) || '',
+      count: nextCount,
+      updatedBy: state.user,
+      t: Date.now()
+    };
+    addedFollowerDocs = [...addedFollowerDocs.filter(a => a.id !== id && !((tUid && a.targetUid === tUid) || (tKey && a.targetUser && nk(a.targetUser) === tKey))), doc];
+    notifyFollows();
+    await db.doc('ug_added_followers/' + id).set(doc).catch(() => {});
+    return { ok: true, added: nextCount, total: getFollowerCount(doc.targetUid, doc.targetUser) };
   }
 
   async function toggleFollow(targetUid, targetUser) {
@@ -3094,6 +3147,9 @@
     isFollowing,
     toggleFollow,
     getFollowerCount,
+    getRealFollowerCount,
+    getAddedFollowerCount,
+    adminAddFollowers,
     getFollowingCount,
     onFollowsChange,
     getUserGames,
