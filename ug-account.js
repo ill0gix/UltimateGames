@@ -1503,6 +1503,7 @@
 
   function fmtBucketLabel(ts, bucketMs, showDate) {
     const d = new Date(ts);
+    if (bucketMs >= 86400000) return `${d.getMonth() + 1}/${d.getDate()}`;
     const hr = d.getHours();
     const mn = String(d.getMinutes()).padStart(2, '0');
     const ap = hr >= 12 ? 'p' : 'a';
@@ -1513,14 +1514,40 @@
   }
 
   function getGameSeries(gameId, rawHours) {
-    const hours = Math.max(1, Math.min(168, Math.round(+rawHours || 50)));
+    const isAll = rawHours === 'all' || rawHours === 0 || rawHours === '0';
     const now = Date.now();
+    let hours = 50;
+    if (isAll) {
+      let earliest = now;
+      for (let i = 0; i < playEvents.length; i++) {
+        const ev = playEvents[i];
+        if (ev && ev.g === gameId && ev.t > 0 && ev.t < earliest) earliest = ev.t;
+      }
+      for (let i = 0; i < gameTimeDocs.length; i++) {
+        const gt = gameTimeDocs[i];
+        if (gt && gt.g === gameId && gt.ms > 0) {
+          const ref = gt.t || gt.lastT || 0;
+          if (ref > 0 && ref < earliest) earliest = ref;
+        }
+      }
+      const spanH = Math.ceil((now - earliest) / 3600000);
+      hours = earliest < now ? Math.max(24, spanH) : 168;
+    } else {
+      hours = Math.max(1, Math.min(168, Math.round(+rawHours || 50)));
+    }
     let bucketMs = 3600000;
     let count = hours;
     if (hours <= 1) { bucketMs = 5 * 60000; count = 12; }
     else if (hours <= 6) { bucketMs = 30 * 60000; count = 12; }
     else if (hours <= 50) { bucketMs = 3600000; count = hours; }
-    else { bucketMs = 6 * 3600000; count = Math.ceil(hours / 6); }
+    else if (hours <= 168) { bucketMs = 6 * 3600000; count = Math.ceil(hours / 6); }
+    else if (hours <= 720) { bucketMs = 24 * 3600000; count = Math.max(7, Math.ceil(hours / 24)); }
+    else {
+      const days = Math.ceil(hours / 24);
+      const stepDays = Math.max(2, Math.ceil(days / 36));
+      bucketMs = stepDays * 24 * 3600000;
+      count = Math.max(8, Math.ceil(days / stepDays));
+    }
 
     const endEdge = Math.floor(now / bucketMs) * bucketMs + bucketMs;
     const startEdge = endEdge - count * bucketMs;
