@@ -132,8 +132,8 @@
 </div>
 
 <script src="./vendor/peerjs.min.js"></script>
-<script src="./orb-wars-net.js?v=20261228d"></script>
-<script src="./ug-account.js?v=20261228d"></script>
+<script src="./orb-wars-net.js?v=20261228e"></script>
+<script src="./ug-account.js?v=20261228e"></script>
 <script>
 (function () {
   'use strict';
@@ -804,6 +804,22 @@
         ${activeEvs.length ? `<div style="margin-top:10px"><div style="font-size:13px;font-weight:800;color:#fff;margin-bottom:6px">Active Live Events (${activeEvs.length})</div><div class="list">${activeRows}</div></div>` : ''}
       </div>
 
+      <div class="panel" id="sb-panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <h3 style="margin:0;font-size:18px;color:#fff">🔊 Admin Meme Soundboard (${(UGAccount.ADMIN_SOUNDBOARD || []).length} Sounds)</h3>
+          <div class="acts">
+            <button class="chip cyan" id="sb-mode-btn" type="button" title="Toggle what clicking a sound tile does">Click Mode: 👁 Preview</button>
+          </div>
+        </div>
+        <p class="note">50 kid-friendly meme sounds built right in — click any tile or hit <b>▶ Live</b> to play it to your selected Target above (Everyone, Specific Player, or Specific Page)!</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <input class="in" id="sb-search" type="search" placeholder="Search 50 sounds (vine boom, metal pipe, fire in the hole, explosion…)" style="flex:1;min-width:200px">
+          <div id="sb-cats" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+        </div>
+        <div id="sb-status" style="font-size:12.5px;color:#86efac;font-weight:700;min-height:16px"></div>
+        <div id="sb-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:8px;max-height:360px;overflow-y:auto;padding-right:4px"></div>
+      </div>
+
       <div class="panel">
         <h3 style="margin:0;font-size:16px;color:#fff">📣 Admin Messages (Global Broadcast)</h3>
         <p class="note">Send a live global announcement to everyone currently on UltimateGames (all games + main page) with the world-wide reverb chime.</p>
@@ -922,6 +938,91 @@
         if (anyExpired) renderEvents();
       }, 1000);
     }
+
+    // ---- 50-Sound Admin Meme Soundboard ----
+    const sbList = UGAccount.ADMIN_SOUNDBOARD || [];
+    const sbGrid = document.getElementById('sb-grid');
+    const sbCatsEl = document.getElementById('sb-cats');
+    const sbSearch = document.getElementById('sb-search');
+    const sbStatus = document.getElementById('sb-status');
+    const sbModeBtn = document.getElementById('sb-mode-btn');
+    let sbCat = 'All';
+    let sbLiveMode = false;
+
+    const cats = ['All', ...Array.from(new Set(sbList.map(s => s.cat)))];
+    function renderSbCats() {
+      if (!sbCatsEl) return;
+      sbCatsEl.innerHTML = cats.map(c => {
+        const cnt = c === 'All' ? sbList.length : sbList.filter(s => s.cat === c).length;
+        const on = sbCat === c;
+        return `<button class="chip${on ? ' cyan' : ''}" data-sbcat="${esc(c)}" type="button" style="${on ? 'background:rgba(0,229,255,0.25);border-color:#00e5ff' : ''}">${esc(c)} (${cnt})</button>`;
+      }).join('');
+      sbCatsEl.querySelectorAll('[data-sbcat]').forEach(b => b.onclick = () => {
+        sbCat = b.dataset.sbcat;
+        renderSbCats();
+        renderSbGrid();
+      });
+    }
+
+    async function fireSb(soundId, isLive) {
+      const snd = sbList.find(s => s.id === soundId);
+      if (!snd) return;
+      if (!isLive) {
+        UGAccount.previewMemeSound(soundId);
+        if (sbStatus) { sbStatus.style.color = '#7dd3fc'; sbStatus.textContent = `👁 Previewed: ${snd.icon} ${snd.name}`; }
+        return;
+      }
+      const tgt = getTargetPayload();
+      if (tgt.err) {
+        if (sbStatus) { sbStatus.style.color = '#f87171'; sbStatus.textContent = tgt.err; }
+        return;
+      }
+      const res = await UGAccount.adminTriggerSoundboard(soundId, tgt);
+      if (res && res.err) {
+        if (sbStatus) { sbStatus.style.color = '#f87171'; sbStatus.textContent = res.err; }
+        return;
+      }
+      if (sbStatus) { sbStatus.style.color = '#86efac'; sbStatus.textContent = `🔊 Played Live: ${snd.icon} ${snd.name}!`; }
+    }
+
+    function renderSbGrid() {
+      if (!sbGrid) return;
+      const q = (sbSearch && sbSearch.value || '').trim().toLowerCase();
+      const filtered = sbList.filter(s => (sbCat === 'All' || s.cat === sbCat) && (!q || s.name.toLowerCase().includes(q) || s.cat.toLowerCase().includes(q)));
+      sbGrid.innerHTML = filtered.map(s => `
+        <div data-sbtile="${esc(s.id)}" style="cursor:pointer;padding:9px 10px;border-radius:12px;background:rgba(255,255,255,0.05);border:1px solid ${sbLiveMode ? 'rgba(57,255,20,0.45)' : 'rgba(0,229,255,0.28)'};display:flex;flex-direction:column;justify-content:space-between;gap:6px;transition:transform 0.08s ease,background 0.12s ease">
+          <div style="display:flex;align-items:center;gap:7px">
+            <span style="font-size:20px;line-height:1">${s.icon}</span>
+            <span style="font-size:12.5px;font-weight:800;color:#fff;line-height:1.2">${esc(s.name)}</span>
+          </div>
+          <div style="display:flex;gap:5px;justify-content:space-between;align-items:center">
+            <button class="chip cyan" data-sbprev="${esc(s.id)}" type="button" style="padding:3px 7px;font-size:11px">👁</button>
+            <button class="chip green" data-sblive="${esc(s.id)}" type="button" style="padding:3px 8px;font-size:11px;flex:1">▶ Live</button>
+          </div>
+        </div>`).join('') || '<p class="note" style="grid-column:1/-1">No sounds match that search.</p>';
+
+      sbGrid.querySelectorAll('[data-sbtile]').forEach(el => {
+        el.onclick = () => fireSb(el.dataset.sbtile, sbLiveMode);
+      });
+      sbGrid.querySelectorAll('[data-sbprev]').forEach(b => {
+        b.onclick = (e) => { e.stopPropagation(); fireSb(b.dataset.sbprev, false); };
+      });
+      sbGrid.querySelectorAll('[data-sblive]').forEach(b => {
+        b.onclick = (e) => { e.stopPropagation(); fireSb(b.dataset.sblive, true); };
+      });
+    }
+
+    if (sbModeBtn) {
+      sbModeBtn.onclick = () => {
+        sbLiveMode = !sbLiveMode;
+        sbModeBtn.className = sbLiveMode ? 'chip green' : 'chip cyan';
+        sbModeBtn.textContent = sbLiveMode ? 'Click Mode: ▶ Play Live!' : 'Click Mode: 👁 Preview';
+        renderSbGrid();
+      };
+    }
+    if (sbSearch) sbSearch.oninput = renderSbGrid;
+    renderSbCats();
+    renderSbGrid();
 
     const gmI = document.getElementById('gmI');
     const gmE = document.getElementById('gmE');
