@@ -1023,8 +1023,8 @@
   }
 </style>
 <script src="./vendor/peerjs.min.js"></script>
-<script src="./orb-wars-net.js?v=20261228a"></script>
-<script src="./ug-account.js?v=20261228a"></script>
+<script src="./orb-wars-net.js?v=20261228b"></script>
+<script src="./ug-account.js?v=20261228b"></script>
 </head>
 <body>
 <div class="bg-stage" aria-hidden="true">
@@ -1069,7 +1069,7 @@
       <div class="header-actions">
         <span class="pill-stat" id="count-pill">8 Playable Games</span>
         <span class="rgb-btn-shell" id="ug-admin-shell" style="display:none">
-          <a class="icon-btn" id="ug-admin-btn" href="./admin.html?v=20261228a" style="text-decoration:none;color:#fca5a5;border-color:rgba(248,113,113,.55)">Admin</a>
+          <a class="icon-btn" id="ug-admin-btn" href="./admin.html?v=20261228b" style="text-decoration:none;color:#fca5a5;border-color:rgba(248,113,113,.55)">Admin</a>
         </span>
         <span class="rgb-btn-shell">
           <button class="ug-acc-btn" id="ug-acc-btn" type="button">Account / Sign In</button>
@@ -1158,7 +1158,7 @@
         <span class="ug-div-line" aria-hidden="true"></span>
         <span class="ug-div-title">✨ User Made Games</span>
         <a class="ug-div-btn" href="./studio.html?new=1&v=20261227e">+ Create Game</a>
-        <a class="ug-div-btn sec" href="./studio.html?v=20261228a">🛠 My Studio</a>
+        <a class="ug-div-btn sec" href="./studio.html?v=20261228b">🛠 My Studio</a>
         <span class="ug-div-line" aria-hidden="true"></span>
       </div>
       <div class="grid" id="user-games-grid"></div>
@@ -1524,7 +1524,7 @@ function renderGameGraph() {
   }
   const gTitle = officialG ? officialG.title : ugObj.name;
   const gGenre = officialG ? officialG.genre : ('User Game · by @' + (ugObj.authorUser || 'creator'));
-  const gUrl = officialG ? ('./' + officialG.file + '?v=20261228a') : ('./play-user-game.html?id=' + encodeURIComponent(ugObj.id) + '&v=20261227e');
+  const gUrl = officialG ? ('./' + officialG.file + '?v=20261228b') : ('./play-user-game.html?id=' + encodeURIComponent(ugObj.id) + '&v=20261227e');
   const gCover = officialG
     ? officialG.cover
     : (ugObj.icon && ugObj.icon.startsWith('data:image/')
@@ -1985,7 +1985,7 @@ function renderTrending() {
     .map(g => {
       const ps = getGamePlays(g.id);
       const live = (window.UGAccount && UGAccount.getLiveGamePlayers) ? UGAccount.getLiveGamePlayers(g.id) : (ps.live || 0);
-      return { id: g.id, title: g.title, genre: g.genre, cover: g.cover, url: './' + g.file + '?v=20261228a', winCount: ps[trendWin] || 0, total: ps.total || 0, live, isUser: false, rating: '' };
+      return { id: g.id, title: g.title, genre: g.genre, cover: g.cover, url: './' + g.file + '?v=20261228b', winCount: ps[trendWin] || 0, total: ps.total || 0, live, isUser: false, rating: '' };
     });
   const userGames = (window.UGAccount && UGAccount.getUserGames) ? UGAccount.getUserGames() : [];
   const userItems = userGames
@@ -2163,7 +2163,7 @@ function render() {
   countPill.textContent = gameCount ? `${gameCount} Official + ${ugCnt} User Games` : 'Chat App';
   grid.innerHTML = '';
   list.forEach((g, idx) => {
-    const soloUrl = './' + g.file + '?v=20261228a';
+    const soloUrl = './' + g.file + '?v=20261228b';
     const ps = getGamePlays(g.id);
     const card = document.createElement('article');
     card.className = 'card';
@@ -2775,6 +2775,185 @@ render();
     if (modal.classList.contains('open') && st.signedIn && !window._ugSigningIn && !document.activeElement?.closest('#ug-modal') && !camStream) renderModal();
   });
   UGAccount.init().then(renderHeaderBtn);
+})();
+</script>
+<style>
+  #ug-player-overlay {
+    position: fixed; inset: 0; z-index: 9500; display: none;
+    background: #050814;
+  }
+  #ug-player-overlay.open { display: block; }
+  #ug-player-overlay iframe.ug-live-frame {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    border: 0; display: none; background: #050814;
+  }
+  #ug-player-overlay iframe.ug-live-frame.active { display: block; }
+  #ug-resume-dock {
+    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+    z-index: 9000; display: none; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center;
+    max-width: 94vw; padding: 8px 12px; border-radius: 999px;
+    background: rgba(10, 16, 34, 0.94); border: 1px solid rgba(0, 229, 255, 0.5);
+    box-shadow: 0 12px 38px rgba(0, 0, 0, 0.65), 0 0 22px rgba(0, 229, 255, 0.22);
+    backdrop-filter: blur(10px);
+  }
+  #ug-resume-dock.open { display: flex; }
+  .ug-res-pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 6px 12px; border-radius: 999px;
+    background: linear-gradient(135deg, rgba(0, 229, 255, 0.22), rgba(57, 255, 20, 0.22));
+    border: 1px solid rgba(57, 255, 20, 0.55); color: #e2e8f0;
+    font: 800 12.5px system-ui, sans-serif; cursor: pointer;
+  }
+  .ug-res-pill:hover { background: linear-gradient(135deg, rgba(0, 229, 255, 0.36), rgba(57, 255, 20, 0.36)); color: #fff; }
+  .ug-res-x {
+    display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
+    border: 0; background: rgba(255, 59, 92, 0.24); color: #fda4af;
+    font: 900 13px system-ui, sans-serif; cursor: pointer; padding: 0; line-height: 1;
+  }
+  .ug-res-x:hover { background: rgba(255, 59, 92, 0.5); color: #fff; }
+</style>
+<div id="ug-player-overlay" aria-label="User Game Player"></div>
+<div id="ug-resume-dock" aria-label="Paused User Games"></div>
+<script>
+(() => {
+  const overlay = document.getElementById('ug-player-overlay');
+  const dock = document.getElementById('ug-resume-dock');
+  if (!overlay || !dock) return;
+  const openFrames = new Map(); // gid -> { iframe, gid, name, paused }
+  let activeGid = null;
+  const MAX_CACHED = 4;
+
+  function resolveName(gid, fallback) {
+    try {
+      if (window.UGAccount && UGAccount.getUserGameById) {
+        const g = UGAccount.getUserGameById(gid);
+        if (g && g.name) return g.name;
+      }
+    } catch (_) {}
+    return fallback || 'User Game';
+  }
+
+  function renderDock() {
+    const pausedList = [...openFrames.values()].filter(e => e.gid !== activeGid);
+    if (!pausedList.length || overlay.classList.contains('open')) {
+      dock.classList.remove('open');
+      dock.innerHTML = '';
+      return;
+    }
+    dock.innerHTML = '';
+    pausedList.forEach(entry => {
+      const wrap = document.createElement('span');
+      wrap.style.cssText = 'display:inline-flex;align-items:center;gap:4px';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ug-res-pill';
+      btn.textContent = '▶ Resume ' + resolveName(entry.gid, entry.name);
+      btn.onclick = () => openUserGameOverlay(entry.gid, entry.name);
+      const x = document.createElement('button');
+      x.type = 'button';
+      x.className = 'ug-res-x';
+      x.title = 'Close paused game';
+      x.textContent = '×';
+      x.onclick = (ev) => {
+        ev.stopPropagation();
+        closeUserGame(entry.gid);
+      };
+      wrap.appendChild(btn);
+      wrap.appendChild(x);
+      dock.appendChild(wrap);
+    });
+    dock.classList.add('open');
+  }
+
+  function closeUserGame(gid) {
+    const entry = openFrames.get(gid);
+    if (!entry) return;
+    try { entry.iframe.remove(); } catch (_) {}
+    openFrames.delete(gid);
+    if (activeGid === gid) {
+      activeGid = null;
+      overlay.classList.remove('open');
+      document.body.style.overflow = '';
+    }
+    renderDock();
+  }
+
+  function openUserGameOverlay(gid, fallbackName) {
+    if (!gid) return;
+    // Close any open hub modal cleanly
+    try {
+      const am = document.getElementById('ug-action-modal');
+      if (am) am.classList.remove('open');
+      const gm = document.getElementById('graph-modal');
+      if (gm) gm.classList.remove('open');
+      const accm = document.getElementById('ug-modal');
+      if (accm) accm.classList.remove('open');
+    } catch (_) {}
+
+    let entry = openFrames.get(gid);
+    if (!entry) {
+      if (openFrames.size >= MAX_CACHED) {
+        for (const [oldId] of openFrames) {
+          if (oldId !== activeGid) { closeUserGame(oldId); break; }
+        }
+      }
+      const iframe = document.createElement('iframe');
+      iframe.className = 'ug-live-frame';
+      iframe.allow = 'fullscreen; pointer-lock; autoplay';
+      iframe.src = './play-user-game.html?id=' + encodeURIComponent(gid) + '&embed=1&v=20261228b';
+      overlay.appendChild(iframe);
+      entry = { iframe, gid, name: resolveName(gid, fallbackName), paused: false };
+      openFrames.set(gid, entry);
+    } else {
+      entry.name = resolveName(gid, entry.name || fallbackName);
+      // Move to most-recent position
+      openFrames.delete(gid);
+      openFrames.set(gid, entry);
+    }
+
+    openFrames.forEach((e, id) => {
+      e.iframe.classList.toggle('active', id === gid);
+    });
+    activeGid = gid;
+    overlay.classList.add('open');
+    document.body.style.overflow = 'hidden';
+    renderDock();
+    try { entry.iframe.focus(); } catch (_) {}
+  }
+
+  window.openUserGameOverlay = openUserGameOverlay;
+
+  // Intercept clicks on any user-game play link so games stay alive & paused when returning
+  document.addEventListener('click', e => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const a = e.target && e.target.closest ? e.target.closest('a[href*="play-user-game.html"]') : null;
+    if (!a) return;
+    try {
+      const url = new URL(a.getAttribute('href'), location.href);
+      const gid = url.searchParams.get('id');
+      if (!gid) return;
+      e.preventDefault();
+      openUserGameOverlay(gid, a.dataset.gname || '');
+    } catch (_) {}
+  });
+
+  window.addEventListener('message', e => {
+    const d = e && e.data;
+    if (!d) return;
+    if (d.__ugMinimizeGame && d.gid) {
+      const entry = openFrames.get(d.gid);
+      if (entry) {
+        entry.paused = true;
+        if (d.name) entry.name = d.name;
+      }
+      activeGid = null;
+      overlay.classList.remove('open');
+      document.body.style.overflow = '';
+      renderDock();
+    } else if (d.__ugCloseGame && d.gid) {
+      closeUserGame(d.gid);
+    }
+  });
 })();
 </script>
 </body>

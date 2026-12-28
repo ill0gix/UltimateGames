@@ -74,13 +74,13 @@
   }
 </style>
 <script src="./vendor/peerjs.min.js"></script>
-<script src="./orb-wars-net.js?v=20261228a"></script>
-<script src="./ug-account.js?v=20261228a"></script>
+<script src="./orb-wars-net.js?v=20261228b"></script>
+<script src="./ug-account.js?v=20261228b"></script>
 </head>
 <body>
 <header class="bar">
   <div class="bar-l">
-    <a class="btn" href="./index.html?v=20261228a">&larr; UltimateGames</a>
+    <a class="btn" id="btn-back-ug" href="./index.html?v=20261228b">&larr; UltimateGames</a>
     <span class="gtitle" id="g-title">Loading User Game...</span>
     <span class="creator" id="g-creator"></span>
     <button class="btn fol" id="btn-follow" type="button" style="display:none">+ Follow</button>
@@ -115,7 +115,7 @@
     <div>
       <h2 style="color:#fff;margin:0 0 8px">Game Not Found</h2>
       <p>This user-made game may still be syncing or was deleted.</p>
-      <a class="btn" href="./index.html?v=20261228a">&larr; Back to UltimateGames</a>
+      <a class="btn" id="btn-empty-back" href="./index.html?v=20261228b">&larr; Back to UltimateGames</a>
     </div>
   </div>
 </div>
@@ -124,6 +124,7 @@
 (() => {
   const params = new URLSearchParams(location.search);
   const gid = params.get('id') || '';
+  const isEmbed = params.get('embed') === '1' && window.parent && window.parent !== window;
   const esc = s => (window.UGAccount && UGAccount.esc) ? UGAccount.esc(s) : String(s || '');
   const frame = document.getElementById('game-frame');
   const emptyBox = document.getElementById('empty-box');
@@ -164,6 +165,41 @@
   if (resumeNowBtn) resumeNowBtn.onclick = () => setPaused(false);
   const pauseResetBtn = document.getElementById('btn-pause-reset');
   if (pauseResetBtn) pauseResetBtn.onclick = () => document.getElementById('btn-reset-save').click();
+
+  if (isEmbed) {
+    const backBtn = document.getElementById('btn-back-ug');
+    if (backBtn) {
+      backBtn.textContent = '← UltimateGames (Pause)';
+      backBtn.title = 'Return to UltimateGames while keeping this game paused right where you left off';
+      backBtn.addEventListener('click', e => {
+        e.preventDefault();
+        if (curGame && loadedHtml !== null) {
+          setPaused(true, 'Paused right where you left off. Click Resume to continue!');
+        }
+        try {
+          window.parent.postMessage({
+            __ugMinimizeGame: true,
+            gid,
+            name: (curGame && curGame.name) ? curGame.name : 'User Game'
+          }, '*');
+        } catch (_) {}
+      });
+    }
+    const emptyBack = document.getElementById('btn-empty-back');
+    if (emptyBack) {
+      emptyBack.addEventListener('click', e => {
+        e.preventDefault();
+        try { window.parent.postMessage({ __ugCloseGame: true, gid }, '*'); } catch (_) {}
+      });
+    }
+    window.addEventListener('message', e => {
+      const d = e && e.data;
+      if (!d) return;
+      if (typeof d.__ugExternalPause === 'boolean') {
+        setPaused(d.__ugExternalPause, d.reason || 'Paused right where you left off. Click Resume to continue!');
+      }
+    });
+  }
 
   function showSaveStatus(label, color) {
     if (!savePill) return;
@@ -518,7 +554,8 @@
     const editBtn = document.getElementById('btn-edit');
     if (st.signedIn && (isSelf || st.admin)) {
       editBtn.style.display = 'inline-flex';
-      editBtn.href = './studio.html?edit=' + encodeURIComponent(g.id) + '&v=20261227f';
+      editBtn.href = './studio.html?edit=' + encodeURIComponent(g.id) + '&v=20261228b';
+      if (isEmbed) editBtn.target = '_top';
     } else {
       editBtn.style.display = 'none';
     }
