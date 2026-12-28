@@ -132,8 +132,8 @@
 </div>
 
 <script src="./vendor/peerjs.min.js"></script>
-<script src="./orb-wars-net.js?v=20261227m"></script>
-<script src="./ug-account.js?v=20261227m"></script>
+<script src="./orb-wars-net.js?v=20261228a"></script>
+<script src="./ug-account.js?v=20261228a"></script>
 <script>
 (function () {
   'use strict';
@@ -249,7 +249,7 @@
   function renderTabs() {
     return `
       <div class="tabs">
-        ${[['vault', 'Vault'], ['bans', 'Ban list'], ['feedback', 'Feedback'], ['announce', 'Announce']].map(([k, l]) =>
+        ${[['vault', 'Vault'], ['bans', 'Ban list'], ['feedback', 'Feedback'], ['events', '🎉 Events']].map(([k, l]) =>
           `<button type="button" class="tab-btn${tab === k ? ' active' : ''}" data-tab="${k}">${l}</button>`
         ).join('')}
       </div>
@@ -318,13 +318,15 @@
       await loadFeedback();
       renderFeedback();
     } else {
+      await loadVault();
       await loadGlobalLog();
-      renderAnnounce();
+      renderEvents();
     }
   }
 
   let gpGrantOpen = '';
   let folAddOpen = '';
+  const revealedCodes = new Map();
   function renderVault() {
     const st = UGAccount.getState();
     const q = qSearch.toLowerCase();
@@ -349,6 +351,8 @@
       const addFol = UGAccount.getAddedFollowerCount ? UGAccount.getAddedFollowerCount(p.uid, p.user) : 0;
       const openGP = gpGrantOpen === p.uid;
       const openFol = folAddOpen === p.uid;
+      const hasRevCode = revealedCodes.has(p.uid);
+      const revCodeVal = hasRevCode ? revealedCodes.get(p.uid) : '';
       const gpBox = openGP ? `
         <div style="width:100%;display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.08)">
           <input class="in" id="gpi_${esc(p.uid)}" type="number" step="1" placeholder="GamePoints amount (e.g. 50)" style="flex:1;min-width:170px;padding:7px 10px">
@@ -364,6 +368,12 @@
           <small style="color:#94a3b8">Real: ${realFol.toLocaleString()} · Added: ${addFol.toLocaleString()}</small>
           <span class="err" id="fole_${esc(p.uid)}"></span>
         </div>` : '';
+      const codeBox = hasRevCode ? `
+        <div style="width:100%;display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.08)">
+          <span style="font-size:12.5px;color:#ffd400;font-weight:800">🔑 Account Code:</span>
+          <code style="padding:3px 9px;border-radius:8px;background:rgba(255,212,0,.14);border:1px solid rgba(255,212,0,.45);color:#fff;font-size:13px;font-weight:900;letter-spacing:1.2px">${esc(revCodeVal || 'Not stored yet (captured on next sign-in)')}</code>
+          <button class="chip" data-vchide="${esc(p.uid)}">Hide</button>
+        </div>` : '';
       return `
         <div class="row">
           <div class="nm">
@@ -378,6 +388,7 @@
             <small style="color:#c084fc;font-weight:800;margin-left:8px">👥 ${totFol.toLocaleString()}${addFol > 0 ? ` <span style="color:#ffd400">(+${addFol.toLocaleString()} added)</span>` : ''}</small>
           </div>
           <div class="acts">
+            <button class="chip" data-vc="${esc(p.uid)}" style="border-color:rgba(255,212,0,.65);color:#ffe44d">${hasRevCode ? 'Hide code' : '👁 View code'}</button>
             <button class="chip" data-gp="${esc(p.uid)}" style="border-color:rgba(0,255,198,.65);color:#7effd4">Give GP</button>
             <button class="chip" data-fol="${esc(p.uid)}" style="border-color:rgba(192,132,252,.65);color:#e9d5ff">+ Followers</button>
             <button class="chip" data-v="${esc(p.uid)}">${p.verified ? 'Unverify' : 'Verify'}</button>
@@ -390,6 +401,7 @@
               <button class="chip red" data-delacc="${esc(p.uid)}">Delete account</button>
             ` : ''}
           </div>
+          ${codeBox}
           ${gpBox}
           ${folBox}
         </div>`;
@@ -400,6 +412,20 @@
     const aq = document.getElementById('aq');
     aq.oninput = () => { qSearch = aq.value; renderVault(); };
     if (!gpGrantOpen && !folAddOpen) { aq.focus(); aq.selectionStart = aq.selectionEnd = aq.value.length; }
+
+    root.querySelectorAll('[data-vc]').forEach(b => b.onclick = async () => {
+      const uid = b.dataset.vc;
+      if (revealedCodes.has(uid)) { revealedCodes.delete(uid); renderVault(); return; }
+      b.textContent = 'Loading…';
+      const res = await UGAccount.adminGetVaultCode(uid);
+      if (res && res.err) { alert(res.err); renderVault(); return; }
+      revealedCodes.set(uid, (res && res.code) || '');
+      renderVault();
+    });
+    root.querySelectorAll('[data-vchide]').forEach(b => b.onclick = () => {
+      revealedCodes.delete(b.dataset.vchide);
+      renderVault();
+    });
 
     root.querySelectorAll('[data-gp]').forEach(b => b.onclick = () => {
       gpGrantOpen = (gpGrantOpen === b.dataset.gp ? '' : b.dataset.gp);
@@ -462,6 +488,8 @@
       const uid = b.dataset.rc, p = profiles.find(x => x.uid === uid); if (!p) return;
       if (!b.dataset.arm) { b.dataset.arm = '1'; b.textContent = 'Tap again'; return; }
       try { if (p.gh) await db.doc('codes/' + p.gh).delete(); } catch (_) {}
+      try { await db.doc('vault_codes/' + uid).delete(); } catch (_) {}
+      revealedCodes.delete(uid);
       await db.doc('profiles/' + uid).update({ ch: '', gh: '', t: Date.now() }).catch(() => {});
       await loadVault(); renderVault();
     });
@@ -621,8 +649,59 @@
     } catch (_) { return false; }
   }
 
-  function renderAnnounce(okMsg) {
+  let evTargetType = 'all';
+  let evTargetUser = '';
+  let evTargetPage = 'index.html';
+  let evSongName = '';
+  let evSongData = '';
+  let evSongSize = 0;
+
+  const EVENT_PAGES = [
+    ['index.html', 'Main Menu (Home)'],
+    ['chat.html', 'UltimateChat'],
+    ['studio.html', 'Creator Studio'],
+    ['play-user-game.html', 'User-Made Games'],
+    ['orb-wars.html', 'Orb Wars'],
+    ['beatbash.html', 'BeatBash'],
+    ['grid-runner.html', 'Grid Runner'],
+    ['hotel-50.html', 'Hotel 50'],
+    ['portal-defenders-td.html', 'Portal Defenders TD'],
+    ['shape-siege.html', 'Shape Siege'],
+    ['cubeworld.html', 'Cubeworld'],
+    ['chance-lab.html', 'Chance Lab'],
+    ['blockforge.html', 'Blockforge']
+  ];
+
+  function renderEvents(okMsg, errMsg) {
     const st = UGAccount.getState();
+    const activeEvs = UGAccount.getActiveAdminEvents ? UGAccount.getActiveAdminEvents() : [];
+    const userOpts = (profiles || [])
+      .filter(p => p.user)
+      .sort((a, b) => (a.user || '').localeCompare(b.user || ''))
+      .map(p => `<option value="${esc(p.uid)}"${evTargetUser === p.uid ? ' selected' : ''}>@${esc(p.user)}${p.disp && p.disp !== p.user ? ' (' + esc(p.disp) + ')' : ''}</option>`)
+      .join('');
+    const pageOpts = EVENT_PAGES.map(([f, lbl]) =>
+      `<option value="${esc(f)}"${evTargetPage === f ? ' selected' : ''}>${esc(lbl)}</option>`
+    ).join('');
+
+    const activeRows = activeEvs.map(ev => {
+      const rem = Math.max(0, Math.ceil(((ev.endT || 0) - Date.now()) / 1000));
+      const tgt = ev.targetType === 'user' ? ('Player: ' + esc(ev.targetUser))
+        : (ev.targetType === 'page' ? ('Page: ' + esc(ev.targetPage)) : 'Everyone');
+      const icons = { song: '🎵 Song', gp_click: '💎 GamePoint Click', fireworks: '🎆 Fireworks', lazers: '🪩 Disco Lazers' };
+      return `
+        <div class="row">
+          <div class="nm">
+            <b style="color:#00e5ff">${icons[ev.type] || esc(ev.type)}</b>
+            ${ev.songName ? `<span style="color:#e2e8f0">· ${esc(ev.songName)}</span>` : ''}
+            <small style="color:#94a3b8;margin-left:6px">${tgt} · ${rem}s left</small>
+          </div>
+          <div class="acts">
+            <button class="chip red" data-evstop="${esc(ev.id)}">⏹ Stop</button>
+          </div>
+        </div>`;
+    }).join('');
+
     const logRows = (gmLog || []).slice(0, 80).map(item => `
       <div class="row col">
         <div style="display:flex;justify-content:space-between;align-items:center;width:100%;gap:8px;flex-wrap:wrap">
@@ -641,15 +720,102 @@
     root.innerHTML = `
       ${renderTabs()}
       <div class="panel">
-        <p class="note">Send a live global announcement to everyone currently on UltimateGames (all games + main page) with the world-wide reverb chime. Players who join later will not receive old announcements.</p>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <h3 style="margin:0;font-size:18px;color:#fff">🎉 Admin Events Panel</h3>
+          <div class="acts">
+            <button class="chip" id="ev-stop-prev" type="button">⏹ Stop Preview</button>
+            <button class="chip red" id="ev-stop-all" type="button">⏹ Stop All Live Events</button>
+          </div>
+        </div>
+        <p class="note">Choose who receives the event (Everyone, a Specific Player, or a Specific Page), preview it locally, or launch it live!</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <label style="font-size:12.5px;color:#94a3b8;font-weight:700">Target:</label>
+          <select class="in" id="ev-tt" style="width:auto;min-width:160px">
+            <option value="all"${evTargetType === 'all' ? ' selected' : ''}>🌐 Everyone (All Pages)</option>
+            <option value="user"${evTargetType === 'user' ? ' selected' : ''}>👤 Specific Player</option>
+            <option value="page"${evTargetType === 'page' ? ' selected' : ''}>📄 Specific Page</option>
+          </select>
+          <select class="in" id="ev-tu" style="width:auto;min-width:190px;display:${evTargetType === 'user' ? 'block' : 'none'}">
+            <option value="">-- Select player --</option>
+            ${userOpts}
+          </select>
+          <select class="in" id="ev-tp" style="width:auto;min-width:190px;display:${evTargetType === 'page' ? 'block' : 'none'}">
+            ${pageOpts}
+          </select>
+        </div>
+        <div class="err" id="evE">${esc(errMsg || '')}</div>
+        <div class="ok" id="evOk">${esc(okMsg || '')}</div>
+
+        <div class="list" style="margin-top:6px">
+          <div class="row col">
+            <div style="display:flex;justify-content:space-between;align-items:center;width:100%;gap:8px;flex-wrap:wrap">
+              <div><b style="color:#00e5ff;font-size:15px">🎵 Play Song (Built-In Stream)</b><div class="note" style="margin-top:2px">Upload any audio file — builds the song right into the game so players hear it live with zero downloads.</div></div>
+              <div class="acts">
+                <input class="in" id="ev-song-dur" type="number" min="5" max="600" value="60" style="width:86px;padding:6px 8px" title="Max seconds">
+                <button class="chip cyan" id="ev-song-prev" type="button">👁 Preview</button>
+                <button class="chip green" id="ev-song-play" type="button">▶ Play Live</button>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;width:100%">
+              <input type="file" id="ev-song-file" accept="audio/*" style="color:#cbd5e1;font-size:12.5px">
+              <span id="ev-song-info" style="font-size:12px;color:#86efac;font-weight:700">${evSongName ? ('Loaded: ' + esc(evSongName) + ' (' + Math.round(evSongSize / 1024) + ' KB)') : 'No audio file loaded yet'}</span>
+            </div>
+          </div>
+
+          <div class="row">
+            <div style="flex:1;min-width:220px">
+              <b style="color:#39ff14;font-size:15px">💎 GamePoint Click</b>
+              <div class="note" style="margin-top:2px">Spawns 1 clickable +1 GP orb every 10s at a random spot on screen — players have 0.5s to click it!</div>
+            </div>
+            <div class="acts">
+              <label style="font-size:12px;color:#94a3b8">Seconds:</label>
+              <input class="in" id="ev-gp-dur" type="number" min="5" max="3600" value="60" style="width:86px;padding:6px 8px">
+              <button class="chip cyan" id="ev-gp-prev" type="button">👁 Preview</button>
+              <button class="chip green" id="ev-gp-play" type="button">▶ Play Live</button>
+            </div>
+          </div>
+
+          <div class="row">
+            <div style="flex:1;min-width:220px">
+              <b style="color:#ffd400;font-size:15px">🎆 Fireworks (Chance Lab Style)</b>
+              <div class="note" style="margin-top:2px">Launches glowing rockets, multicolor spark bursts, and shockwave rings for as long as you want.</div>
+            </div>
+            <div class="acts">
+              <label style="font-size:12px;color:#94a3b8">Seconds:</label>
+              <input class="in" id="ev-fw-dur" type="number" min="3" max="3600" value="25" style="width:86px;padding:6px 8px">
+              <button class="chip cyan" id="ev-fw-prev" type="button">👁 Preview</button>
+              <button class="chip green" id="ev-fw-play" type="button">▶ Play Live</button>
+            </div>
+          </div>
+
+          <div class="row">
+            <div style="flex:1;min-width:220px">
+              <b style="color:#f472b6;font-size:15px">🪩 Disco Lazers</b>
+              <div class="note" style="margin-top:2px">Moving &amp; rotating neon disco laser beams sweeping across the screen for however long you want.</div>
+            </div>
+            <div class="acts">
+              <label style="font-size:12px;color:#94a3b8">Seconds:</label>
+              <input class="in" id="ev-lz-dur" type="number" min="3" max="3600" value="30" style="width:86px;padding:6px 8px">
+              <button class="chip cyan" id="ev-lz-prev" type="button">👁 Preview</button>
+              <button class="chip green" id="ev-lz-play" type="button">▶ Play Live</button>
+            </div>
+          </div>
+        </div>
+        ${activeEvs.length ? `<div style="margin-top:10px"><div style="font-size:13px;font-weight:800;color:#fff;margin-bottom:6px">Active Live Events (${activeEvs.length})</div><div class="list">${activeRows}</div></div>` : ''}
+      </div>
+
+      <div class="panel">
+        <h3 style="margin:0;font-size:16px;color:#fff">📣 Admin Messages (Global Broadcast)</h3>
+        <p class="note">Send a live global announcement to everyone currently on UltimateGames (all games + main page) with the world-wide reverb chime.</p>
         <input class="in" id="gmI" maxlength="120" placeholder="Type global announcement…">
         <div class="err" id="gmE"></div>
-        <div class="ok" id="gmOk">${esc(okMsg || '')}</div>
+        <div class="ok" id="gmOk"></div>
         <div class="acts">
           <button class="btn-primary" id="gmS" type="button">Send Global Announcement</button>
-          <button class="chip cyan" id="gmPrev" type="button">Preview Banner &amp; Sound</button>
+          <button class="chip cyan" id="gmPrev" type="button">👁 Preview Banner &amp; Sound</button>
         </div>
       </div>
+
       <div class="panel">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
           <h3 style="margin:0;font-size:16px;color:#fff">Global Message Log (${gmLog.length})</h3>
@@ -657,7 +823,85 @@
         </div>
         <div class="list">${logRows || '<p class="note">No global messages sent yet.</p>'}</div>
       </div>`;
+
     bindTabs();
+
+    const ttSel = document.getElementById('ev-tt');
+    const tuSel = document.getElementById('ev-tu');
+    const tpSel = document.getElementById('ev-tp');
+    ttSel.onchange = () => {
+      evTargetType = ttSel.value;
+      tuSel.style.display = evTargetType === 'user' ? 'block' : 'none';
+      tpSel.style.display = evTargetType === 'page' ? 'block' : 'none';
+    };
+    tuSel.onchange = () => { evTargetUser = tuSel.value; };
+    tpSel.onchange = () => { evTargetPage = tpSel.value; };
+
+    const songFileIn = document.getElementById('ev-song-file');
+    const songInfo = document.getElementById('ev-song-info');
+    songFileIn.onchange = () => {
+      const f = songFileIn.files && songFileIn.files[0];
+      if (!f) return;
+      if (f.size > 3200000) {
+        songInfo.style.color = '#f87171';
+        songInfo.textContent = 'File is over 3 MB (' + (f.size / 1048576).toFixed(1) + ' MB) — pick a smaller MP3/audio file so it streams fast!';
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        evSongName = f.name.replace(/\.[^.]+$/, '');
+        evSongData = String(reader.result || '');
+        evSongSize = f.size;
+        songInfo.style.color = '#86efac';
+        songInfo.textContent = `Loaded: ${evSongName} (${Math.round(f.size / 1024)} KB) — ready to Preview or Play Live!`;
+      };
+      reader.readAsDataURL(f);
+    };
+
+    function getTargetPayload() {
+      if (evTargetType === 'user' && !evTargetUser) return { err: 'Select a target player first.' };
+      return { targetType: evTargetType, targetUser: evTargetUser, targetPage: evTargetPage };
+    }
+
+    async function launchEv(type, durId, isPreview) {
+      const dur = Math.max(3, Math.round(+(document.getElementById(durId).value || 30)));
+      const base = { type, durationSec: dur, songName: evSongName, songData: evSongData };
+      if (isPreview) {
+        const res = UGAccount.previewAdminEvent(base);
+        if (res && res.err) { renderEvents('', res.err); return; }
+        renderEvents(`Previewing ${type} locally for ${dur}s!`);
+        return;
+      }
+      const tgt = getTargetPayload();
+      if (tgt.err) { renderEvents('', tgt.err); return; }
+      const res = await UGAccount.adminTriggerEvent(Object.assign(base, tgt));
+      if (res && res.err) { renderEvents('', res.err); return; }
+      renderEvents(`Live event "${type}" launched (${dur}s)!`);
+    }
+
+    document.getElementById('ev-song-prev').onclick = () => launchEv('song', 'ev-song-dur', true);
+    document.getElementById('ev-song-play').onclick = () => launchEv('song', 'ev-song-dur', false);
+    document.getElementById('ev-gp-prev').onclick = () => launchEv('gp_click', 'ev-gp-dur', true);
+    document.getElementById('ev-gp-play').onclick = () => launchEv('gp_click', 'ev-gp-dur', false);
+    document.getElementById('ev-fw-prev').onclick = () => launchEv('fireworks', 'ev-fw-dur', true);
+    document.getElementById('ev-fw-play').onclick = () => launchEv('fireworks', 'ev-fw-dur', false);
+    document.getElementById('ev-lz-prev').onclick = () => launchEv('lazers', 'ev-lz-dur', true);
+    document.getElementById('ev-lz-play').onclick = () => launchEv('lazers', 'ev-lz-dur', false);
+
+    document.getElementById('ev-stop-prev').onclick = () => {
+      UGAccount.stopPreviewEvents();
+      renderEvents('Preview stopped.');
+    };
+    document.getElementById('ev-stop-all').onclick = async () => {
+      UGAccount.stopPreviewEvents();
+      await UGAccount.adminStopEvent('');
+      renderEvents('Stopped all active events.');
+    };
+    root.querySelectorAll('[data-evstop]').forEach(b => b.onclick = async () => {
+      await UGAccount.adminStopEvent(b.dataset.evstop);
+      renderEvents('Event stopped.');
+    });
+
     const gmI = document.getElementById('gmI');
     const gmE = document.getElementById('gmE');
     const gmOk = document.getElementById('gmOk');
@@ -686,7 +930,7 @@
         await db.doc('global_log/' + logId).set(Object.assign({ id: logId, sentAt: payload.t }, payload));
         UGAccount.showGlobalBanner(payload);
         await loadGlobalLog();
-        renderAnnounce('Global announcement sent to everyone live on UltimateGames!');
+        renderEvents('Global announcement sent to everyone live on UltimateGames!');
       } catch (_) {
         gmE.textContent = 'Could not send. Try again.';
       }
@@ -704,7 +948,7 @@
       if (!b.dataset.arm) { b.dataset.arm = '1'; b.textContent = 'Tap to delete'; return; }
       await db.doc('global_log/' + id).set(Object.assign({}, item, { deleted: true, t: Date.now() })).catch(() => {});
       await loadGlobalLog();
-      renderAnnounce();
+      renderEvents();
     });
   }
 

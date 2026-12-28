@@ -352,18 +352,9 @@ window.CLStore=(function(){
 <button class="back" id="sback" data-go="menu">Back</button>
 <h2>Credits</h2>
 <p><strong>Your credits: <span id="credline">0</span></strong></p>
-<div style="margin:12px 0;padding:12px 14px;border-radius:14px;background:linear-gradient(135deg,rgba(56,232,255,.12),rgba(57,255,20,.1));border:1.5px solid rgba(0,255,198,.5);text-align:center">
-  <div style="font-weight:800;color:#7effd4;margin-bottom:6px;display:inline-flex;align-items:center;gap:6px"><svg width="16" height="16" viewBox="0 0 24 24" style="filter:drop-shadow(0 0 5px #38e8ff) drop-shadow(0 0 8px #39ff14)"><defs><linearGradient id="clgp" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#38e8ff"/><stop offset="52%" stop-color="#00ffc8"/><stop offset="100%" stop-color="#39ff14"/></linearGradient></defs><polygon points="12,1.2 21.8,9.2 12,22.8 2.2,9.2" fill="url(#clgp)" stroke="#d9fff5" stroke-width="1.2"/></svg><span>Transfer Credits → GamePoints</span></div>
-  <div style="font-size:13px;opacity:.9;margin-bottom:8px">500 Credits = 1 GamePoint</div>
-  <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
-    <button type="button" id="conv1gp" style="border-color:#38e8ff;color:#aef7ff">Convert 500 → 1 GP</button>
-    <button type="button" id="convAllGp" style="border-color:#39ff14;color:#c4ffb8">Convert All</button>
-  </div>
-  <div id="convMsg" style="font-size:12.5px;margin-top:6px;min-height:16px;font-weight:700"></div>
-</div>
 <div class="guide">
 <h3>What this is</h3>
-<p>Chance Lab is a set of luck tools. Pick one from the main menu, play with it, earn credits, and transfer 500 credits into 1 GamePoint (or hit Mythic/Godly rolls for bonus GamePoints!).</p>
+<p>Chance Lab is a set of luck tools. Pick one from the main menu, play with it, earn credits for shop upgrades, and hit Godly rolls for +5 GamePoints!</p>
 <h3>The screens</h3>
 <ul>
 <li><strong>Flip a coin:</strong> heads or tails, and it keeps count.</li>
@@ -942,29 +933,6 @@ function rollOnce(quiet){
   }
   return {s,i};
 }
-async function convertCreditsToGP(all){
-  const msg=$('convMsg');
-  if(!window.UGAccount){if(msg){msg.style.color='#fca5a5';msg.textContent='Account layer not loaded.';}return}
-  await UGAccount.init();
-  const st=UGAccount.getState();
-  if(!st.signedIn){if(msg){msg.style.color='#fca5a5';msg.textContent='Sign in on UltimateGames first to receive GamePoints.';}return}
-  if(st.banned){if(msg){msg.style.color='#fca5a5';msg.textContent='Banned accounts cannot convert GamePoints.';}return}
-  const gpCount=all?Math.floor(credits/500):(credits>=500?1:0);
-  if(gpCount<1){if(msg){msg.style.color='#fca5a5';msg.textContent='Need at least 500 credits (you have '+credits.toLocaleString()+').';}return}
-  const cost=gpCount*500;
-  credits-=cost;
-  $('credn').textContent=credits.toLocaleString();
-  $('credline').textContent=credits.toLocaleString();
-  try{CLStore.set('credits',credits)}catch(_){}
-  if(credRef)credRef.set({credits,firsts:[...firsts]}).catch(()=>{});
-  const ok=await UGAccount.awardGP(gpCount,'Converted '+cost.toLocaleString()+' Credits');
-  if(msg){
-    msg.style.color=ok?'#86efac':'#fca5a5';
-    msg.textContent=ok?('Converted '+cost.toLocaleString()+' Credits → +'+gpCount.toLocaleString()+' GP!'):'Could not save GamePoints.';
-  }
-}
-if($('conv1gp'))$('conv1gp').onclick=()=>convertCreditsToGP(false);
-if($('convAllGp'))$('convAllGp').onclick=()=>convertCreditsToGP(true);
 let running=false,timer,blip=0;
 function stopAuto(){
   if(!running)return;
@@ -1928,25 +1896,6 @@ addEventListener('beforeunload',clSaveAllNow);
    g.fillStyle=`hsla(${hue},100%,75%,${.25+.35*(.5+.5*Math.sin(tm*1.8+a.p))})`;
    g.beginPath();g.arc(a.x,a.y,a.r,0,6.283);g.fill();
   }
-  const targetCount=BASE_SHAPES+Math.round(maxExtra*fade);
-  for(let i=objs.length-1;i>=0;i--){
-   const o=objs[i];
-   o.rx+=o.vrx*dt*rotMul;o.ry+=o.vry*dt*rotMul;o.rz+=o.vrz*dt*rotMul;
-   o.x+=o.vx*dt*pathMul;o.y+=o.vy*dt*pathMul;
-   const out=o.y>1.12||o.y<-.12||o.x>1.12||o.x<-.12;
-   if(out){
-    if(o.extra&&objs.length>targetCount){objs.splice(i,1);continue}
-    if(o.y>1.12)o.y=-.12;else if(o.y<-.12)o.y=1.12;
-    if(o.x>1.12)o.x=-.12;else if(o.x<-.12)o.x=1.12;
-   }
-   const cx=o.x*BW,cy=o.y*BH,cx1=Math.cos(o.rx),sx1=Math.sin(o.rx),cy1=Math.cos(o.ry),sy1=Math.sin(o.ry),cz1=Math.cos(o.rz),sz1=Math.sin(o.rz);
-   const sc=o.sz*(.88+.2*Math.sin(pulsePhase+o.ph))*pulse/o.z;
-   const proj=o.sh.v.map(([vx,vy,vz])=>{let y1=vy*cx1-vz*sx1,z1=vy*sx1+vz*cx1,x2=vx*cy1+z1*sy1,z2=-vx*sy1+z1*cy1,x3=x2*cz1-y1*sz1,y3=x2*sz1+y1*cz1,p=3.4/(3.4-z2*.55);return[cx+x3*sc*p,cy+y3*sc*p]});
-   const hue=(o.hue+tm*hueSpd)%360;
-   const alpha=(.22+.2*(.5+.5*Math.sin(tm*1.8+o.ph)))/Math.max(.85,o.z);
-   g.save();g.strokeStyle=`hsla(${hue},100%,70%,${alpha})`;g.shadowColor=`hsl(${hue},100%,62%)`;g.shadowBlur=14;g.lineWidth=1.6;g.beginPath();
-   for(const[a,b]of o.sh.e){g.moveTo(proj[a][0],proj[a][1]);g.lineTo(proj[b][0],proj[b][1])}g.stroke();g.restore();
-  }
 
   // Fireworks overlay
   if(fg){
@@ -1995,7 +1944,7 @@ addEventListener('beforeunload',clSaveAllNow);
 </div>
 
 <script src="./vendor/peerjs.min.js"></script>
-<script src="./orb-wars-net.js?v=20261227m"></script>
-<script src="./ug-account.js?v=20261227m"></script>
+<script src="./orb-wars-net.js?v=20261228a"></script>
+<script src="./ug-account.js?v=20261228a"></script>
 </body>
 </html>

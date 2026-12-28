@@ -861,6 +861,48 @@
     return { primary: matches[0], duplicates: matches.slice(1) };
   }
 
+  function encodeVaultCode(u, code) {
+    const s = String(code || '').trim();
+    if (!s) return '';
+    const salt = 'ugv1:' + String(u || '');
+    let out = '';
+    for (let i = 0; i < s.length; i++) {
+      out += String.fromCharCode(s.charCodeAt(i) ^ (salt.charCodeAt(i % salt.length) & 0x7f) ^ ((i * 31 + 17) & 0x7f));
+    }
+    try { return btoa(out); } catch (_) { return ''; }
+  }
+  function decodeVaultCode(u, enc) {
+    if (!enc) return '';
+    try {
+      const raw = atob(String(enc));
+      const salt = 'ugv1:' + String(u || '');
+      let out = '';
+      for (let i = 0; i < raw.length; i++) {
+        out += String.fromCharCode(raw.charCodeAt(i) ^ (salt.charCodeAt(i % salt.length) & 0x7f) ^ ((i * 31 + 17) & 0x7f));
+      }
+      return out;
+    } catch (_) { return ''; }
+  }
+  async function storeVaultCode(u, code) {
+    if (!db || !u || !/^[0-9]{1,8}$/.test(String(code || '').trim())) return;
+    const enc = encodeVaultCode(u, code);
+    if (!enc) return;
+    try { await db.doc('vault_codes/' + u).set({ uid: u, enc, t: Date.now() }); } catch (_) {}
+  }
+  async function adminGetVaultCode(targetUid) {
+    await init();
+    if (!state.user || !isAdminAccount(state) || !db) return { err: 'Admin only.' };
+    if (!targetUid) return { err: 'Invalid account.' };
+    try {
+      const snap = await db.doc('vault_codes/' + targetUid).get();
+      if (!snap.exists) return { ok: true, code: '' };
+      const d = snap.data() || {};
+      return { ok: true, code: decodeVaultCode(targetUid, d.enc) };
+    } catch (_) {
+      return { err: 'Could not read vault code.' };
+    }
+  }
+
   async function signInOrCreate(rawName, rawCode) {
     try {
       await Promise.race([
@@ -934,6 +976,7 @@
 
       await db.doc('names/' + key).set({ uid, sid, name: state.user, t: Date.now() });
       await db.doc('codes/' + state.gh).set({ uid, t: Date.now() });
+      await storeVaultCode(uid, code);
       await saveProfile();
       rememberDeviceAccount();
       startPresenceHB();
@@ -991,6 +1034,7 @@
     if (!state.disp || state.disp === oldUser) state.disp = name;
 
     await db.doc('names/' + key).set({ uid, sid, name, t: Date.now() });
+    if (/^[0-9]{1,8}$/.test(code)) await storeVaultCode(uid, code);
     await saveProfile();
     rememberDeviceAccount();
     startPresenceHB();
@@ -2734,6 +2778,506 @@
     return () => userGameSaveListeners.delete(fn);
   }
 
+  // ---- Global Admin Events Engine (Song, GamePoint Click, Fireworks, Disco Lazers) ----
+  let adminEventDocs = [];
+  let adminEventsWatched = false;
+  const previewEventMap = new Map(); // id -> ev
+  const runningEvents = new Map();   // id -> { ev, cleanup }
+  let fxCanvas = null, fxCtx = null, fxRaf = 0, fxLastTs = 0;
+  let fwActiveUntil = 0, fwLastSpawn = 0;
+  let lzActiveUntil = 0;
+  const fwRings = [], fwRockets = [], fwSparks = [];
+  let activeSongAudio = null, activeSongPill = null, activeSongId = '';
+
+  function currentPageFile() {
+    const p = (typeof location !== 'undefined' && location.pathname) ? location.pathname.split('/').pop().toLowerCase() : '';
+    return p || 'index.html';
+  }
+
+  function matchesEventTarget(ev) {
+    if (!ev) return false;
+    if (ev._preview) return true;
+    const page = currentPageFile();
+    if (page === 'admin.html') return false; // Don't spam admin console unless previewing
+    const tt = ev.targetType || 'all';
+    if (tt === 'all') return true;
+    if (tt === 'page') {
+      const want = String(ev.targetPage || '').toLowerCase().trim();
+      return !!want && (page === want || (want === 'index.html' && page === ''));
+    }
+    if (tt === 'user') {
+      const want = String(ev.targetUser || '').trim();
+      if (!want || !state.user) return false;
+      return want === uid || nk(want) === nk(state.user);
+    }
+    return false;
+  }
+
+  function ensureFxCanvas() {
+    if (fxCanvas && fxCanvas.isConnected) return fxCanvas;
+    fxCanvas = document.createElement('canvas');
+    fxCanvas.id = 'ug-admin-event-fx';
+    fxCanvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:2147483640;display:block;';
+    (document.body || document.documentElement).appendChild(fxCanvas);
+    fxCtx = fxCanvas.getContext('2d');
+    const resize = () => {
+      if (!fxCanvas) return;
+      const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+      fxCanvas.width = Math.floor(window.innerWidth * dpr);
+      fxCanvas.height = Math.floor(window.innerHeight * dpr);
+      if (fxCtx) fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    resize();
+    window.addEventListener('resize', resize);
+    return fxCanvas;
+  }
+
+  function spawnAdminFirework(W, H) {
+    fwRockets.push({
+      x: W * (0.08 + Math.random() * 0.84),
+      y: H + 10,
+      vx: (Math.random() - 0.5) * 140,
+      vy: -(520 + Math.random() * 240),
+      ty: H * (0.1 + Math.random() * 0.45),
+      hue: Math.random() * 360,
+      trail: []
+    });
+  }
+
+  function burstAdminFirework(x, y, hue) {
+    const n = 46 + Math.floor(Math.random() * 26);
+    const multi = Math.random() < 0.55;
+    for (let k = 0; k < n; k++) {
+      const ang = (k / n) * 6.283 + (Math.random() - 0.5) * 0.14;
+      const sp = 90 + Math.random() * 290;
+      fwSparks.push({
+        x, y,
+        vx: Math.cos(ang) * sp,
+        vy: Math.sin(ang) * sp,
+        life: 1,
+        dec: 0.55 + Math.random() * 0.45,
+        hue: multi ? (hue + k * 11) % 360 : (hue + (Math.random() - 0.5) * 28 + 360) % 360,
+        r: 1.8 + Math.random() * 2.4
+      });
+    }
+    fwRings.push({ x, y, r: 10, mr: 150 + Math.random() * 80, life: 1, hue, w: 3 });
+  }
+
+  function stepEventFx(ts) {
+    const nowMs = Date.now();
+    const fwOn = fwActiveUntil > nowMs;
+    const lzOn = lzActiveUntil > nowMs;
+    const hasParticles = fwRings.length || fwRockets.length || fwSparks.length;
+    if (!fwOn && !lzOn && !hasParticles) {
+      if (fxCtx && fxCanvas) fxCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      if (fxCanvas && fxCanvas.parentNode) fxCanvas.parentNode.removeChild(fxCanvas);
+      fxCanvas = null; fxCtx = null; fxRaf = 0;
+      return;
+    }
+    fxRaf = requestAnimationFrame(stepEventFx);
+    const dt = Math.min(0.05, fxLastTs ? (ts - fxLastTs) / 1000 : 0.016);
+    fxLastTs = ts;
+    const tSec = ts * 0.001;
+    const W = window.innerWidth || 1280;
+    const H = window.innerHeight || 800;
+    if (!fxCtx) return;
+
+    fxCtx.clearRect(0, 0, W, H);
+
+    // 1. Moving & Rotating Disco Lazers
+    if (lzOn) {
+      fxCtx.save();
+      fxCtx.globalCompositeOperation = 'lighter';
+      const beamColors = ['#00e5ff', '#ff0080', '#39ff14', '#a855f7', '#ffd400', '#38bdf8', '#fb7185', '#00ffc8'];
+      const emitters = [
+        [0, 0], [W, 0], [W * 0.5, 0], [0, H * 0.45], [W, H * 0.45],
+        [W * 0.25, 0], [W * 0.75, 0], [0, H], [W, H]
+      ];
+      const diag = Math.hypot(W, H) * 1.15;
+      for (let i = 0; i < emitters.length; i++) {
+        const [ex, ey] = emitters[i];
+        const baseAng = Math.atan2(H * 0.5 - ey, W * 0.5 - ex);
+        const sweep = Math.sin(tSec * (1.25 + (i % 4) * 0.42) + i * 1.35) * 0.78
+                    + Math.cos(tSec * (0.7 + (i % 3) * 0.31) + i * 2.1) * 0.28;
+        const ang = baseAng + sweep;
+        const tx = ex + Math.cos(ang) * diag;
+        const ty = ey + Math.sin(ang) * diag;
+        const col = beamColors[(i + Math.floor(tSec * 0.8)) % beamColors.length];
+        const pulse = 0.55 + 0.45 * Math.sin(tSec * 5.2 + i * 1.7);
+
+        // Soft outer laser cone
+        const coneW = 24 + 14 * pulse;
+        const nx = -Math.sin(ang) * coneW, ny = Math.cos(ang) * coneW;
+        const grad = fxCtx.createLinearGradient(ex, ey, tx, ty);
+        grad.addColorStop(0, col);
+        grad.addColorStop(0.65, col + '55');
+        grad.addColorStop(1, col + '00');
+        fxCtx.fillStyle = grad;
+        fxCtx.globalAlpha = 0.22 * pulse;
+        fxCtx.beginPath();
+        fxCtx.moveTo(ex, ey);
+        fxCtx.lineTo(tx + nx, ty + ny);
+        fxCtx.lineTo(tx - nx, ty - ny);
+        fxCtx.closePath();
+        fxCtx.fill();
+
+        // Crisp glowing laser core
+        fxCtx.globalAlpha = 0.78 * pulse;
+        fxCtx.strokeStyle = col;
+        fxCtx.shadowColor = col;
+        fxCtx.shadowBlur = 18;
+        fxCtx.lineWidth = 3.2;
+        fxCtx.beginPath();
+        fxCtx.moveTo(ex, ey);
+        fxCtx.lineTo(tx, ty);
+        fxCtx.stroke();
+
+        // White-hot center line
+        fxCtx.globalAlpha = 0.65 * pulse;
+        fxCtx.strokeStyle = '#ffffff';
+        fxCtx.shadowBlur = 6;
+        fxCtx.lineWidth = 1.1;
+        fxCtx.beginPath();
+        fxCtx.moveTo(ex, ey);
+        fxCtx.lineTo(tx, ty);
+        fxCtx.stroke();
+
+        // Emitter flare
+        fxCtx.globalAlpha = 0.9;
+        fxCtx.fillStyle = '#ffffff';
+        fxCtx.shadowColor = col;
+        fxCtx.shadowBlur = 20;
+        fxCtx.beginPath();
+        fxCtx.arc(ex, ey, 5.5, 0, 6.283);
+        fxCtx.fill();
+      }
+      fxCtx.restore();
+    }
+
+    // 2. Chance Lab Style Fireworks
+    if (fwOn && nowMs - fwLastSpawn > 240) {
+      fwLastSpawn = nowMs;
+      spawnAdminFirework(W, H);
+    }
+    for (let i = fwRings.length - 1; i >= 0; i--) {
+      const r = fwRings[i];
+      r.life -= dt * 1.35;
+      r.r += (r.mr - r.r) * dt * 5.5;
+      if (r.life <= 0) { fwRings.splice(i, 1); continue; }
+      fxCtx.save();
+      fxCtx.strokeStyle = `hsla(${r.hue},100%,68%,${(r.life * 0.75).toFixed(3)})`;
+      fxCtx.shadowColor = `hsl(${r.hue},100%,60%)`;
+      fxCtx.shadowBlur = 16;
+      fxCtx.lineWidth = r.w * r.life;
+      fxCtx.beginPath();
+      fxCtx.arc(r.x, r.y, r.r, 0, 6.283);
+      fxCtx.stroke();
+      fxCtx.restore();
+    }
+    for (let i = fwRockets.length - 1; i >= 0; i--) {
+      const rk = fwRockets[i];
+      rk.trail.push([rk.x, rk.y]);
+      if (rk.trail.length > 10) rk.trail.shift();
+      rk.x += rk.vx * dt;
+      rk.y += rk.vy * dt;
+      rk.vy += 260 * dt;
+      fxCtx.save();
+      fxCtx.strokeStyle = `hsla(${rk.hue},100%,72%,0.85)`;
+      fxCtx.lineWidth = 3;
+      fxCtx.lineCap = 'round';
+      fxCtx.beginPath();
+      rk.trail.forEach(([tx, ty], idx) => { idx ? fxCtx.lineTo(tx, ty) : fxCtx.moveTo(tx, ty); });
+      fxCtx.lineTo(rk.x, rk.y);
+      fxCtx.stroke();
+      fxCtx.fillStyle = '#fff';
+      fxCtx.beginPath();
+      fxCtx.arc(rk.x, rk.y, 3.5, 0, 6.283);
+      fxCtx.fill();
+      fxCtx.restore();
+      if (rk.y <= rk.ty || rk.vy >= -40) {
+        burstAdminFirework(rk.x, rk.y, rk.hue);
+        fwRockets.splice(i, 1);
+      }
+    }
+    for (let i = fwSparks.length - 1; i >= 0; i--) {
+      const sp = fwSparks[i];
+      sp.x += sp.vx * dt;
+      sp.y += sp.vy * dt;
+      sp.vx *= 0.985;
+      sp.vy = sp.vy * 0.985 + 210 * dt;
+      sp.life -= sp.dec * dt;
+      if (sp.life <= 0) { fwSparks.splice(i, 1); continue; }
+      fxCtx.save();
+      fxCtx.fillStyle = `hsla(${sp.hue},100%,68%,${sp.life.toFixed(3)})`;
+      fxCtx.shadowColor = `hsl(${sp.hue},100%,60%)`;
+      fxCtx.shadowBlur = 10;
+      fxCtx.beginPath();
+      fxCtx.arc(sp.x, sp.y, sp.r * sp.life, 0, 6.283);
+      fxCtx.fill();
+      fxCtx.restore();
+    }
+  }
+
+  function ensureFxLoop() {
+    ensureFxCanvas();
+    if (!fxRaf) {
+      fxLastTs = 0;
+      fxRaf = requestAnimationFrame(stepEventFx);
+    }
+  }
+
+  function stopSongPlayer() {
+    if (activeSongAudio) {
+      try { activeSongAudio.pause(); activeSongAudio.src = ''; } catch (_) {}
+      activeSongAudio = null;
+    }
+    if (activeSongPill && activeSongPill.parentNode) {
+      activeSongPill.parentNode.removeChild(activeSongPill);
+    }
+    activeSongPill = null;
+    activeSongId = '';
+  }
+
+  function startSongEvent(ev) {
+    stopSongPlayer();
+    if (!ev.songData) return () => {};
+    activeSongId = ev.id;
+    const audio = new Audio(ev.songData);
+    audio.volume = 0.85;
+    activeSongAudio = audio;
+
+    const pill = document.createElement('div');
+    pill.style.cssText = 'position:fixed;bottom:14px;left:14px;z-index:2147483645;display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:rgba(10,16,34,0.94);border:1.5px solid #00e5ff;color:#e5edff;font:700 12.5px system-ui,-apple-system,sans-serif;box-shadow:0 8px 28px rgba(0,229,255,0.35);backdrop-filter:blur(8px);max-width:90vw;';
+    const titleSpan = document.createElement('span');
+    titleSpan.textContent = '🎵 ' + (ev.songName || 'Admin Song') + (ev._preview ? ' (Preview)' : '');
+    titleSpan.style.cssText = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px;';
+    const muteBtn = document.createElement('button');
+    muteBtn.type = 'button';
+    muteBtn.textContent = '🔊';
+    muteBtn.style.cssText = 'all:unset;cursor:pointer;padding:3px 7px;border-radius:999px;background:rgba(255,255,255,0.12);font-size:12px;';
+    muteBtn.onclick = () => {
+      audio.muted = !audio.muted;
+      muteBtn.textContent = audio.muted ? '🔇' : '🔊';
+    };
+    const tapBtn = document.createElement('button');
+    tapBtn.type = 'button';
+    tapBtn.textContent = '▶ Tap to Hear';
+    tapBtn.style.cssText = 'all:unset;cursor:pointer;display:none;padding:4px 10px;border-radius:999px;background:linear-gradient(135deg,#00e5ff,#39ff14);color:#041019;font-weight:900;font-size:12px;';
+    tapBtn.onclick = () => {
+      audio.play().then(() => { tapBtn.style.display = 'none'; }).catch(() => {});
+    };
+    pill.append(titleSpan, tapBtn, muteBtn);
+    (document.body || document.documentElement).appendChild(pill);
+    activeSongPill = pill;
+
+    const p = audio.play();
+    if (p && p.catch) {
+      p.catch(() => { tapBtn.style.display = 'inline-block'; });
+    }
+    const endTimer = (ev.endT && ev.endT > Date.now())
+      ? setTimeout(() => { if (activeSongId === ev.id) stopSongPlayer(); }, Math.max(500, ev.endT - Date.now()))
+      : null;
+    audio.onended = () => { if (activeSongId === ev.id) stopSongPlayer(); };
+    return () => {
+      if (endTimer) clearTimeout(endTimer);
+      if (activeSongId === ev.id) stopSongPlayer();
+    };
+  }
+
+  function startGpClickEvent(ev) {
+    let active = true;
+    const timers = new Set();
+    let curOrb = null;
+
+    function spawnOneOrb() {
+      if (!active || Date.now() >= (ev.endT || 0)) return;
+      if (curOrb && curOrb.parentNode) curOrb.parentNode.removeChild(curOrb);
+      const orb = document.createElement('button');
+      orb.type = 'button';
+      const xPct = 10 + Math.random() * 78;
+      const yPct = 14 + Math.random() * 70;
+      orb.style.cssText = `position:fixed;left:${xPct.toFixed(1)}vw;top:${yPct.toFixed(1)}vh;z-index:2147483646;width:64px;height:64px;border-radius:50%;border:2.5px solid #39ff14;background:radial-gradient(circle,#0a2a2e 0%,#061326 70%);box-shadow:0 0 24px #00e5ff,0 0 36px #39ff14;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font:900 11px system-ui,sans-serif;transform:translate(-50%,-50%) scale(1);transition:transform 0.08s ease;padding:0;`;
+      orb.innerHTML = `${gpIconHtml(26)}<span style="color:#86efac;font-size:10px;margin-top:1px">+1 GP</span>`;
+      let clicked = false;
+      const killTimer = setTimeout(() => {
+        timers.delete(killTimer);
+        if (!clicked && orb.parentNode) orb.parentNode.removeChild(orb);
+        if (curOrb === orb) curOrb = null;
+      }, 500); // Exact 0.5 second click window!
+      timers.add(killTimer);
+
+      orb.onpointerdown = (e) => {
+        e.stopPropagation();
+        if (clicked) return;
+        clicked = true;
+        clearTimeout(killTimer);
+        timers.delete(killTimer);
+        const pop = document.createElement('div');
+        pop.textContent = ev._preview ? '+1 GP! (Preview)' : '+1 GP!';
+        pop.style.cssText = `position:fixed;left:${orb.style.left};top:${orb.style.top};z-index:2147483647;transform:translate(-50%,-50%);color:#39ff14;font:900 20px system-ui,sans-serif;text-shadow:0 0 14px #00e5ff,0 0 20px #39ff14;pointer-events:none;transition:all 0.65s ease-out;`;
+        (document.body || document.documentElement).appendChild(pop);
+        requestAnimationFrame(() => { pop.style.transform = 'translate(-50%,-130%) scale(1.2)'; pop.style.opacity = '0'; });
+        setTimeout(() => { if (pop.parentNode) pop.parentNode.removeChild(pop); }, 700);
+        if (orb.parentNode) orb.parentNode.removeChild(orb);
+        if (curOrb === orb) curOrb = null;
+        if (!ev._preview) {
+          awardGP(1, 'GamePoint Click Event');
+        }
+      };
+      (document.body || document.documentElement).appendChild(orb);
+      curOrb = orb;
+    }
+
+    // Spawn first orb quickly (1.0s), then 1 GamePoint every 10 seconds until endT
+    const firstT = setTimeout(() => {
+      timers.delete(firstT);
+      spawnOneOrb();
+      const iv = setInterval(() => {
+        if (!active || Date.now() >= (ev.endT || 0)) {
+          clearInterval(iv);
+          timers.delete(iv);
+          return;
+        }
+        spawnOneOrb();
+      }, 10000);
+      timers.add(iv);
+    }, 1000);
+    timers.add(firstT);
+
+    return () => {
+      active = false;
+      timers.forEach(t => { clearTimeout(t); clearInterval(t); });
+      timers.clear();
+      if (curOrb && curOrb.parentNode) curOrb.parentNode.removeChild(curOrb);
+      curOrb = null;
+    };
+  }
+
+  function reconcileAdminEvents() {
+    const now = Date.now();
+    const all = [...adminEventDocs, ...previewEventMap.values()];
+    const activeIds = new Set();
+
+    let maxFw = 0, maxLz = 0;
+    for (const ev of all) {
+      if (!ev || !ev.id || ev._deleted) continue;
+      if (ev.endT && ev.endT <= now) continue;
+      if (!matchesEventTarget(ev)) continue;
+      activeIds.add(ev.id);
+
+      if (ev.type === 'fireworks') {
+        if ((ev.endT || now + 10000) > maxFw) maxFw = ev.endT || (now + 10000);
+      } else if (ev.type === 'lazers') {
+        if ((ev.endT || now + 10000) > maxLz) maxLz = ev.endT || (now + 10000);
+      } else if (!runningEvents.has(ev.id)) {
+        let cleanup = () => {};
+        if (ev.type === 'song') cleanup = startSongEvent(ev);
+        else if (ev.type === 'gp_click') cleanup = startGpClickEvent(ev);
+        runningEvents.set(ev.id, { ev, cleanup });
+      }
+    }
+
+    // Stop any running events that expired or were cancelled
+    for (const [id, entry] of runningEvents) {
+      if (!activeIds.has(id)) {
+        try { entry.cleanup(); } catch (_) {}
+        runningEvents.delete(id);
+      }
+    }
+
+    fwActiveUntil = maxFw;
+    lzActiveUntil = maxLz;
+    if (fwActiveUntil > now || lzActiveUntil > now) {
+      ensureFxLoop();
+    }
+  }
+
+  function watchAdminEvents() {
+    if (!db || adminEventsWatched) return;
+    adminEventsWatched = true;
+    try {
+      db.collection('admin_events').onSnapshot(snap => {
+        adminEventDocs = snap.docs.map(d => d.data()).filter(x => x && !x._deleted && x.id && x.type);
+        reconcileAdminEvents();
+      }, () => {});
+    } catch (_) {}
+    setInterval(reconcileAdminEvents, 1000);
+  }
+
+  function getActiveAdminEvents() {
+    const now = Date.now();
+    return adminEventDocs.filter(ev => ev && !ev._deleted && (!ev.endT || ev.endT > now));
+  }
+
+  async function adminTriggerEvent(payload) {
+    await init();
+    if (!state.user || !isAdminAccount(state) || !db) return { err: 'Admin only.' };
+    const type = String((payload && payload.type) || '');
+    if (!['song', 'gp_click', 'fireworks', 'lazers'].includes(type)) return { err: 'Invalid event type.' };
+    const durSec = Math.max(3, Math.min(3600, Math.round(+(payload.durationSec || 30))));
+    const now = Date.now();
+    const id = 'ev_' + now.toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+    const doc = {
+      id,
+      type,
+      targetType: ['all', 'user', 'page'].includes(payload.targetType) ? payload.targetType : 'all',
+      targetUser: String(payload.targetUser || '').trim(),
+      targetPage: String(payload.targetPage || '').trim(),
+      durationSec: durSec,
+      startT: now,
+      endT: now + durSec * 1000,
+      songName: String(payload.songName || '').slice(0, 80),
+      songData: type === 'song' ? String(payload.songData || '') : '',
+      by: state.user,
+      t: now
+    };
+    if (type === 'song' && !doc.songData) return { err: 'Choose an audio file first.' };
+    adminEventDocs = [...adminEventDocs.filter(x => x.id !== id), doc];
+    reconcileAdminEvents();
+    await db.doc('admin_events/' + id).set(doc).catch(() => {});
+    return { ok: true, event: doc };
+  }
+
+  async function adminStopEvent(evId) {
+    await init();
+    if (!state.user || !isAdminAccount(state) || !db) return { err: 'Admin only.' };
+    const targets = evId ? adminEventDocs.filter(x => x.id === evId) : [...adminEventDocs];
+    for (const ev of targets) {
+      await db.doc('admin_events/' + ev.id).delete().catch(() => {});
+    }
+    adminEventDocs = evId ? adminEventDocs.filter(x => x.id !== evId) : [];
+    reconcileAdminEvents();
+    return { ok: true };
+  }
+
+  function previewAdminEvent(payload) {
+    const type = String((payload && payload.type) || '');
+    if (!['song', 'gp_click', 'fireworks', 'lazers'].includes(type)) return { err: 'Invalid event type.' };
+    const durSec = Math.max(3, Math.min(300, Math.round(+(payload.durationSec || 15))));
+    const now = Date.now();
+    const id = 'prev_' + type;
+    const ev = {
+      id,
+      type,
+      targetType: 'all',
+      durationSec: durSec,
+      startT: now,
+      endT: now + durSec * 1000,
+      songName: String(payload.songName || '').slice(0, 80),
+      songData: type === 'song' ? String(payload.songData || '') : '',
+      _preview: true
+    };
+    if (type === 'song' && !ev.songData) return { err: 'Choose an audio file first.' };
+    previewEventMap.set(id, ev);
+    reconcileAdminEvents();
+    return { ok: true, id };
+  }
+
+  function stopPreviewEvents() {
+    previewEventMap.clear();
+    reconcileAdminEvents();
+  }
+
   // Hook global announcements + DM notifications + auto play tracking + GamePoints HUD right after init()
   const _origInit = init;
   init = function () {
@@ -2745,6 +3289,7 @@
       watchFollows();
       watchUserGames();
       watchUserGameSaves();
+      watchAdminEvents();
       updateGPHud();
       try {
         const base = (window.location.pathname || '').split('/').pop().toLowerCase();
@@ -3163,6 +3708,7 @@
     dedupeProfiles,
     signInOrCreate,
     verifyAccountCode,
+    adminGetVaultCode,
     updateProfileFields,
     signOut,
     onChange,
@@ -3205,6 +3751,11 @@
     onGPChange,
     showGlobalBanner,
     playWorldBroadcastSound,
+    adminTriggerEvent,
+    adminStopEvent,
+    previewAdminEvent,
+    stopPreviewEvents,
+    getActiveAdminEvents,
     scopedKey,
     listDeviceAccounts,
     rememberDeviceAccount,
