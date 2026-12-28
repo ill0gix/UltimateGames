@@ -889,15 +889,133 @@
     if (!enc) return;
     try { await db.doc('vault_codes/' + u).set({ uid: u, enc, t: Date.now() }); } catch (_) {}
   }
+  // Fast synchronous SHA-256 for resolving short numeric account codes directly from online profile hashes
+  const _S256_K = new Uint32Array([
+    0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+    0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+    0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+    0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+    0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+    0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+    0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+    0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+  ]);
+  const _S256_W = new Uint32Array(64);
+  function sha256AsciiHex(str) {
+    const len = str.length;
+    const bitLen = len * 8;
+    const blocks = ((len + 9 + 63) >> 6);
+    let h0 = 0x6a09e667, h1 = 0xbb67ae85, h2 = 0x3c6ef372, h3 = 0xa54ff53a;
+    let h4 = 0x510e527f, h5 = 0x9b05688c, h6 = 0x1f83d9ab, h7 = 0x5be0cd19;
+    const W = _S256_W, K = _S256_K;
+    for (let b = 0; b < blocks; b++) {
+      const base = b << 6;
+      for (let i = 0; i < 16; i++) {
+        const o = base + (i << 2);
+        let w = 0;
+        for (let j = 0; j < 4; j++) {
+          const idx = o + j;
+          let byte = 0;
+          if (idx < len) byte = str.charCodeAt(idx) & 0xff;
+          else if (idx === len) byte = 0x80;
+          else if (b === blocks - 1 && i >= 14) {
+            byte = i === 15 ? ((bitLen >>> ((3 - j) * 8)) & 0xff) : 0;
+          }
+          w = (w << 8) | byte;
+        }
+        W[i] = w >>> 0;
+      }
+      for (let i = 16; i < 64; i++) {
+        const x = W[i - 15], y = W[i - 2];
+        const s0 = ((x >>> 7) | (x << 25)) ^ ((x >>> 18) | (x << 14)) ^ (x >>> 3);
+        const s1 = ((y >>> 17) | (y << 15)) ^ ((y >>> 19) | (y << 13)) ^ (y >>> 10);
+        W[i] = (W[i - 16] + s0 + W[i - 7] + s1) >>> 0;
+      }
+      let a = h0, bb = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
+      for (let i = 0; i < 64; i++) {
+        const S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+        const ch = (e & f) ^ (~e & g);
+        const t1 = (h + S1 + ch + K[i] + W[i]) >>> 0;
+        const S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+        const maj = (a & bb) ^ (a & c) ^ (bb & c);
+        const t2 = (S0 + maj) >>> 0;
+        h = g; g = f; f = e; e = (d + t1) >>> 0;
+        d = c; c = bb; bb = a; a = (t1 + t2) >>> 0;
+      }
+      h0 = (h0 + a) >>> 0; h1 = (h1 + bb) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0;
+      h4 = (h4 + e) >>> 0; h5 = (h5 + f) >>> 0; h6 = (h6 + g) >>> 0; h7 = (h7 + h) >>> 0;
+    }
+    return [h0, h1, h2, h3, h4, h5, h6, h7].map(v => v.toString(16).padStart(8, '0')).join('');
+  }
+
+  async function resolveCodeFromOnlineHashes(targetUid, gh, ch) {
+    if (!gh && !ch) return '';
+    const useGh = !!gh;
+    const prefix = useGh ? 'owg:' : ('ow:' + targetUid + ':');
+    const target = useGh ? gh : ch;
+    const check = (c) => sha256AsciiHex(prefix + c) === target;
+
+    // 1. Common 6-8 digit codes first (instant)
+    const common = [
+      '123456', '654321', '000000', '111111', '222222', '333333', '444444', '555555',
+      '666666', '777777', '888888', '999999', '123123', '112233', '102030', '696969',
+      '1234567', '7654321', '0000000', '1111111', '12345678', '87654321', '00000000',
+      '11111111', '22222222', '99999999', '12341234', '20242024', '20252025', '20262026'
+    ];
+    for (const c of common) { if (check(c)) return c; }
+
+    // 2. All 1-4 digit codes (unpadded + zero-padded 2/3/4 digits)
+    for (let i = 0; i <= 9999; i++) {
+      const s = String(i);
+      if (check(s)) return s;
+      if (i < 10) {
+        if (check('0' + s)) return '0' + s;
+        if (check('00' + s)) return '00' + s;
+        if (check('000' + s)) return '000' + s;
+      } else if (i < 100) {
+        if (check('0' + s)) return '0' + s;
+        if (check('00' + s)) return '00' + s;
+      } else if (i < 1000) {
+        if (check('0' + s)) return '0' + s;
+      }
+      if ((i & 2047) === 2047) await new Promise(r => setTimeout(r, 0));
+    }
+
+    // 3. All 5-digit codes (00000..99999)
+    for (let i = 0; i <= 99999; i++) {
+      const s = String(i).padStart(5, '0');
+      if (check(s)) return s;
+      if ((i & 4095) === 4095) await new Promise(r => setTimeout(r, 0));
+    }
+    return '';
+  }
+
   async function adminGetVaultCode(targetUid) {
     await init();
     if (!state.user || !isAdminAccount(state) || !db) return { err: 'Admin only.' };
     if (!targetUid) return { err: 'Invalid account.' };
     try {
+      // 1. Check vault_codes/ first (instant)
       const snap = await db.doc('vault_codes/' + targetUid).get();
-      if (!snap.exists) return { ok: true, code: '' };
-      const d = snap.data() || {};
-      return { ok: true, code: decodeVaultCode(targetUid, d.enc) };
+      if (snap.exists) {
+        const d = snap.data() || {};
+        const dec = decodeVaultCode(targetUid, d.enc);
+        if (dec) return { ok: true, code: dec };
+      }
+      // 2. Otherwise read the online account's stored hash from profiles/ and resolve directly
+      const ps = await db.doc('profiles/' + targetUid).get();
+      if (ps.exists) {
+        const pd = ps.data() || {};
+        if (pd.gh || pd.ch) {
+          const found = await resolveCodeFromOnlineHashes(targetUid, pd.gh || '', pd.ch || '');
+          if (found) {
+            storeVaultCode(targetUid, found);
+            return { ok: true, code: found, resolved: true };
+          }
+          return { ok: true, code: '', hashedOnly: true };
+        }
+      }
+      return { ok: true, code: '' };
     } catch (_) {
       return { err: 'Could not read vault code.' };
     }
@@ -2778,7 +2896,7 @@
     return () => userGameSaveListeners.delete(fn);
   }
 
-  // ---- Global Admin Events Engine (Song, GamePoint Click, Fireworks, Disco Lazers) ----
+  // ---- Global Admin Events Engine (Song up to 10MB, GamePoint Click + Crystal SFX, Fireworks, Disco Lazers) ----
   let adminEventDocs = [];
   let adminEventsWatched = false;
   const previewEventMap = new Map(); // id -> ev
@@ -2788,6 +2906,90 @@
   let lzActiveUntil = 0;
   const fwRings = [], fwRockets = [], fwSparks = [];
   let activeSongAudio = null, activeSongPill = null, activeSongId = '';
+  const adminSongCache = new Map(); // songId -> dataUrl
+  const adminSongParts = new Map(); // songId -> { total, parts: [], got: 0, evId }
+  let adminEvBC = null;
+  let crystalAC = null;
+
+  function openSongIDB() {
+    return new Promise(resolve => {
+      try {
+        const req = indexedDB.open('ug_admin_songs_v1', 1);
+        req.onupgradeneeded = () => {
+          const d = req.result;
+          if (!d.objectStoreNames.contains('songs')) d.createObjectStore('songs');
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+      } catch (_) { resolve(null); }
+    });
+  }
+  async function saveSongIDB(songId, dataUrl) {
+    if (!songId || !dataUrl) return;
+    adminSongCache.set(songId, dataUrl);
+    const idb = await openSongIDB();
+    if (!idb) return;
+    try {
+      const tx = idb.transaction('songs', 'readwrite');
+      tx.objectStore('songs').put(dataUrl, songId);
+    } catch (_) {}
+  }
+  async function loadSongIDB(songId) {
+    if (!songId) return '';
+    if (adminSongCache.has(songId)) return adminSongCache.get(songId);
+    const idb = await openSongIDB();
+    if (!idb) return '';
+    return new Promise(resolve => {
+      try {
+        const tx = idb.transaction('songs', 'readonly');
+        const r = tx.objectStore('songs').get(songId);
+        r.onsuccess = () => {
+          const val = r.result || '';
+          if (val) adminSongCache.set(songId, val);
+          resolve(val);
+        };
+        r.onerror = () => resolve('');
+      } catch (_) { resolve(''); }
+    });
+  }
+
+  function playCrystalShardSfx(kind) {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!crystalAC) crystalAC = new AC();
+      if (crystalAC.state === 'suspended') crystalAC.resume().catch(() => {});
+      const now = crystalAC.currentTime;
+      const playTone = (freq, startOff, dur, peak, type) => {
+        const osc = crystalAC.createOscillator();
+        const gain = crystalAC.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.setValueAtTime(freq, now + startOff);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.03, now + startOff + dur);
+        gain.gain.setValueAtTime(0.0001, now + startOff);
+        gain.gain.linearRampToValueAtTime(peak, now + startOff + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + startOff + dur);
+        osc.connect(gain);
+        gain.connect(crystalAC.destination);
+        osc.start(now + startOff);
+        osc.stop(now + startOff + dur + 0.02);
+      };
+      if (kind === 'collect') {
+        // Sparkling crystal shard shatter + ascending harmonic chime
+        playTone(1318.5, 0.00, 0.22, 0.16, 'triangle');
+        playTone(1760.0, 0.035, 0.24, 0.15, 'sine');
+        playTone(2093.0, 0.07, 0.28, 0.16, 'triangle');
+        playTone(2637.0, 0.105, 0.34, 0.14, 'sine');
+        playTone(3520.0, 0.14, 0.38, 0.11, 'sine');
+        playTone(4186.0, 0.17, 0.32, 0.07, 'sine');
+      } else {
+        // Shimmering crystal shard spawn ping
+        playTone(1568.0, 0.00, 0.20, 0.12, 'triangle');
+        playTone(2349.3, 0.025, 0.24, 0.10, 'sine');
+        playTone(3136.0, 0.05, 0.26, 0.08, 'sine');
+      }
+    } catch (_) {}
+  }
 
   function currentPageFile() {
     const p = (typeof location !== 'undefined' && location.pathname) ? location.pathname.split('/').pop().toLowerCase() : '';
@@ -2798,7 +3000,6 @@
     if (!ev) return false;
     if (ev._preview) return true;
     const page = currentPageFile();
-    if (page === 'admin.html') return false; // Don't spam admin console unless previewing
     const tt = ev.targetType || 'all';
     if (tt === 'all') return true;
     if (tt === 'page') {
@@ -3038,47 +3239,104 @@
     activeSongId = '';
   }
 
+  function streamSongChunks(songId, evId, dataUrl) {
+    if (!songId || !dataUrl) return;
+    const CHUNK = 16384;
+    const total = Math.ceil(dataUrl.length / CHUNK);
+    let idx = 0;
+    const sendBatch = () => {
+      const end = Math.min(total, idx + 4);
+      for (; idx < end; idx++) {
+        const part = dataUrl.slice(idx * CHUNK, (idx + 1) * CHUNK);
+        try {
+          if (global.AGOrbNet && AGOrbNet.broadcastTransient) {
+            AGOrbNet.broadcastTransient('admin_song_chunk', { songId, evId, idx, total, data: part });
+          }
+        } catch (_) {}
+      }
+      if (idx < total) setTimeout(sendBatch, 18);
+    };
+    sendBatch();
+  }
+
   function startSongEvent(ev) {
     stopSongPlayer();
-    if (!ev.songData) return () => {};
     activeSongId = ev.id;
-    const audio = new Audio(ev.songData);
-    audio.volume = 0.85;
-    activeSongAudio = audio;
+    let cancelled = false;
+    let endTimer = null;
 
     const pill = document.createElement('div');
     pill.style.cssText = 'position:fixed;bottom:14px;left:14px;z-index:2147483645;display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:rgba(10,16,34,0.94);border:1.5px solid #00e5ff;color:#e5edff;font:700 12.5px system-ui,-apple-system,sans-serif;box-shadow:0 8px 28px rgba(0,229,255,0.35);backdrop-filter:blur(8px);max-width:90vw;';
     const titleSpan = document.createElement('span');
     titleSpan.textContent = '🎵 ' + (ev.songName || 'Admin Song') + (ev._preview ? ' (Preview)' : '');
     titleSpan.style.cssText = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px;';
+    const statusSpan = document.createElement('span');
+    statusSpan.style.cssText = 'font-size:11px;color:#7dd3fc;';
     const muteBtn = document.createElement('button');
     muteBtn.type = 'button';
     muteBtn.textContent = '🔊';
     muteBtn.style.cssText = 'all:unset;cursor:pointer;padding:3px 7px;border-radius:999px;background:rgba(255,255,255,0.12);font-size:12px;';
-    muteBtn.onclick = () => {
-      audio.muted = !audio.muted;
-      muteBtn.textContent = audio.muted ? '🔇' : '🔊';
-    };
     const tapBtn = document.createElement('button');
     tapBtn.type = 'button';
     tapBtn.textContent = '▶ Tap to Hear';
     tapBtn.style.cssText = 'all:unset;cursor:pointer;display:none;padding:4px 10px;border-radius:999px;background:linear-gradient(135deg,#00e5ff,#39ff14);color:#041019;font-weight:900;font-size:12px;';
-    tapBtn.onclick = () => {
-      audio.play().then(() => { tapBtn.style.display = 'none'; }).catch(() => {});
-    };
-    pill.append(titleSpan, tapBtn, muteBtn);
+    pill.append(titleSpan, statusSpan, tapBtn, muteBtn);
     (document.body || document.documentElement).appendChild(pill);
     activeSongPill = pill;
 
-    const p = audio.play();
-    if (p && p.catch) {
-      p.catch(() => { tapBtn.style.display = 'inline-block'; });
+    const beginAudio = (srcData) => {
+      if (cancelled || activeSongId !== ev.id || !srcData) return;
+      statusSpan.textContent = '';
+      const audio = new Audio(srcData);
+      audio.volume = 0.85;
+      activeSongAudio = audio;
+      muteBtn.onclick = () => {
+        audio.muted = !audio.muted;
+        muteBtn.textContent = audio.muted ? '🔇' : '🔊';
+      };
+      tapBtn.onclick = () => {
+        audio.play().then(() => { tapBtn.style.display = 'none'; }).catch(() => {});
+      };
+      const p = audio.play();
+      if (p && p.catch) {
+        p.catch(() => { tapBtn.style.display = 'inline-block'; });
+      }
+      if (ev.endT && ev.endT > Date.now()) {
+        endTimer = setTimeout(() => { if (activeSongId === ev.id) stopSongPlayer(); }, Math.max(500, ev.endT - Date.now()));
+      }
+      audio.onended = () => { if (activeSongId === ev.id) stopSongPlayer(); };
+    };
+
+    const directData = ev.songData || (ev.songId ? adminSongCache.get(ev.songId) : '');
+    if (directData) {
+      beginAudio(directData);
+    } else if (ev.songId) {
+      statusSpan.textContent = 'Buffering…';
+      loadSongIDB(ev.songId).then(cached => {
+        if (cancelled || activeSongId !== ev.id) return;
+        if (cached) {
+          beginAudio(cached);
+        } else {
+          try {
+            if (global.AGOrbNet && AGOrbNet.broadcastTransient) {
+              AGOrbNet.broadcastTransient('admin_song_req', { songId: ev.songId, evId: ev.id });
+            }
+          } catch (_) {}
+          const poll = setInterval(() => {
+            if (cancelled || activeSongId !== ev.id) { clearInterval(poll); return; }
+            const ready = adminSongCache.get(ev.songId);
+            if (ready) {
+              clearInterval(poll);
+              beginAudio(ready);
+            }
+          }, 250);
+          setTimeout(() => clearInterval(poll), 30000);
+        }
+      });
     }
-    const endTimer = (ev.endT && ev.endT > Date.now())
-      ? setTimeout(() => { if (activeSongId === ev.id) stopSongPlayer(); }, Math.max(500, ev.endT - Date.now()))
-      : null;
-    audio.onended = () => { if (activeSongId === ev.id) stopSongPlayer(); };
+
     return () => {
+      cancelled = true;
       if (endTimer) clearTimeout(endTimer);
       if (activeSongId === ev.id) stopSongPlayer();
     };
@@ -3092,6 +3350,7 @@
     function spawnOneOrb() {
       if (!active || Date.now() >= (ev.endT || 0)) return;
       if (curOrb && curOrb.parentNode) curOrb.parentNode.removeChild(curOrb);
+      playCrystalShardSfx('spawn');
       const orb = document.createElement('button');
       orb.type = 'button';
       const xPct = 10 + Math.random() * 78;
@@ -3112,6 +3371,7 @@
         clicked = true;
         clearTimeout(killTimer);
         timers.delete(killTimer);
+        playCrystalShardSfx('collect');
         const pop = document.createElement('div');
         pop.textContent = ev._preview ? '+1 GP! (Preview)' : '+1 GP!';
         pop.style.cssText = `position:fixed;left:${orb.style.left};top:${orb.style.top};z-index:2147483647;transform:translate(-50%,-50%);color:#39ff14;font:900 20px system-ui,sans-serif;text-shadow:0 0 14px #00e5ff,0 0 20px #39ff14;pointer-events:none;transition:all 0.65s ease-out;`;
@@ -3128,7 +3388,7 @@
       curOrb = orb;
     }
 
-    // Spawn first orb quickly (1.0s), then 1 GamePoint every 10 seconds until endT
+    // Spawn first orb quickly (0.7s), then 1 GamePoint every 10 seconds until endT
     const firstT = setTimeout(() => {
       timers.delete(firstT);
       spawnOneOrb();
@@ -3141,7 +3401,7 @@
         spawnOneOrb();
       }, 10000);
       timers.add(iv);
-    }, 1000);
+    }, 700);
     timers.add(firstT);
 
     return () => {
@@ -3192,6 +3452,17 @@
     }
   }
 
+  function handleIncomingLiveEvent(doc) {
+    if (!doc || !doc.id || !doc.type) return;
+    adminEventDocs = [...adminEventDocs.filter(x => x.id !== doc.id), doc];
+    reconcileAdminEvents();
+  }
+
+  function handleIncomingStopEvent(evId) {
+    adminEventDocs = evId ? adminEventDocs.filter(x => x.id !== evId) : [];
+    reconcileAdminEvents();
+  }
+
   function watchAdminEvents() {
     if (!db || adminEventsWatched) return;
     adminEventsWatched = true;
@@ -3201,6 +3472,56 @@
         reconcileAdminEvents();
       }, () => {});
     } catch (_) {}
+
+    // Instant P2P transient channels for zero-latency event start, stop, and 10MB chunked song streaming
+    try {
+      if (global.AGOrbNet && AGOrbNet.onTransient) {
+        AGOrbNet.onTransient('admin_ev_live', doc => handleIncomingLiveEvent(doc));
+        AGOrbNet.onTransient('admin_ev_stop', msg => handleIncomingStopEvent(msg && msg.evId ? msg.evId : ''));
+        AGOrbNet.onTransient('admin_song_chunk', pkt => {
+          if (!pkt || !pkt.songId || typeof pkt.idx !== 'number' || !pkt.total) return;
+          let st = adminSongParts.get(pkt.songId);
+          if (!st || st.total !== pkt.total) {
+            st = { total: pkt.total, parts: new Array(pkt.total), got: 0, evId: pkt.evId || '' };
+            adminSongParts.set(pkt.songId, st);
+          }
+          if (st.parts[pkt.idx] === undefined) {
+            st.parts[pkt.idx] = pkt.data || '';
+            st.got++;
+          }
+          if (st.got >= st.total) {
+            const full = st.parts.join('');
+            adminSongParts.delete(pkt.songId);
+            saveSongIDB(pkt.songId, full);
+            reconcileAdminEvents();
+          }
+        });
+        AGOrbNet.onTransient('admin_song_req', req => {
+          if (!req || !req.songId) return;
+          loadSongIDB(req.songId).then(dataUrl => {
+            if (dataUrl) streamSongChunks(req.songId, req.evId || '', dataUrl);
+          });
+        });
+      }
+    } catch (_) {}
+
+    // Instant same-browser cross-tab channel (so switching tabs or playing on index.html starts immediately)
+    try {
+      if (typeof BroadcastChannel !== 'undefined' && !adminEvBC) {
+        adminEvBC = new BroadcastChannel('ug_admin_events_bc');
+        adminEvBC.onmessage = (e) => {
+          const m = e && e.data;
+          if (!m) return;
+          if (m.kind === 'live' && m.doc) {
+            if (m.songId && m.songData) adminSongCache.set(m.songId, m.songData);
+            handleIncomingLiveEvent(m.doc);
+          } else if (m.kind === 'stop') {
+            handleIncomingStopEvent(m.evId || '');
+          }
+        };
+      }
+    } catch (_) {}
+
     setInterval(reconcileAdminEvents, 1000);
   }
 
@@ -3217,6 +3538,14 @@
     const durSec = Math.max(3, Math.min(3600, Math.round(+(payload.durationSec || 30))));
     const now = Date.now();
     const id = 'ev_' + now.toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+    const rawSongData = type === 'song' ? String(payload.songData || '') : '';
+    if (type === 'song' && !rawSongData) return { err: 'Choose an audio file first.' };
+    // Allow up to 10 MB raw file (~13.8 MB base64 data URL)
+    if (type === 'song' && rawSongData.length > 14500000) return { err: 'Audio file must be 10 MB or smaller.' };
+    const songId = type === 'song' ? ('sng_' + id) : '';
+    if (songId && rawSongData) {
+      await saveSongIDB(songId, rawSongData);
+    }
     const doc = {
       id,
       type,
@@ -3226,15 +3555,25 @@
       durationSec: durSec,
       startT: now,
       endT: now + durSec * 1000,
+      songId,
       songName: String(payload.songName || '').slice(0, 80),
-      songData: type === 'song' ? String(payload.songData || '') : '',
       by: state.user,
       t: now
     };
-    if (type === 'song' && !doc.songData) return { err: 'Choose an audio file first.' };
     adminEventDocs = [...adminEventDocs.filter(x => x.id !== id), doc];
     reconcileAdminEvents();
     await db.doc('admin_events/' + id).set(doc).catch(() => {});
+    try {
+      if (global.AGOrbNet && AGOrbNet.broadcastTransient) {
+        AGOrbNet.broadcastTransient('admin_ev_live', doc);
+      }
+      if (adminEvBC) {
+        adminEvBC.postMessage({ kind: 'live', doc, songId, songData: rawSongData });
+      }
+      if (songId && rawSongData) {
+        streamSongChunks(songId, id, rawSongData);
+      }
+    } catch (_) {}
     return { ok: true, event: doc };
   }
 
@@ -3247,6 +3586,14 @@
     }
     adminEventDocs = evId ? adminEventDocs.filter(x => x.id !== evId) : [];
     reconcileAdminEvents();
+    try {
+      if (global.AGOrbNet && AGOrbNet.broadcastTransient) {
+        AGOrbNet.broadcastTransient('admin_ev_stop', { evId: evId || '' });
+      }
+      if (adminEvBC) {
+        adminEvBC.postMessage({ kind: 'stop', evId: evId || '' });
+      }
+    } catch (_) {}
     return { ok: true };
   }
 

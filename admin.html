@@ -132,8 +132,8 @@
 </div>
 
 <script src="./vendor/peerjs.min.js"></script>
-<script src="./orb-wars-net.js?v=20261228b"></script>
-<script src="./ug-account.js?v=20261228b"></script>
+<script src="./orb-wars-net.js?v=20261228c"></script>
+<script src="./ug-account.js?v=20261228c"></script>
 <script>
 (function () {
   'use strict';
@@ -371,7 +371,7 @@
       const codeBox = hasRevCode ? `
         <div style="width:100%;display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.08)">
           <span style="font-size:12.5px;color:#ffd400;font-weight:800">🔑 Account Code:</span>
-          <code style="padding:3px 9px;border-radius:8px;background:rgba(255,212,0,.14);border:1px solid rgba(255,212,0,.45);color:#fff;font-size:13px;font-weight:900;letter-spacing:1.2px">${esc(revCodeVal || 'Not stored yet (captured on next sign-in)')}</code>
+          <code style="padding:3px 9px;border-radius:8px;background:rgba(255,212,0,.14);border:1px solid rgba(255,212,0,.45);color:#fff;font-size:13px;font-weight:900;letter-spacing:1.2px">${esc(revCodeVal || 'Hashed online (6–8 digits — use Reset code to set a new one)')}</code>
           <button class="chip" data-vchide="${esc(p.uid)}">Hide</button>
         </div>` : '';
       return `
@@ -416,7 +416,7 @@
     root.querySelectorAll('[data-vc]').forEach(b => b.onclick = async () => {
       const uid = b.dataset.vc;
       if (revealedCodes.has(uid)) { revealedCodes.delete(uid); renderVault(); return; }
-      b.textContent = 'Loading…';
+      b.textContent = 'Resolving…';
       const res = await UGAccount.adminGetVaultCode(uid);
       if (res && res.err) { alert(res.err); renderVault(); return; }
       revealedCodes.set(uid, (res && res.code) || '');
@@ -749,7 +749,7 @@
         <div class="list" style="margin-top:6px">
           <div class="row col">
             <div style="display:flex;justify-content:space-between;align-items:center;width:100%;gap:8px;flex-wrap:wrap">
-              <div><b style="color:#00e5ff;font-size:15px">🎵 Play Song (Built-In Stream)</b><div class="note" style="margin-top:2px">Upload any audio file — builds the song right into the game so players hear it live with zero downloads.</div></div>
+              <div><b style="color:#00e5ff;font-size:15px">🎵 Play Song (Built-In Stream, up to 10 MB)</b><div class="note" style="margin-top:2px">Upload any audio file up to 10 MB — streams live into the game so players hear it with zero downloads.</div></div>
               <div class="acts">
                 <input class="in" id="ev-song-dur" type="number" min="5" max="600" value="60" style="width:86px;padding:6px 8px" title="Max seconds">
                 <button class="chip cyan" id="ev-song-prev" type="button">👁 Preview</button>
@@ -842,18 +842,21 @@
     songFileIn.onchange = () => {
       const f = songFileIn.files && songFileIn.files[0];
       if (!f) return;
-      if (f.size > 3200000) {
+      if (f.size > 10 * 1024 * 1024) {
         songInfo.style.color = '#f87171';
-        songInfo.textContent = 'File is over 3 MB (' + (f.size / 1048576).toFixed(1) + ' MB) — pick a smaller MP3/audio file so it streams fast!';
+        songInfo.textContent = 'File is over 10 MB (' + (f.size / 1048576).toFixed(1) + ' MB) — pick an audio file up to 10 MB!';
         return;
       }
+      songInfo.style.color = '#7dd3fc';
+      songInfo.textContent = 'Loading audio (' + (f.size >= 1048576 ? ((f.size / 1048576).toFixed(2) + ' MB') : (Math.round(f.size / 1024) + ' KB')) + ')…';
       const reader = new FileReader();
       reader.onload = () => {
         evSongName = f.name.replace(/\.[^.]+$/, '');
         evSongData = String(reader.result || '');
         evSongSize = f.size;
+        const szTxt = f.size >= 1048576 ? ((f.size / 1048576).toFixed(2) + ' MB') : (Math.round(f.size / 1024) + ' KB');
         songInfo.style.color = '#86efac';
-        songInfo.textContent = `Loaded: ${evSongName} (${Math.round(f.size / 1024)} KB) — ready to Preview or Play Live!`;
+        songInfo.textContent = `Loaded: ${evSongName} (${szTxt}) — ready to Preview or Play Live!`;
       };
       reader.readAsDataURL(f);
     };
