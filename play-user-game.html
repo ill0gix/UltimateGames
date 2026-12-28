@@ -52,15 +52,35 @@
     position: absolute; inset: 0; display: grid; place-items: center; text-align: center;
     padding: 24px; color: #94a3b8;
   }
+  #pause-overlay {
+    position: absolute; inset: 0; z-index: 15; display: none;
+    align-items: center; justify-content: center;
+    background: rgba(5, 9, 22, 0.72); backdrop-filter: blur(8px);
+    text-align: center; padding: 20px;
+  }
+  #pause-overlay.open { display: flex; }
+  .pause-card {
+    background: rgba(12, 18, 36, 0.95); border: 1px solid rgba(0, 229, 255, 0.45);
+    border-radius: 20px; padding: 26px 32px; max-width: 380px; width: 92%;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.65);
+  }
+  .pause-card h2 { margin: 0 0 8px; font-size: 24px; color: #fff; letter-spacing: 0.04em; }
+  .pause-card p { margin: 0 0 18px; font-size: 13px; color: #94a3b8; line-height: 1.5; }
+  .pause-acts { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .pause-resume {
+    background: linear-gradient(135deg, #00e5ff, #39ff14) !important;
+    color: #041019 !important; border: 0 !important; padding: 10px 22px !important;
+    font-size: 14px !important; font-weight: 900 !important;
+  }
 </style>
 <script src="./vendor/peerjs.min.js"></script>
-<script src="./orb-wars-net.js?v=20261227l"></script>
-<script src="./ug-account.js?v=20261227l"></script>
+<script src="./orb-wars-net.js?v=20261227m"></script>
+<script src="./ug-account.js?v=20261227m"></script>
 </head>
 <body>
 <header class="bar">
   <div class="bar-l">
-    <a class="btn" href="./index.html?v=20261227l">&larr; UltimateGames</a>
+    <a class="btn" href="./index.html?v=20261227m">&larr; UltimateGames</a>
     <span class="gtitle" id="g-title">Loading User Game...</span>
     <span class="creator" id="g-creator"></span>
     <button class="btn fol" id="btn-follow" type="button" style="display:none">+ Follow</button>
@@ -68,6 +88,7 @@
   <div class="bar-r">
     <span id="g-plays" style="font-size:12px;font-weight:800;color:#00e5ff">▶ 0</span>
     <span class="pct-pill" id="save-pill" title="Your progress auto-saves locally and syncs to your account">💾 Auto-Save</span>
+    <button class="btn" id="btn-pause" type="button" title="Pause game right where you are">⏸ Pause</button>
     <button class="btn" id="btn-reset-save" type="button" title="Reset saved progress for this game">↺ Reset</button>
     <button class="btn" id="btn-like" type="button">👍 <span id="like-n">0</span></button>
     <button class="btn" id="btn-dis" type="button">👎 <span id="dis-n">0</span></button>
@@ -80,11 +101,21 @@
 <button class="btn" id="show-bar-btn" type="button">▼ Bar</button>
 <div class="stage" id="stage">
   <iframe id="game-frame" sandbox="allow-scripts allow-pointer-lock allow-modals allow-forms"></iframe>
+  <div id="pause-overlay">
+    <div class="pause-card">
+      <h2>⏸ PAUSED</h2>
+      <p id="pause-sub">Paused right where you left off. Your game is frozen and progress is saved.</p>
+      <div class="pause-acts">
+        <button class="btn pause-resume" id="btn-resume-now" type="button">▶ Resume</button>
+        <button class="btn" id="btn-pause-reset" type="button">↺ Reset Save</button>
+      </div>
+    </div>
+  </div>
   <div class="empty" id="empty-box" style="display:none">
     <div>
       <h2 style="color:#fff;margin:0 0 8px">Game Not Found</h2>
       <p>This user-made game may still be syncing or was deleted.</p>
-      <a class="btn" href="./index.html?v=20261227l">&larr; Back to UltimateGames</a>
+      <a class="btn" href="./index.html?v=20261227m">&larr; Back to UltimateGames</a>
     </div>
   </div>
 </div>
@@ -97,16 +128,42 @@
   const frame = document.getElementById('game-frame');
   const emptyBox = document.getElementById('empty-box');
   const savePill = document.getElementById('save-pill');
+  const pauseOverlay = document.getElementById('pause-overlay');
+  const pauseBtn = document.getElementById('btn-pause');
   let loadedHtml = null;
   let loadedSaveT = 0;
   let hasLocalWrite = false;
   let accountReady = false;
+  let isPaused = false;
   let playCounted = false;
   let curGame = null;
   let saveFlashTimer = null;
 
   document.getElementById('btn-hide-bar').onclick = () => document.body.classList.add('bar-hidden');
   document.getElementById('show-bar-btn').onclick = () => document.body.classList.remove('bar-hidden');
+
+  function setPaused(nextPaused, reason) {
+    if (!curGame || loadedHtml === null) return;
+    isPaused = !!nextPaused;
+    if (pauseOverlay) pauseOverlay.classList.toggle('open', isPaused);
+    if (pauseBtn) pauseBtn.textContent = isPaused ? '▶ Resume' : '⏸ Pause';
+    if (reason && document.getElementById('pause-sub')) {
+      document.getElementById('pause-sub').textContent = reason;
+    }
+    try {
+      if (frame.contentWindow) {
+        frame.contentWindow.postMessage({ __ugPause: isPaused }, '*');
+      }
+    } catch (_) {}
+    if (!isPaused) {
+      try { frame.focus(); } catch (_) {}
+    }
+  }
+  if (pauseBtn) pauseBtn.onclick = () => setPaused(!isPaused, 'Paused right where you left off. Your game is frozen and progress is saved.');
+  const resumeNowBtn = document.getElementById('btn-resume-now');
+  if (resumeNowBtn) resumeNowBtn.onclick = () => setPaused(false);
+  const pauseResetBtn = document.getElementById('btn-pause-reset');
+  if (pauseResetBtn) pauseResetBtn.onclick = () => document.getElementById('btn-reset-save').click();
 
   function showSaveStatus(label, color) {
     if (!savePill) return;
@@ -251,8 +308,97 @@
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'hidden') postSave(true);
       });
+
+      // ---- Seamless Pause / Freeze Engine (RAF + setInterval + performance.now + AudioContext) ----
+      let ugPaused = false;
+      let ugPauseStart = 0;
+      let ugPausedOffset = 0;
+      const origPerfNow = performance.now.bind(performance);
+      const origRAF = window.requestAnimationFrame.bind(window);
+      const origCAF = window.cancelAnimationFrame.bind(window);
+      const origSetInterval = window.setInterval.bind(window);
+      const pendingRAF = new Map();
+      let nextFakeRafId = 1;
+      const audioCtxs = new Set();
+
+      try {
+        performance.now = function(){
+          const raw = origPerfNow();
+          return ugPaused ? (ugPauseStart - ugPausedOffset) : (raw - ugPausedOffset);
+        };
+      } catch(_) {}
+
+      window.requestAnimationFrame = function(cb){
+        if (typeof cb !== 'function') return 0;
+        if (ugPaused) {
+          const id = nextFakeRafId++;
+          pendingRAF.set(id, cb);
+          return id;
+        }
+        return origRAF(ts => {
+          if (ugPaused) {
+            const id = nextFakeRafId++;
+            pendingRAF.set(id, cb);
+            return;
+          }
+          cb(ts - ugPausedOffset);
+        });
+      };
+      window.cancelAnimationFrame = function(id){
+        if (pendingRAF.has(id)) { pendingRAF.delete(id); return; }
+        return origCAF(id);
+      };
+      window.setInterval = function(fn, ms, ...args){
+        if (typeof fn === 'function') {
+          return origSetInterval(() => { if (!ugPaused) fn(...args); }, ms);
+        }
+        return origSetInterval(fn, ms, ...args);
+      };
+
+      const OrigAC = window.AudioContext || window.webkitAudioContext;
+      if (OrigAC) {
+        const WrappedAC = function(...a){
+          const ctx = new OrigAC(...a);
+          audioCtxs.add(ctx);
+          return ctx;
+        };
+        WrappedAC.prototype = OrigAC.prototype;
+        try { window.AudioContext = WrappedAC; } catch(_) {}
+        try { if (window.webkitAudioContext) window.webkitAudioContext = WrappedAC; } catch(_) {}
+      }
+
+      function applyPause(next){
+        const want = !!next;
+        if (want === ugPaused) return;
+        if (want) {
+          ugPaused = true;
+          ugPauseStart = origPerfNow();
+          postSave(true);
+          audioCtxs.forEach(c => { try { if (c.state === 'running') c.suspend(); } catch(_) {} });
+        } else {
+          ugPausedOffset += Math.max(0, origPerfNow() - ugPauseStart);
+          ugPaused = false;
+          audioCtxs.forEach(c => { try { if (c.state === 'suspended') c.resume(); } catch(_) {} });
+          const queued = [...pendingRAF.values()];
+          pendingRAF.clear();
+          queued.forEach(cb => {
+            origRAF(ts => {
+              if (ugPaused) {
+                const id = nextFakeRafId++;
+                pendingRAF.set(id, cb);
+                return;
+              }
+              cb(ts - ugPausedOffset);
+            });
+          });
+        }
+      }
+
       window.addEventListener('message', e => {
-        if (e && e.data && e.data.__ugFlushSave) postSave(true);
+        const d = e && e.data;
+        if (!d) return;
+        if (d.__ugFlushSave) postSave(true);
+        if (typeof d.__ugPause === 'boolean') applyPause(d.__ugPause);
       });
     })();<\/script>`;
   }
@@ -307,7 +453,13 @@
   window.addEventListener('pagehide', requestIframeFlush);
   window.addEventListener('beforeunload', requestIframeFlush);
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') requestIframeFlush();
+    if (document.visibilityState === 'hidden') {
+      requestIframeFlush();
+      // Auto-pause when switching tabs or minimizing so you pick up right where you left off!
+      if (curGame && loadedHtml !== null && !isPaused) {
+        setPaused(true, 'Auto-paused while you were away. Click Resume to pick up right where you left off!');
+      }
+    }
   });
 
   document.getElementById('btn-reset-save').onclick = async () => {
@@ -320,6 +472,9 @@
     }
     hasLocalWrite = false;
     loadedSaveT = 0;
+    isPaused = false;
+    if (pauseOverlay) pauseOverlay.classList.remove('open');
+    if (pauseBtn) pauseBtn.textContent = '⏸ Pause';
     if (loadedHtml !== null) {
       frame.srcdoc = wrapUserGameHtml(loadedHtml, gid);
     }
