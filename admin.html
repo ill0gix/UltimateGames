@@ -132,8 +132,8 @@
 </div>
 
 <script src="./vendor/peerjs.min.js"></script>
-<script src="./orb-wars-net.js?v=20261228c"></script>
-<script src="./ug-account.js?v=20261228c"></script>
+<script src="./orb-wars-net.js?v=20261228d"></script>
+<script src="./ug-account.js?v=20261228d"></script>
 <script>
 (function () {
   'use strict';
@@ -694,7 +694,7 @@
           <div class="nm">
             <b style="color:#00e5ff">${icons[ev.type] || esc(ev.type)}</b>
             ${ev.songName ? `<span style="color:#e2e8f0">· ${esc(ev.songName)}</span>` : ''}
-            <small style="color:#94a3b8;margin-left:6px">${tgt} · ${rem}s left</small>
+            <small style="color:#94a3b8;margin-left:6px">${tgt} · <span data-ev-end="${ev.endT || 0}" style="color:#39ff14;font-weight:800">${rem}s left</span></small>
           </div>
           <div class="acts">
             <button class="chip red" data-evstop="${esc(ev.id)}">⏹ Stop</button>
@@ -904,6 +904,24 @@
       await UGAccount.adminStopEvent(b.dataset.evstop);
       renderEvents('Event stopped.');
     });
+
+    if (window._ugEvTickTimer) clearInterval(window._ugEvTickTimer);
+    if (activeEvs.length) {
+      window._ugEvTickTimer = setInterval(() => {
+        if (tab !== 'events') { clearInterval(window._ugEvTickTimer); window._ugEvTickTimer = 0; return; }
+        const spans = root.querySelectorAll('[data-ev-end]');
+        if (!spans.length) { clearInterval(window._ugEvTickTimer); window._ugEvTickTimer = 0; return; }
+        let anyExpired = false;
+        const now = Date.now();
+        spans.forEach(sp => {
+          const endT = Number(sp.dataset.evEnd || 0);
+          const rem = Math.max(0, Math.ceil((endT - now) / 1000));
+          sp.textContent = rem + 's left';
+          if (rem <= 0) anyExpired = true;
+        });
+        if (anyExpired) renderEvents();
+      }, 1000);
+    }
 
     const gmI = document.getElementById('gmI');
     const gmE = document.getElementById('gmE');

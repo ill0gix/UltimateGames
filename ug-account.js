@@ -3413,10 +3413,55 @@
     };
   }
 
+  function fmtCubeTime(sec) {
+    const s = Math.max(0, Math.ceil(sec));
+    if (s >= 60) {
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return m + ':' + String(r).padStart(2, '0');
+    }
+    return s + 's';
+  }
+
+  function renderEventCubes(activeEvs) {
+    if (typeof document === 'undefined') return;
+    const cubes = (activeEvs || []).filter(ev => ev && ev.type !== 'song');
+    let dock = document.getElementById('ug-event-cubes-dock');
+    if (!cubes.length) {
+      if (dock && dock.parentNode) dock.parentNode.removeChild(dock);
+      if (activeSongPill) activeSongPill.style.bottom = '14px';
+      return;
+    }
+    if (!dock) {
+      dock = document.createElement('div');
+      dock.id = 'ug-event-cubes-dock';
+      dock.style.cssText = 'position:fixed;bottom:14px;left:14px;z-index:2147483644;display:flex;flex-direction:row;align-items:flex-end;gap:8px;flex-wrap:wrap;pointer-events:none;max-width:92vw;';
+      (document.body || document.documentElement).appendChild(dock);
+    }
+    if (activeSongPill) activeSongPill.style.bottom = '90px';
+
+    const meta = {
+      gp_click: { icon: '💎', label: 'GP Click', col: '#39ff14', bg: 'rgba(6,28,22,0.92)' },
+      fireworks: { icon: '🎆', label: 'Fireworks', col: '#ffd400', bg: 'rgba(28,20,6,0.92)' },
+      lazers: { icon: '🪩', label: 'Lazers', col: '#f472b6', bg: 'rgba(28,8,26,0.92)' }
+    };
+    const now = Date.now();
+    dock.innerHTML = cubes.map(ev => {
+      const m = meta[ev.type] || { icon: '✨', label: ev.type, col: '#00e5ff', bg: 'rgba(10,16,34,0.92)' };
+      const rem = ev.endT ? Math.max(0, (ev.endT - now) / 1000) : 0;
+      return `<div style="width:66px;height:66px;border-radius:14px;background:${m.bg};border:1.8px solid ${m.col};box-shadow:0 0 16px ${m.col}55,0 6px 18px rgba(0,0,0,0.55);backdrop-filter:blur(8px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:4px;box-sizing:border-box;font-family:system-ui,-apple-system,sans-serif;text-align:center;">
+        <div style="font-size:20px;line-height:1">${m.icon}</div>
+        <div style="font-size:9.5px;font-weight:800;color:#e2e8f0;line-height:1.1;white-space:nowrap">${m.label}</div>
+        <div style="font-size:12px;font-weight:900;color:${m.col};line-height:1.1;letter-spacing:0.3px">${fmtCubeTime(rem)}</div>
+      </div>`;
+    }).join('');
+  }
+
   function reconcileAdminEvents() {
     const now = Date.now();
     const all = [...adminEventDocs, ...previewEventMap.values()];
     const activeIds = new Set();
+    const activeMatched = [];
 
     let maxFw = 0, maxLz = 0;
     for (const ev of all) {
@@ -3424,6 +3469,7 @@
       if (ev.endT && ev.endT <= now) continue;
       if (!matchesEventTarget(ev)) continue;
       activeIds.add(ev.id);
+      activeMatched.push(ev);
 
       if (ev.type === 'fireworks') {
         if ((ev.endT || now + 10000) > maxFw) maxFw = ev.endT || (now + 10000);
@@ -3450,6 +3496,7 @@
     if (fwActiveUntil > now || lzActiveUntil > now) {
       ensureFxLoop();
     }
+    renderEventCubes(activeMatched);
   }
 
   function handleIncomingLiveEvent(doc) {
