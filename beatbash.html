@@ -911,9 +911,9 @@
 </div>
 
 <script src="./vendor/peerjs.min.js"></script>
-<script src="./orb-wars-net.js?v=20261229g"></script>
-<script src="./ug-account.js?v=20261229g"></script>
-<script src="./beatbash-songs.js?v=20261229g"></script>
+<script src="./orb-wars-net.js?v=20261229h"></script>
+<script src="./ug-account.js?v=20261229h"></script>
+<script src="./beatbash-songs.js?v=20261229h"></script>
 <script>
 (() => {
   'use strict';
@@ -1019,7 +1019,7 @@
       diff: 'SPECIAL',
       stars: 4,
       col: '#b84dff',
-      src: './audio/beatbash/lv6_verity.mp3?v=20261229g',
+      src: './audio/beatbash/lv6_verity.mp3?v=20261229h',
       bpm: 126.0,
       offset: 0.37,
       dur: 120.87,
@@ -2003,35 +2003,27 @@
     }
   }
 
-  let _sliceToggle = 1;
   function spawnSlicedNote(x, y, r, col, num, kind) {
-    // Follow cursor swipe direction if moving fast, otherwise crisp diagonal slice
-    let ang = _sliceToggle > 0 ? -0.58 : 0.58;
-    _sliceToggle = -_sliceToggle;
-    if (cursorTrail.length >= 2) {
-      const a = cursorTrail[Math.max(0, cursorTrail.length - 3)];
-      const b = cursorTrail[cursorTrail.length - 1];
-      const dx = b.x - a.x, dy = b.y - a.y;
-      if (dx * dx + dy * dy > 16) ang = Math.atan2(dy, dx);
-    }
+    const rad = r || 46;
     slicedNotes.push({
-      x, y, r: r || 46, col, num: num || '',
-      ang, life: 1, flash: 1,
-      sep: 0, sepVel: kind === 'perfect' ? 155 : 125,
-      slide: 0, slideVel: 42,
-      rot: 0, rotVel: 0.95
+      x, y, r: rad, col, num: num || '',
+      flash: 1,
+      sepX: 0,
+      vx: kind === 'perfect' ? 125 : 100, // clean horizontal split speed
+      vy: -130,                            // crisp tiny pop before gravity pulls them down
+      rot: 0,
+      rotVel: 1.45
     });
-    // Crisp directional slice sparks along the cut seam (no circular pop burst!)
+    // Crisp sparks shooting straight up & down the vertical cut line
     const cnt = kind === 'perfect' ? 8 : 5;
     for (let i = 0; i < cnt; i++) {
-      const dir = (i % 2 === 0 ? 1 : -1);
-      const a2 = ang + (dir > 0 ? 0 : Math.PI) + (Math.random() - 0.5) * 0.28;
-      const spd = 170 + Math.random() * 190;
+      const dir = (i % 2 === 0 ? -1 : 1);
+      const spd = 160 + Math.random() * 190;
       particles.push({
-        x: x + Math.cos(ang) * (Math.random() - 0.5) * r * 1.2,
-        y: y + Math.sin(ang) * (Math.random() - 0.5) * r * 1.2,
-        vx: Math.cos(a2) * spd,
-        vy: Math.sin(a2) * spd,
+        x: x + (Math.random() - 0.5) * 6,
+        y: y + (Math.random() - 0.5) * rad * 1.4,
+        vx: (Math.random() - 0.5) * 85,
+        vy: dir * spd,
         r: 2.2 + Math.random() * 2.2,
         col: i % 3 === 0 ? '#ffffff' : col,
         life: 1,
@@ -4459,15 +4451,13 @@
     }
     for (let i = slicedNotes.length - 1; i >= 0; i--) {
       const s = slicedNotes[i];
-      s.sep += s.sepVel * dt;
-      s.sepVel *= Math.pow(0.05, dt);
-      s.slide += s.slideVel * dt;
-      s.slideVel *= Math.pow(0.08, dt);
+      s.sepX += s.vx * dt;
+      s.vx *= Math.pow(0.45, dt);
+      s.vy += 1550 * dt; // Gravity pulls both halves cleanly down off screen!
+      s.y += s.vy * dt;
       s.rot += s.rotVel * dt;
-      s.rotVel *= Math.pow(0.12, dt);
-      s.life -= 2.25 * dt;
-      s.flash = Math.max(0, s.flash - 6.2 * dt);
-      if (s.life <= 0) slicedNotes.splice(i, 1);
+      s.flash = Math.max(0, s.flash - 6.5 * dt);
+      if (s.y > VH + s.r * 2.5) slicedNotes.splice(i, 1);
     }
     if (bmActiveId && state === 'play') bmUpdateLiveRanks();
     cv.classList.toggle('hide-cursor', state === 'play' && !showPlayerCursorKey);
@@ -5026,18 +5016,15 @@
       else drawHitCircleHead(n.x, n.y, R, n.col, n.num, PERFECT_AT - (n.hitTime - songTime));
     }
 
-    // Cleanly sliced note halves + katana slash flash
+    // Cleanly sliced left & right note halves pulled down off screen by gravity
     for (const s of slicedNotes) {
-      const alpha = Math.max(0, Math.min(1, s.life * 1.15));
       for (const side of [-1, 1]) {
         ctx.save();
-        ctx.globalAlpha = alpha;
-        ctx.translate(s.x, s.y);
-        ctx.rotate(s.ang);
-        ctx.translate(side * s.slide * 0.35, side * s.sep);
-        ctx.rotate(side * s.rot * 0.35);
+        ctx.translate(s.x + side * s.sepX, s.y);
+        ctx.rotate(side * s.rot);
         ctx.beginPath();
-        ctx.rect(-s.r * 1.7, side < 0 ? -s.r * 1.7 : 0, s.r * 3.4, s.r * 1.7);
+        // Straight down the middle vertical clip (left half: x < 0, right half: x >= 0)
+        ctx.rect(side < 0 ? -s.r * 1.7 : 0, -s.r * 1.7, s.r * 1.7, s.r * 3.4);
         ctx.clip();
 
         // Dark glowing body
@@ -5059,7 +5046,7 @@
         ctx.arc(0, 0, s.r, 0, Math.PI * 2);
         ctx.stroke();
 
-        // Note number inside the two splitting halves
+        // Note number split cleanly down the middle
         if (s.num !== '') {
           ctx.shadowBlur = 0;
           ctx.fillStyle = '#ffffff';
@@ -5069,24 +5056,22 @@
           ctx.fillText(String(s.num), 0, 1);
         }
 
-        // Razor-clean glowing cut edge along the slice seam
+        // Razor-clean glowing vertical cut edge
         ctx.shadowColor = '#ffffff';
         ctx.shadowBlur = 10;
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 2.6;
         ctx.beginPath();
-        ctx.moveTo(-s.r, 0);
-        ctx.lineTo(s.r, 0);
+        ctx.moveTo(0, -s.r);
+        ctx.lineTo(0, s.r);
         ctx.stroke();
         ctx.restore();
       }
 
-      // Bright slash flash streaking across the slice seam on impact
+      // Bright vertical slash flash straight down the middle on impact
       if (s.flash > 0) {
         ctx.save();
         ctx.globalAlpha = Math.max(0, s.flash);
-        ctx.translate(s.x, s.y);
-        ctx.rotate(s.ang);
         const len = s.r * (1.7 + (1 - s.flash) * 1.1);
         ctx.strokeStyle = '#ffffff';
         ctx.shadowColor = s.col;
@@ -5094,8 +5079,8 @@
         ctx.lineWidth = 4.5 * s.flash;
         ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.moveTo(-len, 0);
-        ctx.lineTo(len, 0);
+        ctx.moveTo(s.x, s.y - len);
+        ctx.lineTo(s.x, s.y + len);
         ctx.stroke();
         ctx.restore();
       }
