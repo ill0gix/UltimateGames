@@ -518,6 +518,20 @@ document.addEventListener('click',e=>{if(e.target.closest('button')&&!e.target.c
   };
   const buy = async (credAmt, gpCost) => {
     if (!window.UGAccount || !UGAccount.spendGP) return;
+    if (UGAccount.confirmPurchase) {
+      const ok = await UGAccount.confirmPurchase({
+        title: `★ ${credAmt.toLocaleString()} Chance Lab Credits`,
+        isRealMoney: false,
+        gpCost,
+        costText: `${gpCost} GamePoints`,
+        details: [
+          `Adds +${credAmt.toLocaleString()} Credits immediately to your Chance Lab account`,
+          'Credits can be used in Chance Lab upgrades and machines',
+          'GamePoints spent in-game cannot be refunded'
+        ]
+      });
+      if (!ok) return;
+    }
     if (msgEl) { msgEl.style.color = '#94a3b8'; msgEl.textContent = 'Processing...'; }
     const res = await UGAccount.spendGP(gpCost, `Chance Lab: ${credAmt.toLocaleString()} Credits`);
     if (res.err) {
@@ -1989,7 +2003,7 @@ addEventListener('beforeunload',clSaveAllNow);
 </div>
 
 <script src="./vendor/peerjs.min.js"></script>
-<script src="./orb-wars-net.js?v=20261229c"></script>
-<script src="./ug-account.js?v=20261229c"></script>
+<script src="./orb-wars-net.js?v=20261229d"></script>
+<script src="./ug-account.js?v=20261229d"></script>
 </body>
 </html>

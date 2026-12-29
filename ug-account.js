@@ -2567,6 +2567,107 @@
 
   let _gpModalTab = 'store';
 
+  function confirmPurchase(opts) {
+    return new Promise((resolve) => {
+      if (typeof document === 'undefined') { resolve(false); return; }
+      const o = opts || {};
+      const isReal = !!o.isRealMoney;
+      const title = String(o.title || 'Purchase');
+      const costText = String(o.costText || (isReal ? (o.priceLabel || '$0.00 USD') : ((o.gpCost || 0) + ' GP')));
+      const details = Array.isArray(o.details) ? o.details : (o.desc ? [String(o.desc)] : []);
+      const bal = getGP();
+      const afterBal = !isReal && o.gpCost ? Math.max(0, bal - Number(o.gpCost)) : bal;
+
+      const old = document.getElementById('ug-confirm-buy-modal');
+      if (old && old.parentNode) old.parentNode.removeChild(old);
+
+      const overlay = document.createElement('div');
+      overlay.id = 'ug-confirm-buy-modal';
+      overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483646;background:rgba(2,6,23,.82);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,-apple-system,sans-serif;';
+      const card = document.createElement('div');
+      card.style.cssText = `width:min(410px,94vw);max-height:90vh;overflow-y:auto;background:linear-gradient(180deg,#0f172a,#070d1c);border:2px solid ${isReal ? '#00e5ff' : '#ffd400'};border-radius:18px;padding:18px 18px 16px;color:#fff;box-shadow:0 18px 50px rgba(0,0,0,.75),0 0 28px ${isReal ? 'rgba(0,229,255,.28)' : 'rgba(255,212,0,.22)'};`;
+      overlay.appendChild(card);
+      document.body.appendChild(overlay);
+
+      const finish = (ok) => {
+        if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+        resolve(!!ok);
+      };
+      overlay.onclick = (e) => { if (e.target === overlay) finish(false); };
+
+      const detailsHtml = details.length
+        ? `<ul style="margin:8px 0 12px 18px;padding:0;font-size:13px;color:#e2e8f0;line-height:1.5">${details.map(d => `<li>${esc(d)}</li>`).join('')}</ul>`
+        : '';
+
+      const costBanner = isReal
+        ? `<div style="padding:10px 12px;border-radius:12px;background:rgba(0,229,255,.12);border:1.5px solid rgba(0,229,255,.45);margin-bottom:12px">
+             <div style="font-size:11px;font-weight:800;color:#67e8f9;text-transform:uppercase;letter-spacing:.6px">💳 Real Money Cost (USD)</div>
+             <div style="font-size:20px;font-weight:900;color:#fff;margin-top:2px">${esc(costText)}</div>
+             <div style="font-size:11.5px;color:#cbd5e1;margin-top:2px">This costs real US dollars (not free in-game points).</div>
+           </div>`
+        : `<div style="padding:10px 12px;border-radius:12px;background:rgba(57,255,20,.1);border:1.5px solid rgba(57,255,20,.4);margin-bottom:12px">
+             <div style="font-size:11px;font-weight:800;color:#86efac;text-transform:uppercase;letter-spacing:.6px">💎 GamePoints Cost</div>
+             <div style="font-size:20px;font-weight:900;color:#fff;margin-top:2px">${esc(costText)}</div>
+             <div style="font-size:11.5px;color:#cbd5e1;margin-top:2px">Your balance: <b>${fmtGP(bal)} GP</b> → After purchase: <b style="color:#86efac">${fmtGP(afterBal)} GP</b></div>
+           </div>`;
+
+      function renderStep1() {
+        card.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px">
+            <span style="font-size:11px;font-weight:900;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.1);color:#94a3b8">STEP 1 OF 2 · REVIEW ITEM</span>
+            <button type="button" id="ug-cb-x" style="background:none;border:0;color:#94a3b8;font-size:22px;cursor:pointer;line-height:1">&times;</button>
+          </div>
+          <div style="font-size:18px;font-weight:900;color:#fff;margin-bottom:6px">${esc(title)}</div>
+          <div style="font-size:12.5px;color:#94a3b8;font-weight:700;margin-bottom:4px">What you are buying:</div>
+          ${detailsHtml}
+          ${costBanner}
+          <div style="display:flex;gap:8px">
+            <button type="button" id="ug-cb-no" style="flex:1;padding:10px 12px;border-radius:11px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#cbd5e1;font:800 13.5px system-ui,sans-serif;cursor:pointer">Cancel</button>
+            <button type="button" id="ug-cb-next" style="flex:1.4;padding:10px 12px;border-radius:11px;border:0;background:linear-gradient(135deg,${isReal ? '#00e5ff,#39ff14' : '#ffd400,#f59e0b'});color:#061218;font:900 13.5px system-ui,sans-serif;cursor:pointer">Continue →</button>
+          </div>
+        `;
+        card.querySelector('#ug-cb-x').onclick = () => finish(false);
+        card.querySelector('#ug-cb-no').onclick = () => finish(false);
+        card.querySelector('#ug-cb-next').onclick = () => renderStep2();
+      }
+
+      function renderStep2() {
+        card.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px">
+            <span style="font-size:11px;font-weight:900;padding:3px 9px;border-radius:999px;background:rgba(255,212,0,.18);color:#fde047">STEP 2 OF 2 · FINAL CONFIRMATION</span>
+            <button type="button" id="ug-cb-x" style="background:none;border:0;color:#94a3b8;font-size:22px;cursor:pointer;line-height:1">&times;</button>
+          </div>
+          <div style="font-size:17px;font-weight:900;color:#fde047;margin-bottom:6px">Are you sure you want to buy this?</div>
+          <div style="padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14);font-size:13px;color:#e2e8f0;line-height:1.5;margin-bottom:10px">
+            <div><b>Item:</b> ${esc(title)}</div>
+            <div><b>Cost:</b> <span style="color:${isReal ? '#67e8f9' : '#86efac'};font-weight:900">${esc(costText)}${isReal ? ' (Real Money)' : ''}</span></div>
+            <div><b>Account:</b> @${esc(state.user || 'guest')}</div>
+          </div>
+          <label style="display:flex;align-items:flex-start;gap:9px;padding:9px 10px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);font-size:12.5px;color:#cbd5e1;cursor:pointer;margin-bottom:12px;line-height:1.4">
+            <input type="checkbox" id="ug-cb-ack" style="margin-top:2px;width:16px;height:16px;accent-color:#39ff14;flex-shrink:0">
+            <span>I reviewed what I am buying and confirm spending <b>${esc(costText)}</b>${isReal ? ' in real money' : ''}.</span>
+          </label>
+          <div style="display:flex;gap:8px">
+            <button type="button" id="ug-cb-back" style="flex:1;padding:10px 12px;border-radius:11px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#cbd5e1;font:800 13px system-ui,sans-serif;cursor:pointer">← Back</button>
+            <button type="button" id="ug-cb-go" disabled style="flex:1.5;padding:10px 12px;border-radius:11px;border:0;background:linear-gradient(135deg,#39ff14,#00e5ff);color:#041510;font:900 13.5px system-ui,sans-serif;cursor:not-allowed;opacity:.45">✓ Confirm Purchase</button>
+          </div>
+        `;
+        card.querySelector('#ug-cb-x').onclick = () => finish(false);
+        card.querySelector('#ug-cb-back').onclick = () => renderStep1();
+        const ack = card.querySelector('#ug-cb-ack');
+        const goBtn = card.querySelector('#ug-cb-go');
+        ack.onchange = () => {
+          goBtn.disabled = !ack.checked;
+          goBtn.style.opacity = ack.checked ? '1' : '.45';
+          goBtn.style.cursor = ack.checked ? 'pointer' : 'not-allowed';
+        };
+        goBtn.onclick = () => { if (ack.checked) finish(true); };
+      }
+
+      renderStep1();
+    });
+  }
+
   function openStoreModal(errMsg, okMsg) {
     return openGPModal(errMsg, okMsg, 'store');
   }
@@ -2693,6 +2794,19 @@
       document.getElementById('ug-gpt-send').onclick = () => openGPModal('', '', 'send');
 
       document.getElementById('ug-buy-vip-gp').onclick = async () => {
+        const ok = await confirmPurchase({
+          title: '👑 VIP Membership (1 Month)',
+          isRealMoney: false,
+          gpCost: 50,
+          costText: '50 GamePoints',
+          details: [
+            'Adds +30 days of VIP Membership (stackable — buy more months anytime!)',
+            'Unlimited User-Made Games (up to 5 new games/day with no 10 GP fee)',
+            'Orb Wars Custom Rainbow Color Chooser (drag any color)',
+            'Custom Account Name Color across UltimateGames & Chat + Golden VIP Crown'
+          ]
+        });
+        if (!ok) return;
         const res = await buyVipWithGP();
         if (res.err) openGPModal(res.err, '', 'store');
         else openGPModal('', `👑 VIP activated! You now have ${res.daysLeft} days of VIP remaining.`, 'store');
@@ -2700,14 +2814,33 @@
 
       const checkoutBox = document.getElementById('ug-checkout-box');
       body.querySelectorAll('[data-buy-pack]').forEach(btn => {
-        btn.onclick = () => {
+        btn.onclick = async () => {
           const p = GP_STORE_PACKS.find(x => x.id === btn.dataset.buyPack);
           if (!p || !checkoutBox) return;
+          const packDetails = p.kind === 'vip'
+            ? [
+                'Adds +30 days of VIP Membership (stackable — buy more months anytime!)',
+                'Unlimited User-Made Games (up to 5 new games/day, free)',
+                'Orb Wars Rainbow Color Chooser + Custom Account Name Color + VIP Crown'
+              ]
+            : [
+                `Credits +${fmtGP(p.gp)} GamePoints to @${state.user} once payment is completed`,
+                'Use GamePoints for VIP, Chance Lab Credits, Orb Wars Boosts, and creating extra User Games',
+                'Non-refundable once credited to your UltimateGames account'
+              ];
+          const ok = await confirmPurchase({
+            title: p.title,
+            isRealMoney: true,
+            priceLabel: p.priceLabel + ' USD',
+            costText: p.priceLabel + ' USD',
+            details: packDetails
+          });
+          if (!ok) return;
           const url = String(payLinks[p.id] || '').trim();
           const hasRealUrl = /^https?:\/\//i.test(url);
           checkoutBox.innerHTML = `
             <div style="padding:12px;border-radius:12px;background:rgba(2,6,23,.92);border:1.5px solid #00e5ff;font-size:12.5px;color:#e2e8f0;line-height:1.5">
-              <div style="font-weight:900;color:#67e8f9;font-size:14px;margin-bottom:4px">💳 Real-Money Checkout · ${esc(p.title)} (${esc(p.priceLabel)} USD)</div>
+              <div style="font-weight:900;color:#67e8f9;font-size:14px;margin-bottom:4px">💳 Final Step · ${esc(p.title)} (${esc(p.priceLabel)} USD)</div>
               <div>Account: <b>@${esc(state.user)}</b></div>
               ${hasRealUrl
                 ? `<p style="margin:6px 0;color:#cbd5e1">Click below to complete your real <b>${esc(p.priceLabel)}</b> payment securely, then click <b>Submit Order Receipt</b> so your account is credited.</p>
@@ -5491,6 +5624,7 @@
     sendGP,
     openGPModal,
     openStoreModal,
+    confirmPurchase,
     onGPChange,
     showGlobalBanner,
     playWorldBroadcastSound,
