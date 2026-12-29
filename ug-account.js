@@ -2032,8 +2032,11 @@
         }
         .ug-gp-ic{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;flex-shrink:0;animation:ugGpGlow 2.4s ease-in-out infinite}
         .ug-gp-ic svg{width:100%;height:100%;display:block;overflow:visible}
-        #ug-gp-hud{
+        #ug-top-hud-wrap{
           position:fixed;top:calc(env(safe-area-inset-top, 0px) + 10px);right:12px;z-index:2147483645;
+          display:inline-flex;align-items:center;gap:7px;
+        }
+        #ug-gp-hud,#ug-online-hud{
           display:inline-flex;align-items:center;gap:6px;
           padding:6px 13px;border-radius:999px;cursor:pointer;
           background:linear-gradient(135deg, rgba(6,16,32,.93), rgba(6,24,24,.92));
@@ -2044,7 +2047,22 @@
           backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
           transition:transform .14s, box-shadow .14s;
         }
-        #ug-gp-hud:hover{transform:translateY(-1px);box-shadow:0 6px 22px rgba(0,0,0,.55), 0 0 22px rgba(56,232,255,.5), 0 0 28px rgba(57,255,20,.35)}
+        #ug-online-hud{
+          display:none;
+          border-color:rgba(74,222,128,.78);
+          padding:6px 11px;
+        }
+        #ug-gp-hud:hover,#ug-online-hud:hover{transform:translateY(-1px);box-shadow:0 6px 22px rgba(0,0,0,.55), 0 0 22px rgba(56,232,255,.5), 0 0 28px rgba(57,255,20,.35)}
+        .ug-on-pulse{
+          width:9px;height:9px;border-radius:50%;background:#22c55e;flex-shrink:0;
+          box-shadow:0 0 0 0 rgba(34,197,94,.75);
+          animation:ugOnPulse 1.8s infinite;
+        }
+        @keyframes ugOnPulse{
+          0%{box-shadow:0 0 0 0 rgba(34,197,94,.75)}
+          70%{box-shadow:0 0 0 7px rgba(34,197,94,0)}
+          100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}
+        }
         #ug-gp-val{
           background:linear-gradient(90deg, #5eeeff, #39ff14);
           -webkit-background-clip:text;background-clip:text;color:transparent;
@@ -2113,6 +2131,21 @@
       `;
       (document.head || document.documentElement).appendChild(st);
     }
+    let wrap = document.getElementById('ug-top-hud-wrap');
+    if (!wrap) {
+      wrap = document.createElement('div');
+      wrap.id = 'ug-top-hud-wrap';
+      document.body.appendChild(wrap);
+    }
+    if (!document.getElementById('ug-online-hud')) {
+      const ob = document.createElement('button');
+      ob.id = 'ug-online-hud';
+      ob.type = 'button';
+      ob.title = 'View All Currently Online Accounts (Admin)';
+      ob.innerHTML = '<span class="ug-on-pulse" aria-hidden="true"></span><span id="ug-on-cnt" style="color:#86efac">0</span>';
+      ob.onclick = () => openOnlinePlayersModal();
+      wrap.appendChild(ob);
+    }
     if (!document.getElementById('ug-gp-hud')) {
       const btn = document.createElement('button');
       btn.id = 'ug-gp-hud';
@@ -2120,7 +2153,7 @@
       btn.title = 'GamePoints Wallet & Send';
       btn.innerHTML = gpIconHtml(18) + '<span id="ug-gp-val">0</span><span>GP</span>';
       btn.onclick = () => openGPModal();
-      document.body.appendChild(btn);
+      wrap.appendChild(btn);
     }
     if (!document.getElementById('ug-gp-toast')) {
       const t = document.createElement('div');
@@ -2136,10 +2169,130 @@
     }
   }
 
+  function countCurrentlyOnline() {
+    const now = Date.now();
+    const seen = new Set();
+    for (const [k, rec] of Object.entries(onlineMap)) {
+      if (!rec || now - freshTime(rec) >= ONLINE_MS) continue;
+      const key = rec.user ? nk(rec.user) : k;
+      if (key) seen.add(key);
+    }
+    if (state.user && !state.banned) seen.add(nk(state.user));
+    return seen.size;
+  }
+
+  async function openOnlinePlayersModal() {
+    ensureGPHud();
+    if (!state.user || state.banned || !isAdminAccount(state)) return;
+    const modal = document.getElementById('ug-gp-modal');
+    const body = document.getElementById('ug-gp-body');
+    if (!modal || !body) return;
+    modal.classList.add('open');
+
+    const now = Date.now();
+    const profByUid = Object.create(null);
+    const profByKey = Object.create(null);
+    try {
+      if (db) {
+        const ps = await db.collection('profiles').get();
+        ps.docs.forEach(d => {
+          const v = d.data();
+          if (!v) return;
+          if (v.uid || d.id) profByUid[v.uid || d.id] = v;
+          if (v.user) profByKey[nk(v.user)] = v;
+        });
+      }
+    } catch (_) {}
+
+    const list = [];
+    const seen = new Set();
+    const addEntry = (id, rec, prof) => {
+      const u = (prof && prof.user) || (rec && rec.user) || '';
+      const dedupeKey = u ? nk(u) : id;
+      if (!dedupeKey || seen.has(dedupeKey)) return;
+      seen.add(dedupeKey);
+      const disp = (prof && prof.disp) || (rec && rec.disp) || u || 'Player';
+      const av = (prof && prof.avatar) || (rec && rec.avatar) || '';
+      const isAdm = !!(prof && isAdminAccount(prof));
+      const isSelf = !!(state.user && u && nk(u) === nk(state.user));
+      const sessMs = (rec && rec.sessionStart && now >= rec.sessionStart) ? (now - rec.sessionStart) : 0;
+      list.push({
+        uid: (prof && prof.uid) || id,
+        user: u,
+        disp,
+        av,
+        ver: !!(prof && prof.verified),
+        vip: !!(prof && prof.vip),
+        adm: isAdm,
+        isSelf,
+        sessMs
+      });
+    };
+
+    for (const [k, rec] of Object.entries(onlineMap)) {
+      if (!rec || now - freshTime(rec) >= ONLINE_MS) continue;
+      const prof = profByUid[k] || (rec.user ? profByKey[nk(rec.user)] : null) || null;
+      if (prof && prof.banned) continue;
+      addEntry(k, rec, prof);
+    }
+    if (state.user && !state.banned) {
+      addEntry(uid, onlineMap[uid] || { user: state.user, disp: state.disp, sessionStart: state.sessionStart || now }, {
+        uid, user: state.user, disp: state.disp, avatar: state.avatar, verified: state.verified, vip: state.vip, isAdmin: state.isAdmin
+      });
+    }
+
+    list.sort((a, b) => (b.isSelf - a.isSelf) || (b.adm - a.adm) || a.disp.localeCompare(b.disp));
+
+    const fmtDur = ms => {
+      const s = Math.max(0, Math.floor(ms / 1000));
+      if (s < 60) return s + 's';
+      const m = Math.floor(s / 60);
+      if (m < 60) return m + 'm';
+      return Math.floor(m / 60) + 'h ' + (m % 60) + 'm';
+    };
+
+    const rows = list.map(p => `
+      <div class="ug-gp-row" style="align-items:center;padding:8px 10px;border:1px solid rgba(74,222,128,.22)">
+        <div style="display:flex;align-items:center;gap:8px;min-width:0">
+          ${avatarHtml(p.av, p.disp, 26)}
+          <div style="min-width:0">
+            <div style="display:flex;align-items:center;gap:4px;font-weight:900;font-size:13.5px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+              ${badgeHtml(p.ver, p.vip, p.adm)}
+              <span>${esc(p.disp)}</span>
+              ${p.isSelf ? '<span style="color:#38bdf8;font-size:11px">(YOU)</span>' : ''}
+            </div>
+            <div style="font-size:11.5px;color:#94a3b8">@${esc(p.user || 'guest')}</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+          ${p.sessMs > 0 ? `<span style="font-size:11px;color:#7dd3fc;font-weight:700">${fmtDur(p.sessMs)}</span>` : ''}
+          <span class="ug-on-pulse" title="Online now"></span>
+        </div>
+      </div>`).join('');
+
+    body.innerHTML = `
+      <div class="ug-gp-head">
+        <h2 style="gap:9px"><span class="ug-on-pulse" style="width:11px;height:11px"></span><span>Online Now (${list.length})</span></h2>
+        <button class="ug-gp-x" id="ug-on-x" type="button">&times;</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px;max-height:58vh;overflow-y:auto">
+        ${rows || '<p style="color:#94a3b8;font-size:13px;text-align:center;margin:12px 0">No other accounts online right now.</p>'}
+      </div>
+      <button class="ug-gp-btn" id="ug-on-ref" type="button" style="margin-top:12px">↻ Refresh Online List</button>
+    `;
+    document.getElementById('ug-on-x').onclick = () => modal.classList.remove('open');
+    document.getElementById('ug-on-ref').onclick = () => openOnlinePlayersModal();
+  }
+
   function updateGPHud() {
     ensureGPHud();
     const valEl = document.getElementById('ug-gp-val');
     if (valEl) valEl.textContent = state.user ? fmtGP(getGP()) : '0';
+    const onBtn = document.getElementById('ug-online-hud');
+    const onCnt = document.getElementById('ug-on-cnt');
+    const showAdm = !!(state.user && !state.banned && isAdminAccount(state));
+    if (onBtn) onBtn.style.display = showAdm ? 'inline-flex' : 'none';
+    if (showAdm && onCnt) onCnt.textContent = String(countCurrentlyOnline());
   }
 
   async function openGPModal(errMsg, okMsg) {
