@@ -855,9 +855,9 @@
 </div>
 
 <script src="./vendor/peerjs.min.js"></script>
-<script src="./orb-wars-net.js?v=20261229e"></script>
-<script src="./ug-account.js?v=20261229e"></script>
-<script src="./beatbash-songs.js?v=20261229e"></script>
+<script src="./orb-wars-net.js?v=20261229f"></script>
+<script src="./ug-account.js?v=20261229f"></script>
+<script src="./beatbash-songs.js?v=20261229f"></script>
 <script>
 (() => {
   'use strict';
@@ -963,7 +963,7 @@
       diff: 'SPECIAL',
       stars: 4,
       col: '#b84dff',
-      src: './audio/beatbash/lv6_verity.mp3?v=20261229e',
+      src: './audio/beatbash/lv6_verity.mp3?v=20261229f',
       bpm: 126.0,
       offset: 0.37,
       dur: 120.87,
@@ -1846,13 +1846,14 @@
   function updateHud() {
     hudScore.textContent = score.toLocaleString();
     hudAcc.textContent = calcAcc().toFixed(1) + '%';
-    livesWrap.classList.toggle('hide', practiceMode);
+    const inMatchNoFail = !!(bmActiveId && !bmSpectating);
+    livesWrap.classList.toggle('hide', practiceMode || inMatchNoFail);
     hudPracBadge.classList.toggle('hide', !practiceMode);
     const admBot = isOptimalActive();
     hudBotBadge.classList.toggle('hide', !(botMode && !admBot));
     if (practiceMode) {
       hudPracMisses.textContent = String(misses);
-    } else {
+    } else if (!inMatchNoFail) {
       const pips = livesWrap.children;
       for (let i = 0; i < pips.length; i++) {
         pips[i].classList.toggle('lost', i >= hp);
@@ -1875,7 +1876,7 @@
           const me = bmMyIdentity();
           const rIdx = pls.findIndex(p => p.uid === me.uid);
           const bestSc = Math.max(bmMy.bestScore || 0, score || 0);
-          mb.textContent = `♥ ${bmMy.lives}/${BM_MAX_LIVES} · #${rIdx >= 0 ? (rIdx + 1) : 1}/${Math.max(1, pls.length)} · BEST ${bestSc.toLocaleString()}`;
+          mb.textContent = `∞ NO-FAIL · #${rIdx >= 0 ? (rIdx + 1) : 1}/${Math.max(1, pls.length)} · SCORE ${bestSc.toLocaleString()} · MISSES ${misses}`;
         }
       } else {
         mb.classList.add('hide');
@@ -1922,7 +1923,8 @@
 
     const bx = n.type === 'slider' ? n.ex : n.x;
     const by = n.type === 'slider' ? n.ey : n.y;
-    if (!practiceMode && combo > 0 && combo % 10 === 0 && hp < MAX_MISSES) {
+    const inMatchNoFail = !!(bmActiveId && !bmSpectating);
+    if (!practiceMode && !inMatchNoFail && combo > 0 && combo % 10 === 0 && hp < MAX_MISSES) {
       hp = Math.min(MAX_MISSES, hp + 1);
       spawnPopup(bx, by - 42, '+1 HP', '#2ee66b', false);
     }
@@ -1940,7 +1942,8 @@
     if (activeDragNote === n) activeDragNote = null;
     combo = 0;
     misses++;
-    if (!practiceMode) hp = Math.max(0, hp - 1);
+    const inMatchNoFail = !!(bmActiveId && !bmSpectating);
+    if (!practiceMode && !inMatchNoFail) hp = Math.max(0, hp - 1);
     shake = 10;
     redFlash = 0.55;
     const mx = n.type === 'slider' ? bezPt(n, n.progress || 0).x : n.x;
@@ -1949,7 +1952,7 @@
     spawnPopup(mx, my - 14, reason || 'MISS!', '#ff3b5c', true);
     playHitSound('miss', 0);
     updateHud();
-    if (!practiceMode && hp <= 0) {
+    if (!practiceMode && !inMatchNoFail && hp <= 0) {
       triggerFail();
     }
   }
@@ -3240,9 +3243,9 @@
   }
 
   // =========================================================================
-  // BEATBASH ONLINE MULTIPLAYER (Matches, 10s Countdown, 5 Lives, Spectate, Ghost Pointers)
+  // BEATBASH ONLINE MULTIPLAYER (Matches, 10s Countdown, 1 Life / Infinite Misses, Spectate, Ghost Pointers)
   // =========================================================================
-  const BM_MAX_LIVES = 5;
+  const BM_MAX_LIVES = 1;
   const BM_LOBBY_TTL_MS = 10 * 60 * 1000;
   const BM_PLAY_TTL_MS = 12 * 60 * 1000;
   const BM_INTERP_DELAY = 95;
@@ -3740,14 +3743,14 @@
       const bd = window.UGAccount && UGAccount.badgeHtml ? UGAccount.badgeHtml(p.ver, p.vip, p.adm) : '';
       const scoreTxt = `<b style="color:#ffd400">${(p.bestScore || 0).toLocaleString()} pts</b>`;
       const statTxt = p.cleared
-        ? `${scoreTxt}<span style="color:#2ee66b">✓ CLEARED</span>`
-        : `${scoreTxt}<span style="color:#00e5ff">${p.bestPct || 0}%</span><span style="color:${p.done ? '#f87171' : '#94a3b8'}">${p.done ? '♥ 0/5' : ('♥ ' + p.lives + '/5')}</span>`;
+        ? `${scoreTxt}<span style="color:#2ee66b">✓ FINISHED</span>`
+        : `${scoreTxt}<span style="color:#00e5ff">${p.bestPct || 0}%</span><span style="color:${p.done ? '#2ee66b' : '#94a3b8'}">${p.done ? 'DONE' : 'PLAYING'}</span>`;
       return `<div class="bm-prow${idx === 0 ? ' win' : ''}${p.uid === me.uid ? ' me' : ''}">`
         + `<div class="bm-pinfo"><b>${rank}</b><span class="bm-dot" style="background:${col};color:${col}"></span>${bd}${av}<span>${bbEsc(p.disp || p.name)}</span></div>`
         + `<div class="bm-pstat">${statTxt}</div></div>`;
     }).join('');
     const sub = allDone
-      ? `Final Stat Board · ${bbEsc(m.level ? m.level.name : 'Match')} (Highest Single-Attempt Score)`
+      ? `Final Stat Board · ${bbEsc(m.level ? m.level.name : 'Match')} (Highest Score Wins)`
       : `⏳ Waiting for ${remCnt} player${remCnt === 1 ? '' : 's'} to finish… (live)`;
     const isHost = m.hostUid === me.uid;
     modalCard.innerHTML = `
@@ -3922,11 +3925,12 @@
         const bd = window.UGAccount && UGAccount.badgeHtml ? UGAccount.badgeHtml(p.ver, p.vip, p.adm) : '';
         return `<div class="bm-prow${p.uid === me.uid ? ' me' : ''}">`
           + `<div class="bm-pinfo"><span class="bm-dot" style="background:${col};color:${col}"></span>${bd}${av}<span>${bbEsc(p.disp || p.name)}</span>${p.uid === activeM.hostUid ? ' <b style="color:#ffd400;font-size:11px">HOST</b>' : ''}</div>`
-          + `<span style="color:#4ade80;font-size:12px">READY · ♥ 5/5</span></div>`;
+          + `<span style="color:#4ade80;font-size:12px">READY · ∞ NO-FAIL</span></div>`;
       }).join('');
       html += `
         <div class="bm-card" style="border-color:#00e5ff">
           <h3><span>⚡ MATCH LOBBY · ${bbEsc(activeM.level ? activeM.level.name : 'Level')}</span><span style="color:#00e5ff;font-size:12.5px">${pls.length} Player${pls.length === 1 ? '' : 's'}</span></h3>
+          <p style="font-size:12.5px;color:#94a3b8;margin:0 0 8px">1 Life · Infinite misses allowed (no dying) · Highest score wins!</p>
           ${activeM.status === 'countdown' ? `<div class="bm-cd-box"><div style="font-size:12px;font-weight:800;color:#aef7ff;letter-spacing:1.5px">MATCH STARTING IN</div><div class="bm-cd-num" id="bm-cd-num">${leftSec > 0 ? leftSec : 'GO!'}</div></div>` : ''}
           <div class="bm-plist">${pRows}</div>
           <div class="bm-row">
@@ -3941,7 +3945,7 @@
       const cuOpts = shareableCustom.map(cl => `<option value="custom:${bbEsc(cl.id)}"${bmSelVal === 'custom:' + cl.id ? ' selected' : ''}>🛠 ${bbEsc(cl.name)}</option>`).join('');
       html += `
         <div class="bm-card">
-          <h3><span>🏁 CREATE BEATBASH MATCH</span><span style="font-size:12px;color:#94a3b8;font-weight:700">5 Attempts · 10s Timer · Highest Single-Attempt Score Wins</span></h3>
+          <h3><span>🏁 CREATE BEATBASH MATCH</span><span style="font-size:12px;color:#94a3b8;font-weight:700">1 Life · Infinite Misses (No Dying) · 10s Timer · Highest Score Wins</span></h3>
           <div class="bm-row">
             <select class="bm-sel" id="bm-lv-sel">
               <optgroup label="Main Levels">${mainOpts}</optgroup>
