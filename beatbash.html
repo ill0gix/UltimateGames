@@ -684,6 +684,61 @@
     .lv-acts { grid-column: 1 / -1; justify-content: flex-end; }
     #builder-top { top: 44px; left: 8px; right: 8px; }
   }
+  #bm-live-ranks {
+    position: fixed;
+    top: 96px;
+    right: 14px;
+    width: 226px;
+    max-height: 62vh;
+    overflow-y: auto;
+    z-index: 25;
+    pointer-events: none;
+    background: rgba(6, 10, 24, 0.78);
+    border: 1px solid rgba(0, 229, 255, 0.32);
+    border-radius: 14px;
+    padding: 9px 10px;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.55);
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  #bm-live-ranks.hide { display: none; }
+  .bm-lr-head {
+    font-size: 10.5px;
+    font-weight: 900;
+    letter-spacing: 1.2px;
+    color: #00e5ff;
+    text-transform: uppercase;
+    padding-bottom: 4px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    display: flex;
+    justify-content: space-between;
+  }
+  .bm-lr-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 4px 6px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 800;
+    color: #e2e8f0;
+    background: rgba(255, 255, 255, 0.04);
+  }
+  .bm-lr-row.top1 { background: rgba(255, 212, 0, 0.14); border: 1px solid rgba(255, 212, 0, 0.45); color: #fef08a; }
+  .bm-lr-row.me { outline: 1.5px solid rgba(0, 229, 255, 0.75); }
+  .bm-lr-left { display: flex; align-items: center; gap: 5px; min-width: 0; }
+  .bm-lr-rk { width: 22px; font-weight: 900; color: #94a3b8; flex-shrink: 0; }
+  .bm-lr-row.top1 .bm-lr-rk { color: #ffd400; }
+  .bm-lr-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .bm-lr-nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 96px; }
+  .bm-lr-sc { font-variant-numeric: tabular-nums; color: #ffd400; font-weight: 900; flex-shrink: 0; }
+  @media (max-width: 680px) {
+    #bm-live-ranks { top: 82px; right: 8px; width: 172px; padding: 7px 8px; }
+    .bm-lr-nm { max-width: 64px; }
+  }
 </style>
 </head>
 <body>
@@ -716,6 +771,7 @@
 </div>
 
 <div id="bm-specbar" class="hide"></div>
+<div id="bm-live-ranks" class="hide"></div>
 
 <div id="builder-top" class="hide">
   <button class="ed-btn" id="ed-menu" type="button">← MENU</button>
@@ -855,9 +911,9 @@
 </div>
 
 <script src="./vendor/peerjs.min.js"></script>
-<script src="./orb-wars-net.js?v=20261229f"></script>
-<script src="./ug-account.js?v=20261229f"></script>
-<script src="./beatbash-songs.js?v=20261229f"></script>
+<script src="./orb-wars-net.js?v=20261229g"></script>
+<script src="./ug-account.js?v=20261229g"></script>
+<script src="./beatbash-songs.js?v=20261229g"></script>
 <script>
 (() => {
   'use strict';
@@ -963,7 +1019,7 @@
       diff: 'SPECIAL',
       stars: 4,
       col: '#b84dff',
-      src: './audio/beatbash/lv6_verity.mp3?v=20261229f',
+      src: './audio/beatbash/lv6_verity.mp3?v=20261229g',
       bpm: 126.0,
       offset: 0.37,
       dur: 120.87,
@@ -1639,7 +1695,7 @@
   let score = 0, combo = 0, maxCombo = 0;
   let misses = 0, hp = MAX_MISSES, n300 = 0, n100 = 0, n50 = 0;
   let shake = 0, redFlash = 0, beatPulse = 0;
-  let particles = [], popups = [], shockwaves = [], cursorTrail = [];
+  let particles = [], popups = [], shockwaves = [], cursorTrail = [], slicedNotes = [];
   let pointerPos = { x: VW / 2, y: VH / 2, active: false };
   let activeDragNote = null;
   let botMode = false;
@@ -1885,6 +1941,55 @@
     if (curLv) {
       progFill.style.width = Math.max(0, Math.min(100, (songTime / curLv.dur) * 100)).toFixed(1) + '%';
     }
+    bmUpdateLiveRanks();
+  }
+
+  let bmLastLiveRanksSig = '';
+  function bmUpdateLiveRanks() {
+    const el = document.getElementById('bm-live-ranks');
+    if (!el) return;
+    if (!bmActiveId || state !== 'play') {
+      if (!el.classList.contains('hide')) el.classList.add('hide');
+      bmLastLiveRanksSig = '';
+      return;
+    }
+    const m = bmGetMatch();
+    const rawPls = bmGetPlayers();
+    if (!m || !rawPls.length) {
+      el.classList.add('hide');
+      return;
+    }
+    el.classList.remove('hide');
+    const me = bmMyIdentity();
+    const rowsData = rawPls.map(p => {
+      let liveSc = Math.max(p.curScore || 0, p.bestScore || 0);
+      if (!bmSpectating && p.uid === me.uid) {
+        liveSc = Math.max(liveSc, score || 0);
+      } else {
+        const g = bmGhosts.get(p.uid);
+        if (g) liveSc = Math.max(liveSc, g.sc || 0, g.bs || 0);
+      }
+      return {
+        uid: p.uid,
+        name: p.disp || p.name || 'Player',
+        col: bmPlayerColor(m.id, p.uid, rawPls),
+        score: liveSc
+      };
+    }).sort((a, b) => (b.score - a.score) || String(a.uid).localeCompare(String(b.uid)));
+
+    const sig = rowsData.map(r => `${r.uid}:${r.score}`).join('|');
+    if (sig === bmLastLiveRanksSig) return;
+    bmLastLiveRanksSig = sig;
+    el.innerHTML = `<div class="bm-lr-head"><span>🏆 LIVE SCORE</span><span>${rowsData.length}P</span></div>` +
+      rowsData.map((r, i) => `
+        <div class="bm-lr-row${i === 0 ? ' top1' : ''}${r.uid === me.uid ? ' me' : ''}">
+          <div class="bm-lr-left">
+            <span class="bm-lr-rk">#${i + 1}</span>
+            <span class="bm-lr-dot" style="background:${r.col};box-shadow:0 0 8px ${r.col}"></span>
+            <span class="bm-lr-nm">${bbEsc(r.name)}</span>
+          </div>
+          <span class="bm-lr-sc">${r.score.toLocaleString()}</span>
+        </div>`).join('');
   }
 
   function spawnBurst(x, y, col, count, speedMul) {
@@ -1894,6 +1999,43 @@
       particles.push({
         x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
         r: 3 + (i % 4) * 1.4, col, life: 1, decay: 1.7 + (i % 3) * 0.35
+      });
+    }
+  }
+
+  let _sliceToggle = 1;
+  function spawnSlicedNote(x, y, r, col, num, kind) {
+    // Follow cursor swipe direction if moving fast, otherwise crisp diagonal slice
+    let ang = _sliceToggle > 0 ? -0.58 : 0.58;
+    _sliceToggle = -_sliceToggle;
+    if (cursorTrail.length >= 2) {
+      const a = cursorTrail[Math.max(0, cursorTrail.length - 3)];
+      const b = cursorTrail[cursorTrail.length - 1];
+      const dx = b.x - a.x, dy = b.y - a.y;
+      if (dx * dx + dy * dy > 16) ang = Math.atan2(dy, dx);
+    }
+    slicedNotes.push({
+      x, y, r: r || 46, col, num: num || '',
+      ang, life: 1, flash: 1,
+      sep: 0, sepVel: kind === 'perfect' ? 155 : 125,
+      slide: 0, slideVel: 42,
+      rot: 0, rotVel: 0.95
+    });
+    // Crisp directional slice sparks along the cut seam (no circular pop burst!)
+    const cnt = kind === 'perfect' ? 8 : 5;
+    for (let i = 0; i < cnt; i++) {
+      const dir = (i % 2 === 0 ? 1 : -1);
+      const a2 = ang + (dir > 0 ? 0 : Math.PI) + (Math.random() - 0.5) * 0.28;
+      const spd = 170 + Math.random() * 190;
+      particles.push({
+        x: x + Math.cos(ang) * (Math.random() - 0.5) * r * 1.2,
+        y: y + Math.sin(ang) * (Math.random() - 0.5) * r * 1.2,
+        vx: Math.cos(a2) * spd,
+        vy: Math.sin(a2) * spd,
+        r: 2.2 + Math.random() * 2.2,
+        col: i % 3 === 0 ? '#ffffff' : col,
+        life: 1,
+        decay: 2.4 + Math.random() * 0.8
       });
     }
   }
@@ -1928,9 +2070,8 @@
       hp = Math.min(MAX_MISSES, hp + 1);
       spawnPopup(bx, by - 42, '+1 HP', '#2ee66b', false);
     }
-    spawnBurst(bx, by, n.col, n.type === 'slider' ? 24 : 16, kind === 'perfect' ? 1.25 : 0.95);
-    spawnWave(bx, by, n.col, curLv.radius * 0.9, curLv.radius * 2.5);
-    spawnPopup(bx, by - 16, txt, col, kind === 'perfect');
+    spawnSlicedNote(bx, by, curLv.radius, n.col, n.num, kind);
+    spawnPopup(bx, by - 18, txt, col, kind === 'perfect');
     playHitSound(n.type === 'slider' ? 'sliderClear' : kind, combo);
     updateHud();
   }
@@ -2233,7 +2374,7 @@
     score = 0; combo = 0; maxCombo = 0;
     misses = 0; hp = MAX_MISSES; n300 = 0; n100 = 0; n50 = 0;
     shake = 0; redFlash = 0; beatPulse = 0;
-    particles = []; popups = []; shockwaves = []; cursorTrail = [];
+    particles = []; popups = []; shockwaves = []; cursorTrail = []; slicedNotes = [];
     activeDragNote = null;
     runUsedBot = botMode;
     runUsedPractice = practiceMode;
@@ -2591,7 +2732,7 @@
     activeDragNote = null;
     edPlaying = false;
     edSliderDraft = null;
-    particles = []; popups = []; shockwaves = []; cursorTrail = [];
+    particles = []; popups = []; shockwaves = []; cursorTrail = []; slicedNotes = [];
     adminEditDoc = isAdminEdit ? existingCustom : null;
 
     if (existingCustom) {
@@ -4316,6 +4457,19 @@
       shockwaves[i].life -= 2.6 * dt;
       if (shockwaves[i].life <= 0) shockwaves.splice(i, 1);
     }
+    for (let i = slicedNotes.length - 1; i >= 0; i--) {
+      const s = slicedNotes[i];
+      s.sep += s.sepVel * dt;
+      s.sepVel *= Math.pow(0.05, dt);
+      s.slide += s.slideVel * dt;
+      s.slideVel *= Math.pow(0.08, dt);
+      s.rot += s.rotVel * dt;
+      s.rotVel *= Math.pow(0.12, dt);
+      s.life -= 2.25 * dt;
+      s.flash = Math.max(0, s.flash - 6.2 * dt);
+      if (s.life <= 0) slicedNotes.splice(i, 1);
+    }
+    if (bmActiveId && state === 'play') bmUpdateLiveRanks();
     cv.classList.toggle('hide-cursor', state === 'play' && !showPlayerCursorKey);
     playerClickAnim = Math.max(0, playerClickAnim - dt * 5.5);
     const tDecay = cursorCfg.trailLen <= 0 ? 99 : Math.max(1.1, 110 / Math.max(6, cursorCfg.trailLen));
@@ -4870,6 +5024,81 @@
       const n = visible[i];
       if (n.type === 'slider') drawSlider(n, R);
       else drawHitCircleHead(n.x, n.y, R, n.col, n.num, PERFECT_AT - (n.hitTime - songTime));
+    }
+
+    // Cleanly sliced note halves + katana slash flash
+    for (const s of slicedNotes) {
+      const alpha = Math.max(0, Math.min(1, s.life * 1.15));
+      for (const side of [-1, 1]) {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(s.x, s.y);
+        ctx.rotate(s.ang);
+        ctx.translate(side * s.slide * 0.35, side * s.sep);
+        ctx.rotate(side * s.rot * 0.35);
+        ctx.beginPath();
+        ctx.rect(-s.r * 1.7, side < 0 ? -s.r * 1.7 : 0, s.r * 3.4, s.r * 1.7);
+        ctx.clip();
+
+        // Dark glowing body
+        const grad = ctx.createRadialGradient(-s.r * 0.25, -s.r * 0.25, s.r * 0.1, 0, 0, s.r);
+        grad.addColorStop(0, '#ffffff44');
+        grad.addColorStop(0.35, s.col + 'cc');
+        grad.addColorStop(1, '#070b18ee');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(0, 0, s.r, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Crisp neon rim
+        ctx.strokeStyle = s.col;
+        ctx.lineWidth = 4.5;
+        ctx.shadowColor = s.col;
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        ctx.arc(0, 0, s.r, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Note number inside the two splitting halves
+        if (s.num !== '') {
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = '#ffffff';
+          ctx.font = `900 ${Math.round(s.r * 0.72)}px system-ui, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(s.num), 0, 1);
+        }
+
+        // Razor-clean glowing cut edge along the slice seam
+        ctx.shadowColor = '#ffffff';
+        ctx.shadowBlur = 10;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(-s.r, 0);
+        ctx.lineTo(s.r, 0);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Bright slash flash streaking across the slice seam on impact
+      if (s.flash > 0) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, s.flash);
+        ctx.translate(s.x, s.y);
+        ctx.rotate(s.ang);
+        const len = s.r * (1.7 + (1 - s.flash) * 1.1);
+        ctx.strokeStyle = '#ffffff';
+        ctx.shadowColor = s.col;
+        ctx.shadowBlur = 18;
+        ctx.lineWidth = 4.5 * s.flash;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-len, 0);
+        ctx.lineTo(len, 0);
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
     // Shockwaves
