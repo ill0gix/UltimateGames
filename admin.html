@@ -132,8 +132,8 @@
 </div>
 
 <script src="./vendor/peerjs.min.js"></script>
-<script src="./orb-wars-net.js?v=20261228e"></script>
-<script src="./ug-account.js?v=20261228e"></script>
+<script src="./orb-wars-net.js?v=20261228f"></script>
+<script src="./ug-account.js?v=20261228f"></script>
 <script>
 (function () {
   'use strict';
@@ -655,6 +655,11 @@
   let evSongName = '';
   let evSongData = '';
   let evSongSize = 0;
+  let evSongOrigSize = 0;
+  let evSongDurSec = 0;
+  let evSongKind = '';
+  let evSongPair = '';
+  let evSongPairDur = 60;
 
   const EVENT_PAGES = [
     ['index.html', 'Main Menu (Home)'],
@@ -749,16 +754,34 @@
         <div class="list" style="margin-top:6px">
           <div class="row col">
             <div style="display:flex;justify-content:space-between;align-items:center;width:100%;gap:8px;flex-wrap:wrap">
-              <div><b style="color:#00e5ff;font-size:15px">🎵 Play Song (Built-In Stream, up to 10 MB)</b><div class="note" style="margin-top:2px">Upload any audio file up to 10 MB — streams live into the game so players hear it with zero downloads.</div></div>
+              <div><b style="color:#00e5ff;font-size:15px">🎵 Play Song (Audio or Video → Auto Audio-Only)</b><div class="note" style="margin-top:2px">Drop any audio or video file (up to 100 MB raw) — automatically extracts just the sound and compresses it under 10 MB so it streams fast with zero downloads!</div></div>
               <div class="acts">
-                <input class="in" id="ev-song-dur" type="number" min="5" max="600" value="60" style="width:86px;padding:6px 8px" title="Max seconds">
+                <label style="font-size:12px;color:#94a3b8">Song sec:</label>
+                <input class="in" id="ev-song-dur" type="number" min="5" max="3600" value="${evSongDurSec ? Math.ceil(evSongDurSec) : 60}" style="width:86px;padding:6px 8px" title="Song duration in seconds">
                 <button class="chip cyan" id="ev-song-prev" type="button">👁 Preview</button>
                 <button class="chip green" id="ev-song-play" type="button">▶ Play Live</button>
               </div>
             </div>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;width:100%">
-              <input type="file" id="ev-song-file" accept="audio/*" style="color:#cbd5e1;font-size:12.5px">
-              <span id="ev-song-info" style="font-size:12px;color:#86efac;font-weight:700">${evSongName ? ('Loaded: ' + esc(evSongName) + ' (' + Math.round(evSongSize / 1024) + ' KB)') : 'No audio file loaded yet'}</span>
+              <input type="file" id="ev-song-file" accept="audio/*,video/*" style="color:#cbd5e1;font-size:12.5px">
+              <span id="ev-song-info" style="font-size:12px;color:#86efac;font-weight:700">${evSongName ? (() => {
+                const durTxt = evSongDurSec ? `${Math.floor(evSongDurSec / 60)}:${String(Math.round(evSongDurSec % 60)).padStart(2, '0')} (${Math.round(evSongDurSec)}s)` : '?';
+                const oMB = (evSongOrigSize / 1048576).toFixed(2);
+                const cMB = (evSongSize / 1048576).toFixed(2);
+                return `Loaded: ${esc(evSongName)} · ${esc(evSongKind || 'Audio')} · Length: ${durTxt} · ${oMB} MB → Audio-only: ${cMB} MB`;
+              })() : 'No audio or video file loaded yet'}</span>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;width:100%;padding-top:6px;border-top:1px solid rgba(255,255,255,0.08)">
+              <label style="font-size:12px;color:#7dd3fc;font-weight:800">⚡ Start with Event at Same Time:</label>
+              <select class="in" id="ev-song-pair" style="width:auto;min-width:190px;padding:6px 10px">
+                <option value=""${evSongPair === '' ? ' selected' : ''}>None (Song only)</option>
+                <option value="gp_click"${evSongPair === 'gp_click' ? ' selected' : ''}>💎 + GamePoint Click</option>
+                <option value="fireworks"${evSongPair === 'fireworks' ? ' selected' : ''}>🎆 + Fireworks</option>
+                <option value="lazers"${evSongPair === 'lazers' ? ' selected' : ''}>🪩 + Disco Lazers</option>
+                <option value="fw_lz"${evSongPair === 'fw_lz' ? ' selected' : ''}>🎆🪩 + Fireworks + Disco Lazers</option>
+              </select>
+              <label id="ev-song-pair-lbl" style="font-size:12px;color:#94a3b8;display:${evSongPair ? 'inline' : 'none'}">Event sec:</label>
+              <input class="in" id="ev-song-pair-dur" type="number" min="3" max="3600" value="${evSongPairDur || (evSongDurSec ? Math.ceil(evSongDurSec) : 60)}" style="width:86px;padding:6px 8px;display:${evSongPair ? 'inline-block' : 'none'}" title="How long the paired event lasts">
             </div>
           </div>
 
@@ -855,26 +878,183 @@
 
     const songFileIn = document.getElementById('ev-song-file');
     const songInfo = document.getElementById('ev-song-info');
-    songFileIn.onchange = () => {
+    const songDurIn = document.getElementById('ev-song-dur');
+    const songPairSel = document.getElementById('ev-song-pair');
+    const songPairDurIn = document.getElementById('ev-song-pair-dur');
+    const songPairLbl = document.getElementById('ev-song-pair-lbl');
+
+    if (songPairSel) {
+      songPairSel.onchange = () => {
+        evSongPair = songPairSel.value;
+        const show = !!evSongPair;
+        if (songPairLbl) songPairLbl.style.display = show ? 'inline' : 'none';
+        if (songPairDurIn) songPairDurIn.style.display = show ? 'inline-block' : 'none';
+      };
+    }
+    if (songPairDurIn) {
+      songPairDurIn.onchange = () => { evSongPairDur = Math.max(3, Math.round(+(songPairDurIn.value || 60))); };
+    }
+
+    function fmtDur(sec) {
+      const s = Math.max(0, Math.round(sec || 0));
+      return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} (${s}s)`;
+    }
+
+    function encodeMonoWav(floatSamples, sampleRate, bits) {
+      const len = floatSamples.length;
+      const bytesPerSample = bits === 8 ? 1 : 2;
+      const dataSize = len * bytesPerSample;
+      const buf = new ArrayBuffer(44 + dataSize);
+      const view = new DataView(buf);
+      const wrStr = (o, str) => { for (let i = 0; i < str.length; i++) view.setUint8(o + i, str.charCodeAt(i)); };
+      wrStr(0, 'RIFF');
+      view.setUint32(4, 36 + dataSize, true);
+      wrStr(8, 'WAVE');
+      wrStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true); // PCM
+      view.setUint16(22, 1, true); // mono
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * bytesPerSample, true);
+      view.setUint16(32, bytesPerSample, true);
+      view.setUint16(34, bits, true);
+      wrStr(36, 'data');
+      view.setUint32(40, dataSize, true);
+      if (bits === 8) {
+        for (let i = 0; i < len; i++) {
+          const s = Math.max(-1, Math.min(1, floatSamples[i]));
+          view.setUint8(44 + i, Math.round((s * 0.5 + 0.5) * 255));
+        }
+      } else {
+        for (let i = 0; i < len; i++) {
+          const s = Math.max(-1, Math.min(1, floatSamples[i]));
+          view.setInt16(44 + i * 2, s < 0 ? Math.round(s * 0x8000) : Math.round(s * 0x7fff), true);
+        }
+      }
+      return new Blob([buf], { type: 'audio/wav' });
+    }
+
+    function blobToDataUrl(blob) {
+      return new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(String(r.result || ''));
+        r.onerror = () => reject(new Error('Read failed'));
+        r.readAsDataURL(blob);
+      });
+    }
+
+    function probeMediaDuration(file) {
+      return new Promise(resolve => {
+        try {
+          const u = URL.createObjectURL(file);
+          const el = document.createElement(file.type && file.type.startsWith('video/') ? 'video' : 'audio');
+          el.preload = 'metadata';
+          el.onloadedmetadata = () => {
+            const d = isFinite(el.duration) ? el.duration : 0;
+            URL.revokeObjectURL(u);
+            resolve(d);
+          };
+          el.onerror = () => { URL.revokeObjectURL(u); resolve(0); };
+          el.src = u;
+        } catch (_) { resolve(0); }
+      });
+    }
+
+    songFileIn.onchange = async () => {
       const f = songFileIn.files && songFileIn.files[0];
       if (!f) return;
-      if (f.size > 10 * 1024 * 1024) {
+      if (f.size > 100 * 1024 * 1024) {
         songInfo.style.color = '#f87171';
-        songInfo.textContent = 'File is over 10 MB (' + (f.size / 1048576).toFixed(1) + ' MB) — pick an audio file up to 10 MB!';
+        songInfo.textContent = `File is over 100 MB (${(f.size / 1048576).toFixed(2)} MB) — pick a smaller audio or video file!`;
         return;
       }
+      const isVid = (f.type && f.type.startsWith('video/')) || /\.(mp4|mov|webm|mkv|avi|m4v)$/i.test(f.name || '');
+      const kindLabel = isVid ? 'Video (Audio Extracted)' : 'Audio';
+      const origMB = (f.size / 1048576).toFixed(2);
       songInfo.style.color = '#7dd3fc';
-      songInfo.textContent = 'Loading audio (' + (f.size >= 1048576 ? ((f.size / 1048576).toFixed(2) + ' MB') : (Math.round(f.size / 1024) + ' KB')) + ')…';
-      const reader = new FileReader();
-      reader.onload = () => {
+      songInfo.textContent = isVid
+        ? `Extracting audio-only from ${origMB} MB video…`
+        : `Analyzing & optimizing ${origMB} MB audio…`;
+
+      try {
+        let finalBlob = f;
+        let durSec = 0;
+
+        // If video OR audio > 2.5 MB, extract/compress audio-only mono track to drastically lower size!
+        if (isVid || f.size > 2.5 * 1024 * 1024) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          const OffAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+          if (!AC || !OffAC) throw new Error('Web Audio not supported in this browser.');
+          const arrBuf = await f.arrayBuffer();
+          const tmpAc = new AC();
+          let decoded;
+          try {
+            decoded = await tmpAc.decodeAudioData(arrBuf.slice(0));
+          } finally {
+            tmpAc.close().catch(() => {});
+          }
+          durSec = decoded.duration || 0;
+          // Pick highest quality mono rate & bit depth that stays cleanly under ~5.5 MB (well below 10 MB cap)
+          const presets = [
+            { sr: 22050, bits: 16 },
+            { sr: 16000, bits: 16 },
+            { sr: 16000, bits: 8 },
+            { sr: 11025, bits: 8 },
+            { sr: 8000, bits: 8 }
+          ];
+          let chosen = presets[presets.length - 1];
+          for (const pr of presets) {
+            const estBytes = durSec * pr.sr * (pr.bits === 8 ? 1 : 2) + 44;
+            if (estBytes <= 5.5 * 1024 * 1024) { chosen = pr; break; }
+          }
+          const frameCount = Math.max(1, Math.ceil(durSec * chosen.sr));
+          const off = new OffAC(1, frameCount, chosen.sr);
+          const src = off.createBufferSource();
+          src.buffer = decoded;
+          src.connect(off.destination);
+          src.start(0);
+          const rendered = await off.startRendering();
+          const wavBlob = encodeMonoWav(rendered.getChannelData(0), chosen.sr, chosen.bits);
+          // Only use compressed WAV if it's a video (must strip video!) OR actually smaller than original audio
+          if (isVid || wavBlob.size < f.size) {
+            finalBlob = wavBlob;
+          }
+        } else {
+          durSec = await probeMediaDuration(f);
+        }
+
+        if (finalBlob.size > 10 * 1024 * 1024) {
+          songInfo.style.color = '#f87171';
+          songInfo.textContent = `Extracted audio is still ${(finalBlob.size / 1048576).toFixed(2)} MB (over 10 MB limit) — try a shorter clip!`;
+          return;
+        }
+
+        const dataUrl = await blobToDataUrl(finalBlob);
         evSongName = f.name.replace(/\.[^.]+$/, '');
-        evSongData = String(reader.result || '');
-        evSongSize = f.size;
-        const szTxt = f.size >= 1048576 ? ((f.size / 1048576).toFixed(2) + ' MB') : (Math.round(f.size / 1024) + ' KB');
+        evSongData = dataUrl;
+        evSongOrigSize = f.size;
+        evSongSize = finalBlob.size;
+        evSongDurSec = durSec;
+        evSongKind = kindLabel;
+
+        if (durSec > 0) {
+          const rounded = Math.max(5, Math.min(3600, Math.ceil(durSec)));
+          if (songDurIn) songDurIn.value = String(rounded);
+          evSongPairDur = rounded;
+          if (songPairDurIn) songPairDurIn.value = String(rounded);
+        }
+
+        const finalMB = (finalBlob.size / 1048576).toFixed(2);
+        const savedPct = f.size > finalBlob.size ? Math.round((1 - finalBlob.size / f.size) * 100) : 0;
+        const sizeSummary = savedPct > 0
+          ? `${origMB} MB → ${finalMB} MB (-${savedPct}% audio-only)`
+          : `${finalMB} MB`;
         songInfo.style.color = '#86efac';
-        songInfo.textContent = `Loaded: ${evSongName} (${szTxt}) — ready to Preview or Play Live!`;
-      };
-      reader.readAsDataURL(f);
+        songInfo.textContent = `Loaded: ${evSongName} · ${kindLabel} · Length: ${fmtDur(durSec)} · ${sizeSummary}`;
+      } catch (err) {
+        songInfo.style.color = '#f87171';
+        songInfo.textContent = 'Could not extract audio from this file: ' + ((err && err.message) || 'unsupported codec');
+      }
     };
 
     function getTargetPayload() {
@@ -885,17 +1065,35 @@
     async function launchEv(type, durId, isPreview) {
       const dur = Math.max(3, Math.round(+(document.getElementById(durId).value || 30)));
       const base = { type, durationSec: dur, songName: evSongName, songData: evSongData };
+
+      // Check if launching a Song paired with another event at the exact same time!
+      const pairTypes = (type === 'song' && evSongPair)
+        ? (evSongPair === 'fw_lz' ? ['fireworks', 'lazers'] : [evSongPair])
+        : [];
+      const pairDur = Math.max(3, Math.round(+((songPairDurIn && songPairDurIn.value) || evSongPairDur || dur)));
+      evSongPairDur = pairDur;
+
       if (isPreview) {
         const res = UGAccount.previewAdminEvent(base);
         if (res && res.err) { renderEvents('', res.err); return; }
-        renderEvents(`Previewing ${type} locally for ${dur}s!`);
+        for (const pt of pairTypes) {
+          UGAccount.previewAdminEvent({ type: pt, durationSec: pairDur });
+        }
+        renderEvents(pairTypes.length
+          ? `Previewing song (${dur}s) + ${pairTypes.join(' & ')} (${pairDur}s) together!`
+          : `Previewing ${type} locally for ${dur}s!`);
         return;
       }
       const tgt = getTargetPayload();
       if (tgt.err) { renderEvents('', tgt.err); return; }
       const res = await UGAccount.adminTriggerEvent(Object.assign(base, tgt));
       if (res && res.err) { renderEvents('', res.err); return; }
-      renderEvents(`Live event "${type}" launched (${dur}s)!`);
+      for (const pt of pairTypes) {
+        await UGAccount.adminTriggerEvent(Object.assign({ type: pt, durationSec: pairDur }, tgt));
+      }
+      renderEvents(pairTypes.length
+        ? `Live Song (${dur}s) + ${pairTypes.join(' & ')} (${pairDur}s) launched together!`
+        : `Live event "${type}" launched (${dur}s)!`);
     }
 
     document.getElementById('ev-song-prev').onclick = () => launchEv('song', 'ev-song-dur', true);
