@@ -3057,7 +3057,8 @@
   let fxCanvas = null, fxCtx = null, fxRaf = 0, fxLastTs = 0;
   let fwActiveUntil = 0, fwLastSpawn = 0;
   let lzActiveUntil = 0;
-  const fwRings = [], fwRockets = [], fwSparks = [];
+  let faActiveUntil = 0;
+  const fwRings = [], fwRockets = [], fwSparks = [], faParticles = [];
   let activeSongAudio = null, activeSongPill = null, activeSongId = '';
   const adminSongCache = new Map(); // songId -> dataUrl
   const adminSongParts = new Map(); // songId -> { total, parts: [], got: 0, evId }
@@ -3221,8 +3222,9 @@
     const nowMs = Date.now();
     const fwOn = fwActiveUntil > nowMs;
     const lzOn = lzActiveUntil > nowMs;
-    const hasParticles = fwRings.length || fwRockets.length || fwSparks.length;
-    if (!fwOn && !lzOn && !hasParticles) {
+    const faOn = faActiveUntil > nowMs;
+    const hasParticles = fwRings.length || fwRockets.length || fwSparks.length || faParticles.length;
+    if (!fwOn && !lzOn && !faOn && !hasParticles) {
       if (fxCtx && fxCanvas) fxCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
       if (fxCanvas && fxCanvas.parentNode) fxCanvas.parentNode.removeChild(fxCanvas);
       fxCanvas = null; fxCtx = null; fxRaf = 0;
@@ -3237,6 +3239,84 @@
     if (!fxCtx) return;
 
     fxCtx.clearRect(0, 0, W, H);
+
+    // 0. Glowing Animated Screen-Edge Fire Aura (all 4 borders + licking flames & rising embers)
+    if (faOn || faParticles.length) {
+      if (faOn) {
+        const pulse = 0.72 + 0.28 * Math.sin(tSec * 4.4);
+        const depth = Math.min(130, Math.max(58, Math.min(W, H) * 0.13)) * (0.88 + 0.12 * pulse);
+        fxCtx.save();
+        fxCtx.globalCompositeOperation = 'lighter';
+        const drawEdgeGlow = (x0, y0, x1, y1, rx, ry, rw, rh) => {
+          const g = fxCtx.createLinearGradient(x0, y0, x1, y1);
+          g.addColorStop(0, `rgba(255, 220, 90, ${(0.52 * pulse).toFixed(3)})`);
+          g.addColorStop(0.28, `rgba(255, 102, 0, ${(0.42 * pulse).toFixed(3)})`);
+          g.addColorStop(0.65, `rgba(220, 24, 0, ${(0.18 * pulse).toFixed(3)})`);
+          g.addColorStop(1, 'rgba(220, 0, 0, 0)');
+          fxCtx.fillStyle = g;
+          fxCtx.fillRect(rx, ry, rw, rh);
+        };
+        drawEdgeGlow(0, H, 0, H - depth * 1.25, 0, H - depth * 1.25, W, depth * 1.25); // Bottom
+        drawEdgeGlow(0, 0, 0, depth, 0, 0, W, depth);                                 // Top
+        drawEdgeGlow(0, 0, depth, 0, 0, 0, depth, H);                                 // Left
+        drawEdgeGlow(W, 0, W - depth, 0, W - depth, 0, depth, H);                     // Right
+        fxCtx.restore();
+
+        // Spawn fresh flame tongues & embers around all 4 screen borders
+        const spawnCount = 10;
+        for (let i = 0; i < spawnCount && faParticles.length < 180; i++) {
+          const side = Math.floor(Math.random() * 4);
+          let x = 0, y = 0, vx = 0, vy = 0;
+          if (side === 0) { // bottom
+            x = Math.random() * W; y = H + 6;
+            vx = (Math.random() - 0.5) * 45; vy = -(70 + Math.random() * 145);
+          } else if (side === 1) { // top
+            x = Math.random() * W; y = -6;
+            vx = (Math.random() - 0.5) * 45; vy = 45 + Math.random() * 95;
+          } else if (side === 2) { // left
+            x = -6; y = Math.random() * H;
+            vx = 55 + Math.random() * 105; vy = -(35 + Math.random() * 80);
+          } else { // right
+            x = W + 6; y = Math.random() * H;
+            vx = -(55 + Math.random() * 105); vy = -(35 + Math.random() * 80);
+          }
+          const isSpark = Math.random() < 0.25;
+          faParticles.push({
+            x, y, vx, vy,
+            r: isSpark ? (2 + Math.random() * 2.5) : (10 + Math.random() * 18),
+            life: 1,
+            dec: isSpark ? (0.9 + Math.random() * 0.7) : (1.1 + Math.random() * 0.8),
+            spark: isSpark,
+            sway: Math.random() * 6.28
+          });
+        }
+      }
+      fxCtx.save();
+      fxCtx.globalCompositeOperation = 'lighter';
+      for (let i = faParticles.length - 1; i >= 0; i--) {
+        const p = faParticles[i];
+        p.x += (p.vx + Math.sin(tSec * 7 + p.sway) * 26) * dt;
+        p.y += p.vy * dt;
+        p.life -= p.dec * dt;
+        if (p.life <= 0) { faParticles.splice(i, 1); continue; }
+        const rad = Math.max(1, p.r * (p.spark ? p.life : (0.35 + 0.65 * p.life)));
+        const g = fxCtx.createRadialGradient(p.x, p.y, 0, p.x, p.y, rad);
+        if (p.spark) {
+          g.addColorStop(0, `rgba(255,255,210,${p.life.toFixed(3)})`);
+          g.addColorStop(0.5, `rgba(255,180,30,${(p.life * 0.8).toFixed(3)})`);
+          g.addColorStop(1, 'rgba(255,60,0,0)');
+        } else {
+          g.addColorStop(0, `rgba(255,245,170,${(p.life * 0.72).toFixed(3)})`);
+          g.addColorStop(0.4, `rgba(255,115,0,${(p.life * 0.52).toFixed(3)})`);
+          g.addColorStop(1, 'rgba(210,15,0,0)');
+        }
+        fxCtx.fillStyle = g;
+        fxCtx.beginPath();
+        fxCtx.arc(p.x, p.y, rad, 0, 6.283);
+        fxCtx.fill();
+      }
+      fxCtx.restore();
+    }
 
     // 1. Moving & Rotating Disco Lazers
     if (lzOn) {
@@ -3706,6 +3786,105 @@
     };
   }
 
+  let snapAudioBuf = null;
+  function playSnapSfx() {
+    const url = './sfx/snap.mp3';
+    const fallback = () => {
+      try {
+        const a = new Audio(url);
+        a.volume = 1.0;
+        const p = a.play();
+        if (p && p.catch) p.catch(() => {});
+      } catch (_) {}
+    };
+    try {
+      const ac = getUnlockedAudioCtx();
+      if (!ac) { fallback(); return; }
+      const fire = (buf) => {
+        const go = () => {
+          try {
+            const src = ac.createBufferSource();
+            src.buffer = buf;
+            const g = ac.createGain();
+            g.gain.value = 1.0;
+            src.connect(g);
+            g.connect(ac.destination);
+            src.start(0);
+          } catch (_) { fallback(); }
+        };
+        if (ac.state === 'suspended') ac.resume().then(go).catch(fallback);
+        else go();
+      };
+      if (snapAudioBuf) { fire(snapAudioBuf); return; }
+      fetch(url)
+        .then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error('HTTP ' + r.status)))
+        .then(ab => ac.decodeAudioData(ab))
+        .then(buf => { snapAudioBuf = buf; fire(buf); })
+        .catch(fallback);
+    } catch (_) { fallback(); }
+  }
+
+  function triggerSnapFlash() {
+    if (typeof document === 'undefined') return;
+    const old = document.getElementById('ug-snap-flash');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    const fl = document.createElement('div');
+    fl.id = 'ug-snap-flash';
+    fl.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#ffffff;opacity:1;pointer-events:none;transition:opacity 3s cubic-bezier(0.22,0.61,0.36,1);';
+    (document.body || document.documentElement).appendChild(fl);
+    // Force layout flush then fade slowly over 3.0 seconds
+    void fl.offsetWidth;
+    requestAnimationFrame(() => { fl.style.opacity = '0'; });
+    setTimeout(() => { if (fl.parentNode) fl.parentNode.removeChild(fl); }, 3150);
+  }
+
+  function startSnapEvent(ev) {
+    let cancelled = false;
+    let delayTimer = null;
+    let songCleanup = null;
+    let gpCleanup = null;
+
+    const now = Date.now();
+    const activateAt = (ev.startT || now) + 3000;
+    const delayMs = Math.max(0, activateAt - now);
+
+    // Play snap sound & 3-second white flash if fresh!
+    if (now - (ev.startT || now) < 4500) {
+      playSnapSfx();
+      triggerSnapFlash();
+    }
+
+    const startAfterFlash = () => {
+      if (cancelled) return;
+      const extras = Array.isArray(ev.extraEffects) ? ev.extraEffects : [];
+      if (ev.songUrl || ev.songData || ev.inlineData || ev.songId) {
+        const songEv = Object.assign({}, ev, {
+          id: ev.id + '_song',
+          type: 'song',
+          startT: activateAt
+        });
+        songCleanup = startSongEvent(songEv);
+      }
+      if (extras.includes('gp_click')) {
+        gpCleanup = startGpClickEvent(Object.assign({}, ev, { id: ev.id + '_gp', type: 'gp_click' }));
+      }
+      reconcileAdminEvents();
+    };
+
+    if (delayMs > 40) {
+      delayTimer = setTimeout(startAfterFlash, delayMs);
+    } else {
+      startAfterFlash();
+    }
+
+    return () => {
+      cancelled = true;
+      if (delayTimer) clearTimeout(delayTimer);
+      if (songCleanup) { try { songCleanup(); } catch (_) {} }
+      if (gpCleanup) { try { gpCleanup(); } catch (_) {} }
+    };
+  }
+
   function fmtCubeTime(sec) {
     const s = Math.max(0, Math.ceil(sec));
     if (s >= 60) {
@@ -3736,7 +3915,9 @@
     const meta = {
       gp_click: { icon: '💎', label: 'GP Click', col: '#39ff14', bg: 'rgba(6,28,22,0.92)' },
       fireworks: { icon: '🎆', label: 'Fireworks', col: '#ffd400', bg: 'rgba(28,20,6,0.92)' },
-      lazers: { icon: '🪩', label: 'Lazers', col: '#f472b6', bg: 'rgba(28,8,26,0.92)' }
+      lazers: { icon: '🪩', label: 'Lazers', col: '#f472b6', bg: 'rgba(28,8,26,0.92)' },
+      fire_aura: { icon: '🔥', label: 'Fire Aura', col: '#ff7b00', bg: 'rgba(36,12,4,0.92)' },
+      snap: { icon: '🔥', label: 'SNAP Aura', col: '#ff7b00', bg: 'rgba(36,12,4,0.92)' }
     };
     const now = Date.now();
     dock.innerHTML = cubes.map(ev => {
@@ -3756,7 +3937,7 @@
     const activeIds = new Set();
     const activeMatched = [];
 
-    let maxFw = 0, maxLz = 0;
+    let maxFw = 0, maxLz = 0, maxFa = 0;
     for (const ev of all) {
       if (!ev || !ev.id || ev._deleted) continue;
       if (ev.endT && ev.endT <= now) continue;
@@ -3768,6 +3949,20 @@
         if ((ev.endT || now + 10000) > maxFw) maxFw = ev.endT || (now + 10000);
       } else if (ev.type === 'lazers') {
         if ((ev.endT || now + 10000) > maxLz) maxLz = ev.endT || (now + 10000);
+      } else if (ev.type === 'fire_aura') {
+        if ((ev.endT || now + 10000) > maxFa) maxFa = ev.endT || (now + 10000);
+      } else if (ev.type === 'snap') {
+        if (!runningEvents.has(ev.id)) {
+          runningEvents.set(ev.id, { ev, cleanup: startSnapEvent(ev) });
+        }
+        // After the 3.0s white flash fades, ignite the Fire Aura + any chosen extra effects!
+        if (now >= (ev.startT || 0) + 3000) {
+          const endAt = ev.endT || (now + 10000);
+          const extras = Array.isArray(ev.extraEffects) ? ev.extraEffects : [];
+          if (ev.fireAura !== false && endAt > maxFa) maxFa = endAt;
+          if (extras.includes('fireworks') && endAt > maxFw) maxFw = endAt;
+          if (extras.includes('lazers') && endAt > maxLz) maxLz = endAt;
+        }
       } else if (!runningEvents.has(ev.id)) {
         let cleanup = () => {};
         if (ev.type === 'song') cleanup = startSongEvent(ev);
@@ -3786,7 +3981,8 @@
 
     fwActiveUntil = maxFw;
     lzActiveUntil = maxLz;
-    if (fwActiveUntil > now || lzActiveUntil > now) {
+    faActiveUntil = maxFa;
+    if (fwActiveUntil > now || lzActiveUntil > now || faActiveUntil > now) {
       ensureFxLoop();
     }
     renderEventCubes(activeMatched);
@@ -3899,21 +4095,25 @@
     await init();
     if (!state.user || !isAdminAccount(state) || !db) return { err: 'Admin only.' };
     const type = String((payload && payload.type) || '');
-    if (!['song', 'gp_click', 'fireworks', 'lazers'].includes(type)) return { err: 'Invalid event type.' };
+    if (!['song', 'gp_click', 'fireworks', 'lazers', 'fire_aura', 'snap'].includes(type)) return { err: 'Invalid event type.' };
     const durSec = Math.max(3, Math.min(3600, Math.round(+(payload.durationSec || 30))));
     const startOffsetSec = Math.max(0, Number(payload.startOffsetSec) || 0);
     const now = Date.now();
     const id = 'ev_' + now.toString(36) + '_' + Math.random().toString(36).slice(2, 6);
-    const songUrl = type === 'song' ? String(payload.songUrl || '').trim() : '';
-    const rawSongData = (type === 'song' && !songUrl) ? String(payload.songData || '') : '';
+    const hasAudioType = (type === 'song' || type === 'snap');
+    const songUrl = hasAudioType ? String(payload.songUrl || '').trim() : '';
+    const rawSongData = (hasAudioType && !songUrl) ? String(payload.songData || '') : '';
     if (type === 'song' && !songUrl && !rawSongData) return { err: 'Choose a built-in song or upload an audio/video file first.' };
     // Allow up to 10 MB raw file (~13.8 MB base64 data URL)
-    if (type === 'song' && rawSongData.length > 14500000) return { err: 'Audio file must be 10 MB or smaller.' };
-    const songId = (type === 'song' && rawSongData) ? ('sng_' + id) : '';
+    if (hasAudioType && rawSongData.length > 14500000) return { err: 'Audio file must be 10 MB or smaller.' };
+    const songId = (hasAudioType && rawSongData) ? ('sng_' + id) : '';
     if (songId && rawSongData) {
       await saveSongIDB(songId, rawSongData);
     }
-    const inlineData = (type === 'song' && rawSongData && rawSongData.length <= 140000) ? rawSongData : '';
+    const inlineData = (hasAudioType && rawSongData && rawSongData.length <= 140000) ? rawSongData : '';
+    const extraEffects = Array.isArray(payload.extraEffects)
+      ? payload.extraEffects.filter(x => ['fireworks', 'lazers', 'gp_click'].includes(x))
+      : [];
     const doc = {
       id,
       type,
@@ -3923,11 +4123,13 @@
       durationSec: durSec,
       startOffsetSec,
       startT: now,
-      endT: now + durSec * 1000,
+      endT: now + (type === 'snap' ? 3000 : 0) + durSec * 1000,
       songId,
       songUrl,
       songName: String(payload.songName || '').slice(0, 80),
       inlineData,
+      fireAura: type === 'snap' ? (payload.fireAura !== false) : (type === 'fire_aura'),
+      extraEffects,
       by: state.user,
       t: now
     };
@@ -3970,13 +4172,17 @@
 
   function previewAdminEvent(payload) {
     const type = String((payload && payload.type) || '');
-    if (!['song', 'gp_click', 'fireworks', 'lazers'].includes(type)) return { err: 'Invalid event type.' };
+    if (!['song', 'gp_click', 'fireworks', 'lazers', 'fire_aura', 'snap'].includes(type)) return { err: 'Invalid event type.' };
     const durSec = Math.max(3, Math.min(300, Math.round(+(payload.durationSec || 15))));
     const startOffsetSec = Math.max(0, Number(payload.startOffsetSec) || 0);
     const now = Date.now();
-    const id = 'prev_' + type;
-    const songUrl = type === 'song' ? String(payload.songUrl || '').trim() : '';
-    const songData = (type === 'song' && !songUrl) ? String(payload.songData || '') : '';
+    const id = 'prev_' + type + (type === 'snap' ? ('_' + now.toString(36)) : '');
+    const hasAudioType = (type === 'song' || type === 'snap');
+    const songUrl = hasAudioType ? String(payload.songUrl || '').trim() : '';
+    const songData = (hasAudioType && !songUrl) ? String(payload.songData || '') : '';
+    const extraEffects = Array.isArray(payload.extraEffects)
+      ? payload.extraEffects.filter(x => ['fireworks', 'lazers', 'gp_click'].includes(x))
+      : [];
     const ev = {
       id,
       type,
@@ -3984,10 +4190,12 @@
       durationSec: durSec,
       startOffsetSec,
       startT: now,
-      endT: now + durSec * 1000,
+      endT: now + (type === 'snap' ? 3000 : 0) + durSec * 1000,
       songUrl,
       songName: String(payload.songName || '').slice(0, 80),
       songData,
+      fireAura: type === 'snap' ? (payload.fireAura !== false) : (type === 'fire_aura'),
+      extraEffects,
       _preview: true
     };
     if (type === 'song' && !ev.songUrl && !ev.songData) return { err: 'Choose a built-in song or upload an audio/video file first.' };
