@@ -3162,8 +3162,9 @@
     }
     if (tt === 'user') {
       const want = String(ev.targetUser || '').trim();
-      if (!want || !state.user) return false;
-      return want === uid || nk(want) === nk(state.user);
+      const wantName = String(ev.targetUserName || '').trim();
+      if ((!want && !wantName) || !state.user) return false;
+      return (want && (want === uid || nk(want) === nk(state.user))) || (wantName && nk(wantName) === nk(state.user));
     }
     return false;
   }
@@ -3899,8 +3900,8 @@
     let gpCleanup = null;
 
     const now = Date.now();
-    // Immune to cross-device clock skew: if page was already open when snap arrived, ALWAYS play flash + sound right now!
-    const arrivedLive = (now - ugPageBootAt > 2500) || (Math.abs(now - (ev.startT || now)) < 15000);
+    // Immune to cross-device clock skew: if pushed live or page was already open when snap arrived, ALWAYS play flash + sound right now!
+    const arrivedLive = localEventEndMap.has(ev.id) || (now - ugPageBootAt > 2500) || (Math.abs(now - (ev.startT || now)) < 15000);
     const localActivateAt = arrivedLive ? (now + SNAP_FLASH_MS) : now;
     snapLocalReadyMap.set(ev.id, localActivateAt);
 
@@ -3979,7 +3980,8 @@
     const now = Date.now();
     dock.innerHTML = cubes.map(ev => {
       const m = meta[ev.type] || { icon: '✨', label: ev.type, col: '#00e5ff', bg: 'rgba(10,16,34,0.92)' };
-      const rem = ev.endT ? Math.max(0, (ev.endT - now) / 1000) : 0;
+      const effEnd = localEventEndMap.get(ev.id) || ev.endT || 0;
+      const rem = effEnd ? Math.max(0, (effEnd - now) / 1000) : 0;
       return `<div style="width:66px;height:66px;border-radius:14px;background:${m.bg};border:1.8px solid ${m.col};box-shadow:0 0 16px ${m.col}55,0 6px 18px rgba(0,0,0,0.55);backdrop-filter:blur(8px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:4px;box-sizing:border-box;font-family:system-ui,-apple-system,sans-serif;text-align:center;">
         <div style="font-size:20px;line-height:1">${m.icon}</div>
         <div style="font-size:9.5px;font-weight:800;color:#e2e8f0;line-height:1.1;white-space:nowrap">${m.label}</div>
@@ -3988,44 +3990,74 @@
     }).join('');
   }
 
+  const localEventEndMap = new Map(); // evId -> local endT (immune to cross-device clock skew!)
+  const livePushedEvents = new Map(); // evId -> { doc, rxAt } so stale db snapshots never cancel a live-pushed event
+  const seenEventIdsOnBoot = new Set();
+  let evInitialSnapDone = false;
+
+  function ensureLocalEventTiming(ev, isLivePush) {
+    if (!ev || !ev.id) return 0;
+    if (localEventEndMap.has(ev.id)) return localEventEndMap.get(ev.id);
+    const now = Date.now();
+    const durMs = Math.max(3, Number(ev.durationSec) || 30) * 1000 + (ev.type === 'snap' ? SNAP_FLASH_MS : 0);
+    // If pushed live or arrived after initial page load, anchor endT to LOCAL clock so clock skew NEVER drops it!
+    if (isLivePush || (evInitialSnapDone && !seenEventIdsOnBoot.has(ev.id))) {
+      const locEnd = now + durMs;
+      localEventEndMap.set(ev.id, locEnd);
+      return locEnd;
+    }
+    return ev.endT || (now + durMs);
+  }
+
   function reconcileAdminEvents() {
     const now = Date.now();
-    const all = [...adminEventDocs, ...previewEventMap.values()];
+    // Merge db-backed docs + live-pushed events (prevents race where db snapshot fires before dbop arrives)
+    const mergedMap = new Map();
+    for (const d of adminEventDocs) {
+      if (d && d.id && !d._deleted) mergedMap.set(d.id, d);
+    }
+    for (const [id, rec] of livePushedEvents) {
+      const effEnd = localEventEndMap.get(id) || (rec.doc && rec.doc.endT) || 0;
+      if (effEnd && effEnd <= now) { livePushedEvents.delete(id); continue; }
+      if (!mergedMap.has(id) && rec.doc) mergedMap.set(id, rec.doc);
+    }
+    const all = [...mergedMap.values(), ...previewEventMap.values()];
     const activeIds = new Set();
     const activeMatched = [];
 
     let maxFw = 0, maxLz = 0, maxFa = 0;
     for (const ev of all) {
       if (!ev || !ev.id || ev._deleted) continue;
-      if (ev.endT && ev.endT <= now) continue;
+      const effEndT = ev._preview ? (ev.endT || (now + 10000)) : ensureLocalEventTiming(ev, false);
+      if (effEndT && effEndT <= now) continue;
       if (!matchesEventTarget(ev)) continue;
       activeIds.add(ev.id);
       activeMatched.push(ev);
 
       if (ev.type === 'fireworks') {
-        if ((ev.endT || now + 10000) > maxFw) maxFw = ev.endT || (now + 10000);
+        if (effEndT > maxFw) maxFw = effEndT;
       } else if (ev.type === 'lazers') {
-        if ((ev.endT || now + 10000) > maxLz) maxLz = ev.endT || (now + 10000);
+        if (effEndT > maxLz) maxLz = effEndT;
       } else if (ev.type === 'fire_aura') {
-        if ((ev.endT || now + 10000) > maxFa) maxFa = ev.endT || (now + 10000);
+        if (effEndT > maxFa) maxFa = effEndT;
       } else if (ev.type === 'snap') {
         if (!runningEvents.has(ev.id)) {
-          runningEvents.set(ev.id, { ev, cleanup: startSnapEvent(ev) });
+          runningEvents.set(ev.id, { ev, cleanup: startSnapEvent(Object.assign({}, ev, { endT: effEndT })) });
         }
         // After the 1s hold + 4s fade, ignite the Neon Green & Light Blue Fire Aura + chosen extra effects!
         const readyAt = snapLocalReadyMap.has(ev.id) ? snapLocalReadyMap.get(ev.id) : ((ev.startT || 0) + SNAP_FLASH_MS);
         if (now >= readyAt) {
-          const endAt = ev.endT || (now + 10000);
           const extras = Array.isArray(ev.extraEffects) ? ev.extraEffects : [];
-          if (ev.fireAura !== false && endAt > maxFa) maxFa = endAt;
-          if (extras.includes('fireworks') && endAt > maxFw) maxFw = endAt;
-          if (extras.includes('lazers') && endAt > maxLz) maxLz = endAt;
+          if (ev.fireAura !== false && effEndT > maxFa) maxFa = effEndT;
+          if (extras.includes('fireworks') && effEndT > maxFw) maxFw = effEndT;
+          if (extras.includes('lazers') && effEndT > maxLz) maxLz = effEndT;
         }
       } else if (!runningEvents.has(ev.id)) {
         let cleanup = () => {};
-        if (ev.type === 'song') cleanup = startSongEvent(ev);
-        else if (ev.type === 'gp_click') cleanup = startGpClickEvent(ev);
-        runningEvents.set(ev.id, { ev, cleanup });
+        const effEv = Object.assign({}, ev, { endT: effEndT });
+        if (ev.type === 'song') cleanup = startSongEvent(effEv);
+        else if (ev.type === 'gp_click') cleanup = startGpClickEvent(effEv);
+        runningEvents.set(ev.id, { ev: effEv, cleanup });
       }
     }
 
@@ -4048,11 +4080,20 @@
 
   function handleIncomingLiveEvent(doc) {
     if (!doc || !doc.id || !doc.type) return;
+    ensureLocalEventTiming(doc, true);
+    livePushedEvents.set(doc.id, { doc, rxAt: Date.now() });
     adminEventDocs = [...adminEventDocs.filter(x => x.id !== doc.id), doc];
     reconcileAdminEvents();
   }
 
   function handleIncomingStopEvent(evId) {
+    if (evId) {
+      localEventEndMap.delete(evId);
+      livePushedEvents.delete(evId);
+    } else {
+      localEventEndMap.clear();
+      livePushedEvents.clear();
+    }
     adminEventDocs = evId ? adminEventDocs.filter(x => x.id !== evId) : [];
     reconcileAdminEvents();
   }
@@ -4065,7 +4106,12 @@
     adminEventsWatched = true;
     try {
       db.collection('admin_events').onSnapshot(snap => {
-        adminEventDocs = snap.docs.map(d => d.data()).filter(x => x && !x._deleted && x.id && x.type);
+        const docs = snap.docs.map(d => d.data()).filter(x => x && !x._deleted && x.id && x.type);
+        if (!evInitialSnapDone) {
+          docs.forEach(d => seenEventIdsOnBoot.add(d.id));
+          evInitialSnapDone = true;
+        }
+        adminEventDocs = docs;
         reconcileAdminEvents();
       }, () => {});
       // Also watch db-backed admin_sfx/latest (immune to cross-device clock skew!)
@@ -4180,7 +4226,7 @@
     if (songId && rawSongData) {
       await saveSongIDB(songId, rawSongData);
     }
-    const inlineData = (hasAudioType && rawSongData && rawSongData.length <= 140000) ? rawSongData : '';
+    const inlineData = (hasAudioType && rawSongData && rawSongData.length <= 40000) ? rawSongData : '';
     const extraEffects = Array.isArray(payload.extraEffects)
       ? payload.extraEffects.filter(x => ['fireworks', 'lazers', 'gp_click'].includes(x))
       : [];
@@ -4189,6 +4235,7 @@
       type,
       targetType: ['all', 'user', 'page'].includes(payload.targetType) ? payload.targetType : 'all',
       targetUser: String(payload.targetUser || '').trim(),
+      targetUserName: String(payload.targetUserName || '').trim(),
       targetPage: String(payload.targetPage || '').trim(),
       durationSec: durSec,
       startOffsetSec,
@@ -4377,6 +4424,7 @@
       name: found.name,
       targetType: ['all', 'user', 'page'].includes(targetPayload && targetPayload.targetType) ? targetPayload.targetType : 'all',
       targetUser: String((targetPayload && targetPayload.targetUser) || '').trim(),
+      targetUserName: String((targetPayload && targetPayload.targetUserName) || '').trim(),
       targetPage: String((targetPayload && targetPayload.targetPage) || '').trim(),
       by: state.user,
       t: now
