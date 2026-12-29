@@ -1026,8 +1026,8 @@
   }
 </style>
 <script src="./vendor/peerjs.min.js"></script>
-<script src="./orb-wars-net.js?v=20261229i"></script>
-<script src="./ug-account.js?v=20261229i"></script>
+<script src="./orb-wars-net.js?v=20261229j"></script>
+<script src="./ug-account.js?v=20261229j"></script>
 </head>
 <body>
 <div class="bg-stage" aria-hidden="true">
@@ -1072,7 +1072,7 @@
       <div class="header-actions">
         <span class="pill-stat" id="count-pill">8 Playable Games</span>
         <span class="rgb-btn-shell" id="ug-admin-shell" style="display:none">
-          <a class="icon-btn" id="ug-admin-btn" href="./admin.html?v=20261229i" style="text-decoration:none;color:#fca5a5;border-color:rgba(248,113,113,.55)">Admin</a>
+          <a class="icon-btn" id="ug-admin-btn" href="./admin.html?v=20261229j" style="text-decoration:none;color:#fca5a5;border-color:rgba(248,113,113,.55)">Admin</a>
         </span>
         <span class="rgb-btn-shell">
           <button class="ug-acc-btn" id="ug-acc-btn" type="button">Account / Sign In</button>
@@ -1161,7 +1161,7 @@
         <span class="ug-div-line" aria-hidden="true"></span>
         <span class="ug-div-title">✨ User Made Games</span>
         <a class="ug-div-btn" href="./studio.html?new=1&v=20261227e">+ Create Game</a>
-        <a class="ug-div-btn sec" href="./studio.html?v=20261229i">🛠 My Studio</a>
+        <a class="ug-div-btn sec" href="./studio.html?v=20261229j">🛠 My Studio</a>
         <span class="ug-div-line" aria-hidden="true"></span>
       </div>
       <div class="grid" id="user-games-grid"></div>
@@ -1527,7 +1527,7 @@ function renderGameGraph() {
   }
   const gTitle = officialG ? officialG.title : ugObj.name;
   const gGenre = officialG ? officialG.genre : ('User Game · by @' + (ugObj.authorUser || 'creator'));
-  const gUrl = officialG ? ('./' + officialG.file + '?v=20261229i') : ('./play-user-game.html?id=' + encodeURIComponent(ugObj.id) + '&v=20261227e');
+  const gUrl = officialG ? ('./' + officialG.file + '?v=20261229j') : ('./play-user-game.html?id=' + encodeURIComponent(ugObj.id) + '&v=20261227e');
   const gCover = officialG
     ? officialG.cover
     : (ugObj.icon && ugObj.icon.startsWith('data:image/')
@@ -1988,7 +1988,7 @@ function renderTrending() {
     .map(g => {
       const ps = getGamePlays(g.id);
       const live = (window.UGAccount && UGAccount.getLiveGamePlayers) ? UGAccount.getLiveGamePlayers(g.id) : (ps.live || 0);
-      return { id: g.id, title: g.title, genre: g.genre, cover: g.cover, url: './' + g.file + '?v=20261229i', winCount: ps[trendWin] || 0, total: ps.total || 0, live, isUser: false, rating: '' };
+      return { id: g.id, title: g.title, genre: g.genre, cover: g.cover, url: './' + g.file + '?v=20261229j', winCount: ps[trendWin] || 0, total: ps.total || 0, live, isUser: false, rating: '' };
     });
   const userGames = (window.UGAccount && UGAccount.getUserGames) ? UGAccount.getUserGames() : [];
   const userItems = userGames
@@ -2215,7 +2215,7 @@ function render() {
 
   grid.innerHTML = '';
   list.forEach((g, idx) => {
-    const soloUrl = './' + g.file + '?v=20261229i';
+    const soloUrl = './' + g.file + '?v=20261229j';
     const ps = getGamePlays(g.id);
     const card = document.createElement('article');
     card.className = useIntro ? 'card card-intro' : 'card';
@@ -2983,7 +2983,7 @@ render();
       const iframe = document.createElement('iframe');
       iframe.className = 'ug-live-frame';
       iframe.allow = 'fullscreen; pointer-lock; autoplay';
-      iframe.src = './play-user-game.html?id=' + encodeURIComponent(gid) + '&embed=1&v=20261229i';
+      iframe.src = './play-user-game.html?id=' + encodeURIComponent(gid) + '&embed=1&v=20261229j';
       overlay.appendChild(iframe);
       entry = { iframe, gid, name: resolveName(gid, fallbackName), paused: false };
       openFrames.set(gid, entry);

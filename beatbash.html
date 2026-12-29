@@ -911,9 +911,9 @@
 </div>
 
 <script src="./vendor/peerjs.min.js"></script>
-<script src="./orb-wars-net.js?v=20261229i"></script>
-<script src="./ug-account.js?v=20261229i"></script>
-<script src="./beatbash-songs.js?v=20261229i"></script>
+<script src="./orb-wars-net.js?v=20261229j"></script>
+<script src="./ug-account.js?v=20261229j"></script>
+<script src="./beatbash-songs.js?v=20261229j"></script>
 <script>
 (() => {
   'use strict';
@@ -1019,7 +1019,7 @@
       diff: 'SPECIAL',
       stars: 4,
       col: '#b84dff',
-      src: './audio/beatbash/lv6_verity.mp3?v=20261229i',
+      src: './audio/beatbash/lv6_verity.mp3?v=20261229j',
       bpm: 126.0,
       offset: 0.37,
       dur: 120.87,
@@ -1946,50 +1946,52 @@
 
   let bmLastLiveRanksSig = '';
   function bmUpdateLiveRanks() {
-    const el = document.getElementById('bm-live-ranks');
-    if (!el) return;
-    if (!bmActiveId || state !== 'play') {
-      if (!el.classList.contains('hide')) el.classList.add('hide');
-      bmLastLiveRanksSig = '';
-      return;
-    }
-    const m = bmGetMatch();
-    const rawPls = bmGetPlayers();
-    if (!m || !rawPls.length) {
-      el.classList.add('hide');
-      return;
-    }
-    el.classList.remove('hide');
-    const me = bmMyIdentity();
-    const rowsData = rawPls.map(p => {
-      let liveSc = Math.max(p.curScore || 0, p.bestScore || 0);
-      if (!bmSpectating && p.uid === me.uid) {
-        liveSc = Math.max(liveSc, score || 0);
-      } else {
-        const g = bmGhosts.get(p.uid);
-        if (g) liveSc = Math.max(liveSc, g.sc || 0, g.bs || 0);
+    try {
+      const el = document.getElementById('bm-live-ranks');
+      if (!el) return;
+      if (!bmActiveId || (state !== 'play' && state !== 'spectate')) {
+        if (!el.classList.contains('hide')) el.classList.add('hide');
+        bmLastLiveRanksSig = '';
+        return;
       }
-      return {
-        uid: p.uid,
-        name: p.disp || p.name || 'Player',
-        col: bmPlayerColor(m.id, p.uid, rawPls),
-        score: liveSc
-      };
-    }).sort((a, b) => (b.score - a.score) || String(a.uid).localeCompare(String(b.uid)));
+      const m = bmGetMatch();
+      const rawPls = bmGetPlayers();
+      if (!m || !rawPls.length) {
+        el.classList.add('hide');
+        return;
+      }
+      el.classList.remove('hide');
+      const me = bmMyIdentity();
+      const rowsData = rawPls.map(p => {
+        let liveSc = Math.max(p.curScore || 0, p.bestScore || 0);
+        if (!bmSpectating && p.uid === me.uid) {
+          liveSc = Math.max(liveSc, score || 0);
+        } else {
+          const g = bmGhostPos && bmGhostPos[p.uid];
+          if (g) liveSc = Math.max(liveSc, g.sc || 0, g.bs || 0);
+        }
+        return {
+          uid: p.uid,
+          name: p.disp || p.name || 'Player',
+          col: bmPlayerColor(m.id, p.uid, rawPls),
+          score: liveSc
+        };
+      }).sort((a, b) => (b.score - a.score) || String(a.uid).localeCompare(String(b.uid)));
 
-    const sig = rowsData.map(r => `${r.uid}:${r.score}`).join('|');
-    if (sig === bmLastLiveRanksSig) return;
-    bmLastLiveRanksSig = sig;
-    el.innerHTML = `<div class="bm-lr-head"><span>🏆 LIVE SCORE</span><span>${rowsData.length}P</span></div>` +
-      rowsData.map((r, i) => `
-        <div class="bm-lr-row${i === 0 ? ' top1' : ''}${r.uid === me.uid ? ' me' : ''}">
-          <div class="bm-lr-left">
-            <span class="bm-lr-rk">#${i + 1}</span>
-            <span class="bm-lr-dot" style="background:${r.col};box-shadow:0 0 8px ${r.col}"></span>
-            <span class="bm-lr-nm">${bbEsc(r.name)}</span>
-          </div>
-          <span class="bm-lr-sc">${r.score.toLocaleString()}</span>
-        </div>`).join('');
+      const sig = rowsData.map(r => `${r.uid}:${r.score}`).join('|');
+      if (sig === bmLastLiveRanksSig) return;
+      bmLastLiveRanksSig = sig;
+      el.innerHTML = `<div class="bm-lr-head"><span>🏆 LIVE SCORE</span><span>${rowsData.length}P</span></div>` +
+        rowsData.map((r, i) => `
+          <div class="bm-lr-row${i === 0 ? ' top1' : ''}${r.uid === me.uid ? ' me' : ''}">
+            <div class="bm-lr-left">
+              <span class="bm-lr-rk">#${i + 1}</span>
+              <span class="bm-lr-dot" style="background:${r.col};box-shadow:0 0 8px ${r.col}"></span>
+              <span class="bm-lr-nm">${bbEsc(r.name)}</span>
+            </div>
+            <span class="bm-lr-sc">${r.score.toLocaleString()}</span>
+          </div>`).join('');
+    } catch (_) {}
   }
 
   function spawnBurst(x, y, col, count, speedMul) {
