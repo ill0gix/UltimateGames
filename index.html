@@ -415,13 +415,16 @@
     padding: 2.5px;
     background: var(--rgb-linear);
     background-size: 300% 100%;
-    animation: cardIn 0.42s cubic-bezier(.22,1,.36,1) both, rgbFlowLeft 7.5s linear infinite;
+    animation: rgbFlowLeft 7.5s linear infinite;
     box-shadow: 0 10px 32px rgba(0, 0, 0, 0.6);
     transition: transform 0.26s cubic-bezier(.22,1,.36,1), box-shadow 0.26s ease;
   }
+  .card.card-intro {
+    animation: cardIn 0.42s cubic-bezier(.22,1,.36,1) both, rgbFlowLeft 7.5s linear infinite;
+  }
   .card:hover {
     transform: translateY(-6px) scale(1.014);
-    animation: cardIn 0.42s cubic-bezier(.22,1,.36,1) both, rgbFlowLeft 4s linear infinite;
+    animation: rgbFlowLeft 4s linear infinite;
     box-shadow: 0 18px 46px rgba(0, 0, 0, 0.75), 0 0 32px rgba(0, 229, 255, 0.42), 0 0 48px rgba(217, 70, 239, 0.25);
   }
 
@@ -1023,8 +1026,8 @@
   }
 </style>
 <script src="./vendor/peerjs.min.js"></script>
-<script src="./orb-wars-net.js?v=20261229d"></script>
-<script src="./ug-account.js?v=20261229d"></script>
+<script src="./orb-wars-net.js?v=20261229e"></script>
+<script src="./ug-account.js?v=20261229e"></script>
 </head>
 <body>
 <div class="bg-stage" aria-hidden="true">
@@ -1069,7 +1072,7 @@
       <div class="header-actions">
         <span class="pill-stat" id="count-pill">8 Playable Games</span>
         <span class="rgb-btn-shell" id="ug-admin-shell" style="display:none">
-          <a class="icon-btn" id="ug-admin-btn" href="./admin.html?v=20261229d" style="text-decoration:none;color:#fca5a5;border-color:rgba(248,113,113,.55)">Admin</a>
+          <a class="icon-btn" id="ug-admin-btn" href="./admin.html?v=20261229e" style="text-decoration:none;color:#fca5a5;border-color:rgba(248,113,113,.55)">Admin</a>
         </span>
         <span class="rgb-btn-shell">
           <button class="ug-acc-btn" id="ug-acc-btn" type="button">Account / Sign In</button>
@@ -1158,7 +1161,7 @@
         <span class="ug-div-line" aria-hidden="true"></span>
         <span class="ug-div-title">✨ User Made Games</span>
         <a class="ug-div-btn" href="./studio.html?new=1&v=20261227e">+ Create Game</a>
-        <a class="ug-div-btn sec" href="./studio.html?v=20261229d">🛠 My Studio</a>
+        <a class="ug-div-btn sec" href="./studio.html?v=20261229e">🛠 My Studio</a>
         <span class="ug-div-line" aria-hidden="true"></span>
       </div>
       <div class="grid" id="user-games-grid"></div>
@@ -1524,7 +1527,7 @@ function renderGameGraph() {
   }
   const gTitle = officialG ? officialG.title : ugObj.name;
   const gGenre = officialG ? officialG.genre : ('User Game · by @' + (ugObj.authorUser || 'creator'));
-  const gUrl = officialG ? ('./' + officialG.file + '?v=20261229d') : ('./play-user-game.html?id=' + encodeURIComponent(ugObj.id) + '&v=20261227e');
+  const gUrl = officialG ? ('./' + officialG.file + '?v=20261229e') : ('./play-user-game.html?id=' + encodeURIComponent(ugObj.id) + '&v=20261227e');
   const gCover = officialG
     ? officialG.cover
     : (ugObj.icon && ugObj.icon.startsWith('data:image/')
@@ -1985,7 +1988,7 @@ function renderTrending() {
     .map(g => {
       const ps = getGamePlays(g.id);
       const live = (window.UGAccount && UGAccount.getLiveGamePlayers) ? UGAccount.getLiveGamePlayers(g.id) : (ps.live || 0);
-      return { id: g.id, title: g.title, genre: g.genre, cover: g.cover, url: './' + g.file + '?v=20261229d', winCount: ps[trendWin] || 0, total: ps.total || 0, live, isUser: false, rating: '' };
+      return { id: g.id, title: g.title, genre: g.genre, cover: g.cover, url: './' + g.file + '?v=20261229e', winCount: ps[trendWin] || 0, total: ps.total || 0, live, isUser: false, rating: '' };
     });
   const userGames = (window.UGAccount && UGAccount.getUserGames) ? UGAccount.getUserGames() : [];
   const userItems = userGames
@@ -2040,6 +2043,7 @@ trendListEl.addEventListener('click', e => {
   if (gid) openGameGraph(gid);
 });
 
+let lastUserGamesSig = '';
 function renderUserGamesGrid() {
   if (!userGamesSec || !userGamesGrid) return;
   if (activeCat === 'trending' || activeCat === 'Chat App') {
@@ -2055,6 +2059,18 @@ function renderUserGamesGrid() {
     const qOk = !q || (g.name + ' ' + (g.desc || '') + ' ' + (g.genre || '') + ' ' + (g.authorUser || '') + ' ' + (g.authorDisp || '')).toLowerCase().includes(q);
     return catOk && qOk;
   });
+  const sig = [
+    activeCat, q, st.signedIn ? st.uid : '', isAdm ? 1 : 0,
+    ...list.map(g => {
+      const ps = getGamePlays('ug_' + g.id);
+      const vs = UGAccount.getUserGameVoteStats ? UGAccount.getUserGameVoteStats(g.id) : { likes: 0, dislikes: 0, myVote: 0 };
+      const on = UGAccount.isOnline ? (UGAccount.isOnline(g.authorUid, g.authorUser) ? 1 : 0) : 0;
+      const flw = (UGAccount.isFollowing && g.authorUid) ? (UGAccount.isFollowing(g.authorUid) ? 1 : 0) : 0;
+      return `${g.id}:${g.t||0}:${g.rating||''}:${ps.total}:${vs.likes}:${vs.dislikes}:${vs.myVote}:${on}:${flw}`;
+    })
+  ].join('|');
+  if (sig === lastUserGamesSig && userGamesGrid.children.length > 0) return;
+  lastUserGamesSig = sig;
   if (!list.length) {
     userGamesGrid.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:24px 16px;border-radius:16px;background:rgba(10,15,32,0.72);border:1px dashed rgba(0,229,255,0.3);color:#94a3b8;font-size:14px">No user-made games yet${q ? ' matching your search' : ''}. Click <b style="color:#39ff14">+ Create Game</b> above to paste an HTML file or write your own game in the Studio!</div>`;
     return;
@@ -2142,6 +2158,18 @@ if (userGamesGrid) {
   });
 }
 
+let didInitialIntroRender = false;
+let lastOfficialKey = '';
+let renderDebounceTimer = 0;
+
+function scheduleRender() {
+  if (renderDebounceTimer) return;
+  renderDebounceTimer = setTimeout(() => {
+    renderDebounceTimer = 0;
+    render();
+  }, 150);
+}
+
 function render() {
   if (activeCat === 'trending') {
     trendView.classList.add('open');
@@ -2161,13 +2189,37 @@ function render() {
   const ugCnt = (window.UGAccount && UGAccount.getUserGames) ? UGAccount.getUserGames().length : 0;
   const gameCount = list.filter(g => !g.isApp).length;
   countPill.textContent = gameCount ? `${gameCount} Official + ${ugCnt} User Games` : 'Chat App';
+
+  const officialKey = activeCat + '|' + q;
+  if (officialKey === lastOfficialKey && grid.children.length === list.length && list.length > 0) {
+    // Only update play-count badges in-place — NEVER wipe & re-animate the game cards!
+    list.forEach(g => {
+      if (g.isApp) return;
+      const ps = getGamePlays(g.id);
+      const badge = grid.querySelector(`[data-gid-plays="${g.id}"]`);
+      if (badge) {
+        const txt = ps.total.toLocaleString();
+        const sp = badge.querySelector('.play-num');
+        if (sp && sp.textContent !== txt) {
+          sp.textContent = txt;
+          badge.title = `${txt} total plays`;
+        }
+      }
+    });
+    renderUserGamesGrid();
+    return;
+  }
+  lastOfficialKey = officialKey;
+  const useIntro = !didInitialIntroRender;
+  didInitialIntroRender = true;
+
   grid.innerHTML = '';
   list.forEach((g, idx) => {
-    const soloUrl = './' + g.file + '?v=20261229d';
+    const soloUrl = './' + g.file + '?v=20261229e';
     const ps = getGamePlays(g.id);
     const card = document.createElement('article');
-    card.className = 'card';
-    card.style.animationDelay = `${Math.min(idx * 45, 320)}ms`;
+    card.className = useIntro ? 'card card-intro' : 'card';
+    if (useIntro) card.style.animationDelay = `${Math.min(idx * 45, 320)}ms`;
     const actionsHtml = g.isApp
       ? `<a class="play-btn" href="${soloUrl}"><span class="play-btn-inner"><span class="mp-dot"></span>Open ${g.title} <span class="play-arrow">&rarr;</span></span></a>`
       : g.unified
@@ -2175,7 +2227,7 @@ function render() {
         : `<a class="play-btn" href="${soloUrl}"><span class="play-btn-inner">Play ${g.title} <span class="play-arrow">&rarr;</span></span></a>`;
     const playBadgeHtml = g.isApp
       ? ''
-      : `<span class="play-count-badge" title="${ps.total.toLocaleString()} total plays">${PLAY_ICON_SVG}<span>${ps.total.toLocaleString()}</span></span>`;
+      : `<span class="play-count-badge" data-gid-plays="${g.id}" title="${ps.total.toLocaleString()} total plays">${PLAY_ICON_SVG}<span class="play-num">${ps.total.toLocaleString()}</span></span>`;
     card.innerHTML = `
       <div class="card-inner">
         <a class="cover" href="${soloUrl}" aria-label="${g.isApp ? 'Open' : 'Play'} ${g.title}">
@@ -2217,16 +2269,16 @@ document.getElementById('search').addEventListener('input', e => {
   render();
 });
 if (window.UGAccount && UGAccount.onPlaysChange) {
-  UGAccount.onPlaysChange(s => { playStats = s || Object.create(null); render(); });
+  UGAccount.onPlaysChange(s => { playStats = s || Object.create(null); scheduleRender(); });
 }
 if (window.UGAccount && UGAccount.onUserGamesChange) {
-  UGAccount.onUserGamesChange(() => { render(); });
+  UGAccount.onUserGamesChange(() => { scheduleRender(); });
 }
 if (window.UGAccount && UGAccount.onFollowsChange) {
-  UGAccount.onFollowsChange(() => { render(); });
+  UGAccount.onFollowsChange(() => { scheduleRender(); });
 }
 if (window.UGAccount && UGAccount.onChange) {
-  UGAccount.onChange(() => { render(); });
+  UGAccount.onChange(() => { scheduleRender(); });
 }
 
 const themeBtn = document.getElementById('theme-btn');
@@ -2931,7 +2983,7 @@ render();
       const iframe = document.createElement('iframe');
       iframe.className = 'ug-live-frame';
       iframe.allow = 'fullscreen; pointer-lock; autoplay';
-      iframe.src = './play-user-game.html?id=' + encodeURIComponent(gid) + '&embed=1&v=20261229d';
+      iframe.src = './play-user-game.html?id=' + encodeURIComponent(gid) + '&embed=1&v=20261229e';
       overlay.appendChild(iframe);
       entry = { iframe, gid, name: resolveName(gid, fallbackName), paused: false };
       openFrames.set(gid, entry);
