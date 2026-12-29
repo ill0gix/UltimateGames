@@ -341,8 +341,8 @@
 </div>
 
 <script src="./vendor/peerjs.min.js"></script>
-<script src="./orb-wars-net.js?v=20261229b"></script>
-<script src="./ug-account.js?v=20261229b"></script>
+<script src="./orb-wars-net.js?v=20261229c"></script>
+<script src="./ug-account.js?v=20261229c"></script>
 <script>
 (function () {
   'use strict';
@@ -580,7 +580,7 @@
 
   function renderMe(st) {
     if (st && st.signedIn) {
-      mePill.innerHTML = `${UGAccount.badgeHtml(st.verified, st.vip, st.admin)}${UGAccount.avatarHtml(st.avatar, st.disp || st.user, 22)}<span>${esc(st.disp || st.user)}</span>${st.banned ? ' <strong style="color:#f87171">[BANNED]</strong>' : UGAccount.onlineDotHtml(true)}`;
+      mePill.innerHTML = `${UGAccount.badgeHtml(st.verified, st.vip, st.admin)}${UGAccount.avatarHtml(st.avatar, st.disp || st.user, 22)}${UGAccount.nameHtml ? UGAccount.nameHtml(st.disp || st.user, st.uid, st.user, st.nameColor) : `<span>${esc(st.disp || st.user)}</span>`}${st.banned ? ' <strong style="color:#f87171">[BANNED]</strong>' : UGAccount.onlineDotHtml(true)}`;
       mePill.title = 'Click to view your profile as others see it';
       mePill.onclick = e => { e.preventDefault(); openProfileModal(myProfileObj()); };
     } else {
@@ -726,7 +726,7 @@
           + `</div>`;
       })()}
       <div class="pm-btns">
-        ${isMe ? `<a href="./studio.html?v=20261229b" class="pm-btn pri" style="text-align:center;text-decoration:none">🛠 My Studio</a>` : `<button type="button" class="pm-btn pri" id="pm-msg">💬 Message</button>`}
+        ${isMe ? `<a href="./studio.html?v=20261229c" class="pm-btn pri" style="text-align:center;text-decoration:none">🛠 My Studio</a>` : `<button type="button" class="pm-btn pri" id="pm-msg">💬 Message</button>`}
         ${(!isMe && st.signedIn) ? `<button type="button" class="pm-btn" id="pm-fol" style="${UGAccount.isFollowing && UGAccount.isFollowing(p.uid, p.user) ? 'border-color:#2ee66b;color:#86efac' : 'border-color:#00e5ff;color:#aef7ff'}">${UGAccount.isFollowing && UGAccount.isFollowing(p.uid, p.user) ? '✓ Following' : '+ Follow'}</button>` : ''}
         ${st.admin ? `<button type="button" class="pm-btn" id="pm-adm-fol" style="border-color:rgba(192,132,252,.65);color:#e9d5ff">👥 + Followers</button>` : ''}
         ${(!isMe && st.signedIn) ? `<button type="button" class="pm-btn${isFr ? ' gold' : ''}" id="pm-fr">${pmFrLbl}</button>` : ''}
@@ -975,7 +975,7 @@
       const cls = isMe ? 'me' : ('them ' + (isFr ? 'friend-msg' : 'random-msg'));
       const frTag = isFr ? '<span class="fr-pill">★ FRIEND</span>' : '';
       const sAv = isMe ? (st.avatar || (sender && sender.avatar) || '') : ((sender && sender.avatar) || (UGAccount.getAvatar ? UGAccount.getAvatar(m.from, sUser) : ''));
-      const whoHtml = `<div class="msg-who msg-who-tap" data-mprof="${esc(m.from || '')}" title="View full profile">${UGAccount.badgeHtml(sVer, sVip, sAdm)}${UGAccount.avatarHtml(sAv, sName, 18)}<span>${esc(sName)}</span>${frTag}</div>`;
+      const whoHtml = `<div class="msg-who msg-who-tap" data-mprof="${esc(m.from || '')}" title="View full profile">${UGAccount.badgeHtml(sVer, sVip, sAdm)}${UGAccount.avatarHtml(sAv, sName, 18)}${UGAccount.nameHtml ? UGAccount.nameHtml(sName, m.from || '', sName) : `<span>${esc(sName)}</span>`}${frTag}</div>`;
       return `
         <div class="msg-row ${cls}">
           ${whoHtml}

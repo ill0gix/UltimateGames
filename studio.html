@@ -128,21 +128,21 @@
   .modal-card h3 { margin: 0 0 8px; font-size: 19px; color: #ff3b5c; }
 </style>
 <script src="./vendor/peerjs.min.js"></script>
-<script src="./orb-wars-net.js?v=20261229b"></script>
-<script src="./ug-account.js?v=20261229b"></script>
+<script src="./orb-wars-net.js?v=20261229c"></script>
+<script src="./ug-account.js?v=20261229c"></script>
 </head>
 <body>
 <div class="wrap">
   <header class="topbar">
     <div class="top-left">
-      <a class="back-btn" href="./index.html?v=20261229b">&larr; UltimateGames</a>
+      <a class="back-btn" href="./index.html?v=20261229c">&larr; UltimateGames</a>
       <h1 class="title">🛠 UltimateGames Studio</h1>
     </div>
     <div id="acc-pill" class="acc-pill">Loading account...</div>
   </header>
 
   <div id="signin-warn" class="panel" style="display:none;margin-bottom:14px;border-color:#ffd400">
-    <b style="color:#ffd400">Sign in required:</b> <a href="./index.html?v=20261229b" style="color:#00e5ff">Sign in on UltimateGames</a> to create, publish, and manage your games in the Studio!
+    <b style="color:#ffd400">Sign in required:</b> <a href="./index.html?v=20261229c" style="color:#00e5ff">Sign in on UltimateGames</a> to create, publish, and manage your games in the Studio!
   </div>
 
   <div class="layout">
@@ -274,6 +274,35 @@
     codeSize.style.color = gHtml.value.length > 450000 ? '#f87171' : '#94a3b8';
   }
 
+  function updateQuotaUI() {
+    if (!window.UGAccount || !UGAccount.getGameCreateQuota) return;
+    const q = UGAccount.getGameCreateQuota();
+    let badge = document.getElementById('ug-quota-pill');
+    if (!badge) {
+      badge = document.createElement('div');
+      badge.id = 'ug-quota-pill';
+      badge.style.cssText = 'font-size:12px;font-weight:700;padding:7px 11px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(0,229,255,.25);color:#cbd5e1;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap';
+      btnPublish.parentElement.parentElement.insertBefore(badge, btnPublish.parentElement);
+    }
+    if (editingId) {
+      badge.innerHTML = '<span>✎ Editing existing game (always free)</span>';
+      btnPublish.textContent = '💾 Save Changes';
+      return;
+    }
+    if (q.vip) {
+      badge.innerHTML = `<span style="color:#fde047">👑 VIP / Admin: Unlimited total games · <b>${q.dailyLeft}/5</b> new games left today (Free)</span>`;
+      btnPublish.textContent = q.canCreate ? '🚀 Publish Game (Free · VIP)' : '⏳ Daily Limit Reached (5/day)';
+    } else if (q.gpCost > 0) {
+      badge.innerHTML = `<span>You have <b>${q.totalCount}</b> games (5 free limit reached) · New game costs <b style="color:#39ff14">10 GP</b></span><button type="button" id="ug-q-vip" style="padding:3px 9px;border-radius:8px;border:1px solid rgba(255,212,0,.5);background:rgba(255,212,0,.15);color:#fde047;font-size:11px;font-weight:800;cursor:pointer">👑 Get VIP (Unlimited)</button>`;
+      btnPublish.textContent = '🚀 Publish Game (10 GP)';
+      const vb = document.getElementById('ug-q-vip');
+      if (vb) vb.onclick = () => { if (UGAccount.openStoreModal) UGAccount.openStoreModal(); };
+    } else {
+      badge.innerHTML = `<span>Free games used: <b>${q.totalCount}/5</b> (${q.freeLeft} free left · 10 GP each after 5, or free with VIP)</span>`;
+      btnPublish.textContent = '🚀 Publish Game';
+    }
+  }
+
   function resetEditor() {
     editingId = '';
     curIcon = '🎮';
@@ -288,6 +317,7 @@
     renderIconPreview();
     updateCodeSize();
     renderMyGames();
+    updateQuotaUI();
   }
 
   function loadIntoEditor(g) {
@@ -311,13 +341,14 @@
 
   function renderMyGames() {
     if (!window.UGAccount) return;
+    updateQuotaUI();
     const st = UGAccount.getState();
     if (st.signedIn) {
       signinWarn.style.display = 'none';
       accPill.innerHTML = `${UGAccount.badgeHtml(st.verified, st.vip, st.admin)}${UGAccount.avatarHtml(st.avatar, st.disp || st.user, 22)}<span>${esc(st.disp || st.user)}</span>`;
     } else {
       signinWarn.style.display = 'block';
-      accPill.innerHTML = `<span>Guest</span> · <a href="./index.html?v=20261229b" style="color:#00e5ff">Sign In</a>`;
+      accPill.innerHTML = `<span>Guest</span> · <a href="./index.html?v=20261229c" style="color:#00e5ff">Sign In</a>`;
     }
     const mine = st.signedIn ? UGAccount.getUserGamesByAuthor(st.uid, st.user) : [];
     myCnt.textContent = String(mine.length);
@@ -459,6 +490,12 @@
 
   // Publish / Save
   btnPublish.onclick = async () => {
+    if (!editingId && window.UGAccount && UGAccount.getGameCreateQuota) {
+      const q = UGAccount.getGameCreateQuota();
+      if (q.gpCost > 0 && q.canCreate && !confirm(`Publishing a new game after your 5 free games costs ${q.gpCost} GamePoints. Continue?`)) {
+        return;
+      }
+    }
     edMsg.className = 'msg';
     edMsg.textContent = 'Saving...';
     const res = await UGAccount.saveUserGame({
@@ -472,11 +509,14 @@
     if (res.err) {
       edMsg.className = 'msg err';
       edMsg.textContent = res.err;
+      updateQuotaUI();
       return;
     }
     loadIntoEditor(res.game);
+    updateQuotaUI();
     edMsg.className = 'msg ok';
-    edMsg.innerHTML = `Saved & live on UltimateGames! <a href="./play-user-game.html?id=${encodeURIComponent(res.game.id)}&v=20261227e" style="color:#00e5ff;margin-left:8px">▶ Play Now &rarr;</a>`;
+    const gpNote = res.gpSpent ? ` (-${res.gpSpent} GP)` : '';
+    edMsg.innerHTML = `Saved & live on UltimateGames${gpNote}! <a href="./play-user-game.html?id=${encodeURIComponent(res.game.id)}&v=20261229c" style="color:#00e5ff;margin-left:8px">▶ Play Now &rarr;</a>`;
   };
 
   // Delete confirmation modal

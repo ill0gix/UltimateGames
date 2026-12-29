@@ -227,6 +227,21 @@ window.CLStore=(function(){
 <button class="big" data-go="wheel">Spin the wheel</button>
 <button class="big" data-go="lucky">Number roller</button>
 <button class="big" data-go="findings">All number findings</button>
+<button class="big" data-go="gpshop" style="border:2px solid #39ff14;color:#86efac;box-shadow:0 0 18px rgba(57,255,20,.25)">🛒 GP Shop (Buy Credits)</button>
+</section>
+
+<section id="gpshop">
+<button class="back" data-go="menu">Menu</button>
+<h2>🛒 Chance Lab GP Shop</h2>
+<p style="color:#cbd5e1;font-size:14px;text-align:center;max-width:360px;margin:0 0 12px">Spend UltimateGames <b>GamePoints</b> to instantly get Chance Lab Credits!</p>
+<div id="cl-gp-bal" style="font-weight:900;color:#86efac;font-size:15px;margin-bottom:10px">Your GamePoints: 0 GP</div>
+<div style="display:flex;flex-direction:column;gap:10px;width:min(360px,92vw)">
+  <button class="big gold" id="cl-buy-5k" type="button" style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;font-size:16px"><span>★ 5,000 Credits</span><span style="background:rgba(0,0,0,.35);padding:4px 10px;border-radius:999px;font-size:14px">10 GP</span></button>
+  <button class="big" id="cl-buy-25k" type="button" style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;font-size:16px;border:1.5px solid #00e5ff"><span>★ 25,000 Credits</span><span style="background:rgba(0,229,255,.18);color:#67e8f9;padding:4px 10px;border-radius:999px;font-size:14px">45 GP</span></button>
+  <button class="big" id="cl-buy-100k" type="button" style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;font-size:16px;border:1.5px solid #c084fc"><span>★ 100,000 Credits</span><span style="background:rgba(192,132,252,.18);color:#e9d5ff;padding:4px 10px;border-radius:999px;font-size:14px">150 GP</span></button>
+  <button class="big" id="cl-open-store" type="button" style="font-size:14px;padding:11px;border:1px solid rgba(255,212,0,.45);color:#fde047">💎 Need more GamePoints? Open Store</button>
+</div>
+<p id="cl-shop-msg" style="min-height:20px;font-size:13.5px;font-weight:800;margin-top:10px;text-align:center"></p>
 </section>
 
 <section id="flip">
@@ -493,6 +508,36 @@ function spinPay(dur,p,why){
 }
 $('credn').textContent=credits.toLocaleString();
 document.addEventListener('click',e=>{if(e.target.closest('button')&&!e.target.closest('#credbar'))earn(1)});
+(function wireChanceLabGPShop(){
+  const balEl = $('cl-gp-bal');
+  const msgEl = $('cl-shop-msg');
+  const upd = () => {
+    if (balEl && window.UGAccount && UGAccount.getGP) {
+      balEl.textContent = 'Your GamePoints: ' + UGAccount.fmtGP(UGAccount.getGP()) + ' GP';
+    }
+  };
+  const buy = async (credAmt, gpCost) => {
+    if (!window.UGAccount || !UGAccount.spendGP) return;
+    if (msgEl) { msgEl.style.color = '#94a3b8'; msgEl.textContent = 'Processing...'; }
+    const res = await UGAccount.spendGP(gpCost, `Chance Lab: ${credAmt.toLocaleString()} Credits`);
+    if (res.err) {
+      if (msgEl) { msgEl.style.color = '#f87171'; msgEl.textContent = res.err; }
+      return;
+    }
+    earn(credAmt, 'GP Shop Purchase', true);
+    saveCredits();
+    upd();
+    if (msgEl) { msgEl.style.color = '#4ade80'; msgEl.textContent = `Purchased +${credAmt.toLocaleString()} Credits for ${gpCost} GP!`; }
+  };
+  if ($('cl-buy-5k')) $('cl-buy-5k').onclick = () => buy(5000, 10);
+  if ($('cl-buy-25k')) $('cl-buy-25k').onclick = () => buy(25000, 45);
+  if ($('cl-buy-100k')) $('cl-buy-100k').onclick = () => buy(100000, 150);
+  if ($('cl-open-store')) $('cl-open-store').onclick = () => { if (window.UGAccount && UGAccount.openStoreModal) UGAccount.openStoreModal(); };
+  setTimeout(() => {
+    if (window.UGAccount && UGAccount.onGPChange) UGAccount.onGPChange(upd);
+    upd();
+  }, 300);
+})();
 addEventListener('pagehide',saveCredits);
 setInterval(()=>{if(!document.hidden)earn(3,'Playing time',true)},60000);
 try{const day=new Date().toDateString();if(CLStore.get('cday')!==day){CLStore.set('cday',day);setTimeout(()=>earn(25,'Daily bonus',true),400)}}catch(e){}
@@ -1944,7 +1989,7 @@ addEventListener('beforeunload',clSaveAllNow);
 </div>
 
 <script src="./vendor/peerjs.min.js"></script>
-<script src="./orb-wars-net.js?v=20261229b"></script>
-<script src="./ug-account.js?v=20261229b"></script>
+<script src="./orb-wars-net.js?v=20261229c"></script>
+<script src="./ug-account.js?v=20261229c"></script>
 </body>
 </html>

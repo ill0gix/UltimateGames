@@ -213,6 +213,8 @@
     gh: '',
     verified: false,
     vip: false,
+    vipUntil: 0,
+    nameColor: '',
     isAdmin: false,
     banned: false,
     bannedBy: '',
@@ -461,10 +463,29 @@
     }, 0);
   }
 
+  function isValidHexColor(c) {
+    return typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c.trim());
+  }
+
+  function isVipActive(s) {
+    if (!s) return false;
+    return !!(s.vip || (Number(s.vipUntil) || 0) > Date.now());
+  }
+
   function getState() {
+    const vipOn = isVipActive(state);
+    const admOn = !!state.user && !state.banned && isAdminAccount(state);
+    const until = Number(state.vipUntil) || 0;
+    const daysLeft = until > Date.now() ? Math.ceil((until - Date.now()) / 86400000) : 0;
+    const nc = (vipOn || admOn) && isValidHexColor(state.nameColor) ? state.nameColor.trim() : '';
     return Object.assign({}, state, {
+      vip: vipOn,
+      vipPerm: !!state.vip,
+      vipUntil: until,
+      vipDaysLeft: daysLeft,
+      nameColor: nc,
       signedIn: !!state.user,
-      admin: !!state.user && !state.banned && isAdminAccount(state),
+      admin: admOn,
       online: !!state.user && !state.banned
     });
   }
@@ -493,6 +514,8 @@
     state.uchg = Math.max(state.uchg || 0, +x.uchg || 0);
     if (x.ch) state.ch = x.ch;
     if (x.gh) state.gh = x.gh;
+    if (x.vipUntil !== undefined) state.vipUntil = Math.max(Number(state.vipUntil) || 0, Number(x.vipUntil) || 0);
+    if (x.nameColor !== undefined) state.nameColor = isValidHexColor(x.nameColor) ? x.nameColor.trim() : '';
     const rt = x.roleT || 0;
     if (rt >= (state.roleT || 0)) {
       state.verified = !!x.verified;
@@ -820,6 +843,8 @@
       totalPlayMs: Math.max(+existing.totalPlayMs || 0, state.totalPlayMs || 0, readLocalTotalPlayMs(uid)),
       verified: !!state.verified,
       vip: !!state.vip,
+      vipUntil: Math.max(+existing.vipUntil || 0, Number(state.vipUntil) || 0),
+      nameColor: isValidHexColor(state.nameColor) ? state.nameColor.trim() : '',
       isAdmin: !!state.isAdmin,
       roleT: state.roleT || 0,
       chatOn: state.chatOn !== false,
@@ -1211,7 +1236,7 @@
     return sk;
   }
 
-  async function updateProfileFields({ disp, bio, tagline, chatOn, avatar }) {
+  async function updateProfileFields({ disp, bio, tagline, chatOn, avatar, nameColor }) {
     await init();
     if (!state.user) return 'Sign in first.';
     if (state.banned) return 'This account has been banned by an Admin.';
@@ -1224,6 +1249,18 @@
       if (avatar === '' || avatar === null) state.avatar = '';
       else if (isSafeAvatar(avatar)) state.avatar = avatar;
       else return 'Invalid profile picture format.';
+    }
+    if (nameColor !== undefined) {
+      if (nameColor === '' || nameColor === null) {
+        state.nameColor = '';
+      } else {
+        if (!isVipActive(state) && !isAdminAccount(state)) {
+          return 'Custom Account Name Color requires VIP or Admin.';
+        }
+        const c = String(nameColor).trim();
+        if (!isValidHexColor(c)) return 'Pick a valid color.';
+        state.nameColor = c;
+      }
     }
     if (bio !== undefined) {
       const b = String(bio || '').trim();
@@ -1964,6 +2001,239 @@
     } catch (_) { return false; }
   }
 
+  async function spendGP(amount, reason) {
+    await init();
+    if (!state.user || !uid) return { err: 'Sign in first to use GamePoints.' };
+    if (state.banned) return { err: 'Banned accounts cannot spend GamePoints.' };
+    if (!db) return { err: 'Online connection unavailable.' };
+    const amt = roundGP(amount);
+    if (!amt || isNaN(amt) || amt <= 0) return { err: 'Invalid GamePoints amount.' };
+    const bal = getGP();
+    if (bal < amt) return { err: 'Not enough GamePoints! You need ' + fmtGP(amt) + ' GP (you have ' + fmtGP(bal) + ' GP).' };
+    try {
+      await writeGPTx(uid, state.user, -amt, reason || 'Purchase', '');
+      showGPToast(-amt, reason || 'Purchase');
+      return { ok: true, balance: getGP() };
+    } catch (_) {
+      return { err: 'Purchase failed. Please try again.' };
+    }
+  }
+
+  const VIP_MONTH_MS = 30 * 24 * 60 * 60 * 1000;
+  const GP_STORE_PACKS = [
+    { id: 'gp_10', kind: 'gp', gp: 10, priceUsd: 1.00, priceLabel: '$1.00', title: '10 GamePoints', badge: 'Starter' },
+    { id: 'gp_50', kind: 'gp', gp: 50, priceUsd: 5.00, priceLabel: '$5.00', title: '50 GamePoints', badge: 'Popular' },
+    { id: 'gp_100', kind: 'gp', gp: 100, priceUsd: 9.99, priceLabel: '$9.99', title: '100 GamePoints', badge: 'Value' },
+    { id: 'gp_500', kind: 'gp', gp: 500, priceUsd: 49.99, priceLabel: '$49.99', title: '500 GamePoints', badge: 'Mega' },
+    { id: 'gp_1000', kind: 'gp', gp: 1000, priceUsd: 99.99, priceLabel: '$99.99', title: '1,000 GamePoints', badge: 'Ultimate' },
+    { id: 'vip_1m', kind: 'vip', months: 1, gpCost: 50, priceUsd: 5.00, priceLabel: '$5.00', title: 'VIP Membership (1 Month)', badge: 'Stackable' }
+  ];
+
+  async function buyVipWithGP() {
+    await init();
+    if (!state.user || !uid) return { err: 'Sign in first to buy VIP.' };
+    if (state.banned) return { err: 'Banned accounts cannot buy VIP.' };
+    const sp = await spendGP(50, 'VIP Membership (1 Month)');
+    if (sp.err) return sp;
+    const base = Math.max(Date.now(), Number(state.vipUntil) || 0);
+    state.vipUntil = base + VIP_MONTH_MS;
+    await saveProfile();
+    rememberDeviceAccount();
+    return { ok: true, vipUntil: state.vipUntil, daysLeft: Math.ceil((state.vipUntil - Date.now()) / 86400000) };
+  }
+
+  async function adminGrantVipMonths(targetUid, targetUser, months) {
+    await init();
+    if (!state.user || !isAdminAccount(state) || !db) return { err: 'Admin only.' };
+    const m = Math.max(1, Math.min(120, Math.round(+months || 1)));
+    let tUid = String(targetUid || '').trim();
+    if (!tUid && targetUser) {
+      try {
+        const ns = await db.doc('names/' + nk(targetUser)).get();
+        if (ns && ns.exists && ns.data().uid) tUid = ns.data().uid;
+      } catch (_) {}
+    }
+    if (!tUid) return { err: 'Account not found.' };
+    try {
+      const ps = await db.doc('profiles/' + tUid).get();
+      const cur = (ps && ps.exists && ps.data()) || {};
+      const base = Math.max(Date.now(), Number(cur.vipUntil) || 0);
+      const nextUntil = base + m * VIP_MONTH_MS;
+      await db.doc('profiles/' + tUid).set(Object.assign({}, cur, { vipUntil: nextUntil, t: Date.now() }));
+      if (tUid === uid) {
+        state.vipUntil = nextUntil;
+        notify();
+      }
+      return { ok: true, vipUntil: nextUntil };
+    } catch (_) {
+      return { err: 'Could not update VIP duration.' };
+    }
+  }
+
+  function getNameColor(forUid, forUser) {
+    if (forUid && forUid === uid) {
+      return (isVipActive(state) || isAdminAccount(state)) && isValidHexColor(state.nameColor) ? state.nameColor.trim() : '';
+    }
+    if (forUser && state.user && nk(forUser) === nk(state.user)) {
+      return (isVipActive(state) || isAdminAccount(state)) && isValidHexColor(state.nameColor) ? state.nameColor.trim() : '';
+    }
+    const pd = (forUid && profileCacheByUid.get(forUid)) || (forUser && profileCacheByUser.get(nk(forUser))) || null;
+    if (!pd) return '';
+    if (!isVipActive(pd) && !isAdminAccount(pd)) return '';
+    return isValidHexColor(pd.nameColor) ? pd.nameColor.trim() : '';
+  }
+
+  function nameHtml(disp, forUid, forUser, fallbackColor) {
+    const col = getNameColor(forUid, forUser) || (isValidHexColor(fallbackColor) ? fallbackColor : '');
+    if (col) {
+      return `<span style="color:${esc(col)};text-shadow:0 0 10px ${esc(col)}66;font-weight:800">${esc(disp || '')}</span>`;
+    }
+    return `<span>${esc(disp || '')}</span>`;
+  }
+
+  // Reusable interactive 2D HSV Rainbow Color Chooser (drag box + rainbow hue slider)
+  function hsvToHex(h, s, v) {
+    const c = v * s;
+    const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+    const m = v - c;
+    let r = 0, g = 0, b = 0;
+    if (h < 60) { r = c; g = x; }
+    else if (h < 120) { r = x; g = c; }
+    else if (h < 180) { g = c; b = x; }
+    else if (h < 240) { g = x; b = c; }
+    else if (h < 300) { r = x; b = c; }
+    else { r = c; b = x; }
+    const to2 = (n) => Math.max(0, Math.min(255, Math.round((n + m) * 255))).toString(16).padStart(2, '0');
+    return '#' + to2(r) + to2(g) + to2(b);
+  }
+
+  function hexToHsv(hex) {
+    const clean = isValidHexColor(hex) ? hex.trim().slice(1) : '00e5ff';
+    const r = parseInt(clean.slice(0, 2), 16) / 255;
+    const g = parseInt(clean.slice(2, 4), 16) / 255;
+    const b = parseInt(clean.slice(4, 6), 16) / 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+    let h = 0;
+    if (d !== 0) {
+      if (mx === r) h = 60 * (((g - b) / d) % 6);
+      else if (mx === g) h = 60 * ((b - r) / d + 2);
+      else h = 60 * ((r - g) / d + 4);
+    }
+    if (h < 0) h += 360;
+    const s = mx === 0 ? 0 : d / mx;
+    return { h, s, v: mx };
+  }
+
+  function mountColorPicker(containerEl, initialHex, onChange) {
+    if (!containerEl) return null;
+    const initColor = isValidHexColor(initialHex) ? initialHex.trim() : '#00e5ff';
+    const hsv = hexToHsv(initColor);
+    let H = hsv.h, S = hsv.s, V = hsv.v;
+    const W = 220, BOX_H = 128, HUE_H = 20;
+
+    containerEl.innerHTML = `
+      <div class="ug-cp-wrap" style="display:flex;flex-direction:column;gap:8px;width:${W}px;max-width:100%;user-select:none;-webkit-user-select:none">
+        <div style="position:relative;width:${W}px;height:${BOX_H}px;border-radius:10px;overflow:hidden;border:1.5px solid rgba(255,255,255,0.22);cursor:crosshair;touch-action:none">
+          <canvas class="ug-cp-sv" width="${W}" height="${BOX_H}" style="display:block;width:100%;height:100%"></canvas>
+          <div class="ug-cp-dot" style="position:absolute;width:14px;height:14px;border-radius:50%;border:2.5px solid #fff;box-shadow:0 0 0 1.5px #000,0 2px 6px rgba(0,0,0,.6);transform:translate(-50%,-50%);pointer-events:none"></div>
+        </div>
+        <div style="position:relative;width:${W}px;height:${HUE_H}px;border-radius:999px;overflow:hidden;border:1.5px solid rgba(255,255,255,0.22);cursor:ew-resize;touch-action:none">
+          <canvas class="ug-cp-hue" width="${W}" height="${HUE_H}" style="display:block;width:100%;height:100%"></canvas>
+          <div class="ug-cp-hknob" style="position:absolute;top:50%;width:12px;height:${HUE_H - 2}px;border-radius:6px;border:2px solid #fff;box-shadow:0 0 0 1.5px #000;transform:translate(-50%,-50%);pointer-events:none"></div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <div class="ug-cp-swatch" style="width:28px;height:28px;border-radius:8px;border:2px solid #fff;flex-shrink:0"></div>
+          <input class="ug-cp-hex" type="text" maxlength="7" value="${esc(initColor)}" style="flex:1;min-width:0;padding:5px 8px;border-radius:8px;border:1px solid rgba(255,255,255,0.2);background:rgba(2,6,23,0.85);color:#fff;font:700 13px ui-monospace,monospace;text-transform:uppercase;outline:none">
+        </div>
+      </div>
+    `;
+
+    const svCanvas = containerEl.querySelector('.ug-cp-sv');
+    const svCtx = svCanvas.getContext('2d');
+    const svDot = containerEl.querySelector('.ug-cp-dot');
+    const hueCanvas = containerEl.querySelector('.ug-cp-hue');
+    const hueCtx = hueCanvas.getContext('2d');
+    const hueKnob = containerEl.querySelector('.ug-cp-hknob');
+    const swatch = containerEl.querySelector('.ug-cp-swatch');
+    const hexIn = containerEl.querySelector('.ug-cp-hex');
+
+    // Draw static rainbow hue strip
+    const hg = hueCtx.createLinearGradient(0, 0, W, 0);
+    [0, 60, 120, 180, 240, 300, 360].forEach((deg, idx) => hg.addColorStop(idx / 6, `hsl(${deg},100%,50%)`));
+    hueCtx.fillStyle = hg;
+    hueCtx.fillRect(0, 0, W, HUE_H);
+
+    function drawSV() {
+      svCtx.fillStyle = `hsl(${H},100%,50%)`;
+      svCtx.fillRect(0, 0, W, BOX_H);
+      const wg = svCtx.createLinearGradient(0, 0, W, 0);
+      wg.addColorStop(0, '#ffffff');
+      wg.addColorStop(1, 'rgba(255,255,255,0)');
+      svCtx.fillStyle = wg;
+      svCtx.fillRect(0, 0, W, BOX_H);
+      const bg = svCtx.createLinearGradient(0, 0, 0, BOX_H);
+      bg.addColorStop(0, 'rgba(0,0,0,0)');
+      bg.addColorStop(1, '#000000');
+      svCtx.fillStyle = bg;
+      svCtx.fillRect(0, 0, W, BOX_H);
+    }
+
+    function syncUI(fire) {
+      drawSV();
+      const hex = hsvToHex(H, S, V);
+      svDot.style.left = (S * 100).toFixed(2) + '%';
+      svDot.style.top = ((1 - V) * 100).toFixed(2) + '%';
+      hueKnob.style.left = ((H / 360) * 100).toFixed(2) + '%';
+      swatch.style.background = hex;
+      swatch.style.boxShadow = `0 0 12px ${hex}`;
+      if (document.activeElement !== hexIn) hexIn.value = hex.toUpperCase();
+      if (fire && typeof onChange === 'function') onChange(hex);
+    }
+
+    const bindDrag = (el, fn) => {
+      let down = false;
+      const move = (e) => {
+        const r = el.getBoundingClientRect();
+        const x = Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width)));
+        const y = Math.max(0, Math.min(1, (e.clientY - r.top) / Math.max(1, r.height)));
+        fn(x, y);
+      };
+      el.addEventListener('pointerdown', (e) => {
+        down = true;
+        try { el.setPointerCapture(e.pointerId); } catch (_) {}
+        move(e);
+      });
+      el.addEventListener('pointermove', (e) => { if (down) move(e); });
+      const up = () => { down = false; };
+      el.addEventListener('pointerup', up);
+      el.addEventListener('pointercancel', up);
+    };
+
+    bindDrag(svCanvas.parentElement, (x, y) => { S = x; V = 1 - y; syncUI(true); });
+    bindDrag(hueCanvas.parentElement, (x) => { H = Math.min(359.9, x * 360); syncUI(true); });
+
+    hexIn.addEventListener('input', () => {
+      let v = hexIn.value.trim();
+      if (v && v[0] !== '#') v = '#' + v;
+      if (isValidHexColor(v)) {
+        const p = hexToHsv(v);
+        H = p.h; S = p.s; V = p.v;
+        syncUI(true);
+      }
+    });
+
+    syncUI(false);
+    return {
+      getHex: () => hsvToHex(H, S, V),
+      setHex: (hex) => {
+        if (!isValidHexColor(hex)) return;
+        const p = hexToHsv(hex);
+        H = p.h; S = p.s; V = p.v;
+        syncUI(false);
+      }
+    };
+  }
+
   async function adminGrantGP(targetUid, targetUser, rawAmount, reason) {
     await init();
     if (!state.user || !isAdminAccount(state) || !db) return { err: 'Admin only.' };
@@ -2295,8 +2565,15 @@
     if (showAdm && onCnt) onCnt.textContent = String(countCurrentlyOnline());
   }
 
-  async function openGPModal(errMsg, okMsg) {
+  let _gpModalTab = 'store';
+
+  function openStoreModal(errMsg, okMsg) {
+    return openGPModal(errMsg, okMsg, 'store');
+  }
+
+  async function openGPModal(errMsg, okMsg, forceTab) {
     ensureGPHud();
+    if (forceTab === 'store' || forceTab === 'send') _gpModalTab = forceTab;
     const modal = document.getElementById('ug-gp-modal');
     const body = document.getElementById('ug-gp-body');
     if (!modal || !body) return;
@@ -2304,11 +2581,190 @@
 
     if (!state.user) {
       body.innerHTML = `
-        <div class="ug-gp-head"><h2>${gpIconHtml(22)}<span>GamePoints</span></h2><button class="ug-gp-x" id="ug-gp-x" type="button">&times;</button></div>
-        <p style="color:#cbd5e1;font-size:14px;line-height:1.5;margin:0 0 12px">Sign in to an UltimateGames account to earn, hold, and send GamePoints across all games!</p>
+        <div class="ug-gp-head"><h2>${gpIconHtml(22)}<span>GamePoints Store</span></h2><button class="ug-gp-x" id="ug-gp-x" type="button">&times;</button></div>
+        <p style="color:#cbd5e1;font-size:14px;line-height:1.5;margin:0 0 12px">Sign in to an UltimateGames account to buy GamePoints, unlock VIP, and use in-game shops!</p>
         <a href="./index.html" style="display:block;text-align:center;text-decoration:none" class="ug-gp-btn">Go to UltimateGames Sign In</a>
       `;
       document.getElementById('ug-gp-x').onclick = () => modal.classList.remove('open');
+      return;
+    }
+
+    const bal = getGP();
+    const st = getState();
+    const isAdm = !!st.admin;
+    const vipStatusText = st.vipPerm
+      ? '👑 Permanent VIP Active'
+      : (st.vip ? `👑 VIP Active · ${st.vipDaysLeft} day${st.vipDaysLeft === 1 ? '' : 's'} left` : 'Not VIP yet');
+
+    const tabsHtml = `
+      <div style="display:flex;gap:8px;margin-bottom:12px">
+        <button type="button" id="ug-gpt-store" style="flex:1;padding:8px 10px;border-radius:10px;border:1px solid ${_gpModalTab === 'store' ? '#39ff14' : 'rgba(255,255,255,.15)'};background:${_gpModalTab === 'store' ? 'rgba(57,255,20,.16)' : 'rgba(255,255,255,.05)'};color:${_gpModalTab === 'store' ? '#86efac' : '#cbd5e1'};font:800 13px system-ui,sans-serif;cursor:pointer">🛒 Store & VIP</button>
+        <button type="button" id="ug-gpt-send" style="flex:1;padding:8px 10px;border-radius:10px;border:1px solid ${_gpModalTab === 'send' ? '#00e5ff' : 'rgba(255,255,255,.15)'};background:${_gpModalTab === 'send' ? 'rgba(0,229,255,.16)' : 'rgba(255,255,255,.05)'};color:${_gpModalTab === 'send' ? '#67e8f9' : '#cbd5e1'};font:800 13px system-ui,sans-serif;cursor:pointer">💸 Send & History</button>
+      </div>
+    `;
+
+    if (_gpModalTab === 'store') {
+      let payLinks = {};
+      let pendingOrders = [];
+      try {
+        const cfgSnap = await db.doc('store_config/links').get();
+        if (cfgSnap && cfgSnap.exists && cfgSnap.data()) payLinks = cfgSnap.data();
+        if (isAdm) {
+          const ordSnap = await db.collection('store_orders').get();
+          pendingOrders = (ordSnap.docs || []).map(d => Object.assign({ id: d.id }, d.data())).filter(o => o && o.status === 'pending').sort((a, b) => (b.t || 0) - (a.t || 0));
+        }
+      } catch (_) {}
+
+      const gpPacks = GP_STORE_PACKS.filter(p => p.kind === 'gp');
+      const vipPack = GP_STORE_PACKS.find(p => p.kind === 'vip');
+
+      const packsHtml = gpPacks.map(p => `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(0,229,255,.22)">
+          <div style="display:flex;align-items:center;gap:9px;min-width:0">
+            ${gpIconHtml(24)}
+            <div>
+              <div style="font-weight:900;font-size:14.5px;color:#fff">${esc(p.title)} <span style="font-size:10px;padding:2px 6px;border-radius:999px;background:rgba(0,229,255,.15);color:#67e8f9;font-weight:800;margin-left:4px">${esc(p.badge)}</span></div>
+              <div style="font-size:11.5px;color:#94a3b8">Real-money store pack</div>
+            </div>
+          </div>
+          <button type="button" data-buy-pack="${esc(p.id)}" style="padding:8px 13px;border-radius:10px;border:0;background:linear-gradient(135deg,#00e5ff,#39ff14);color:#03121a;font:900 13.5px system-ui,sans-serif;cursor:pointer;white-space:nowrap">${esc(p.priceLabel)}</button>
+        </div>
+      `).join('');
+
+      const adminOrdersHtml = isAdm ? `
+        <details style="margin-top:14px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,212,0,.28)">
+          <summary style="cursor:pointer;font-weight:800;font-size:12.5px;color:#fde047">⚙ Admin Real-Money Store Setup & Orders (${pendingOrders.length} pending)</summary>
+          <div style="margin-top:10px;font-size:11.5px;color:#cbd5e1;line-height:1.45">
+            Paste real <b>Stripe Payment Links</b> or <b>PayPal</b> checkout URLs for each pack (optional):
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">
+            ${GP_STORE_PACKS.map(p => `<div style="display:flex;align-items:center;gap:6px"><span style="width:92px;font-size:11px;color:#94a3b8;flex-shrink:0">${esc(p.title.replace(' Membership (1 Month)', ' 1M'))} (${esc(p.priceLabel)})</span><input data-paylink="${esc(p.id)}" type="url" value="${esc(payLinks[p.id] || '')}" placeholder="https://buy.stripe.com/..." style="flex:1;padding:6px 8px;border-radius:8px;border:1px solid rgba(255,255,255,.15);background:rgba(2,6,23,.8);color:#fff;font-size:11.5px"></div>`).join('')}
+          </div>
+          <button type="button" id="ug-save-paylinks" class="ug-gp-btn" style="margin-top:8px;padding:8px;font-size:12px">💾 Save Payment Links</button>
+          <div style="margin-top:12px;font-weight:800;font-size:12px;color:#e2e8f0">Pending Real-Money Orders</div>
+          <div style="display:flex;flex-direction:column;gap:6px;margin-top:6px;max-height:160px;overflow-y:auto">
+            ${pendingOrders.length ? pendingOrders.map(o => `
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 9px;border-radius:9px;background:rgba(2,6,23,.7);border:1px solid rgba(255,255,255,.1);font-size:11.5px">
+                <div><b>@${esc(o.user)}</b> · ${esc(o.title)} <span style="color:#86efac">(${esc(o.priceLabel)})</span><br><span style="color:#64748b">Order #${esc(o.id.slice(-6))}</span></div>
+                <div style="display:flex;gap:4px">
+                  <button type="button" data-ord-ok="${esc(o.id)}" style="padding:4px 8px;border-radius:7px;border:0;background:#22c55e;color:#052e16;font-weight:800;font-size:11px;cursor:pointer">✓ Fulfill</button>
+                  <button type="button" data-ord-no="${esc(o.id)}" style="padding:4px 8px;border-radius:7px;border:0;background:#ef4444;color:#fff;font-weight:800;font-size:11px;cursor:pointer">✕</button>
+                </div>
+              </div>`).join('') : '<div style="font-size:11.5px;color:#64748b">No pending orders.</div>'}
+          </div>
+        </details>
+      ` : '';
+
+      body.innerHTML = `
+        <div class="ug-gp-head"><h2>${gpIconHtml(22)}<span>GamePoints Store</span></h2><button class="ug-gp-x" id="ug-gp-x" type="button">&times;</button></div>
+        <div class="ug-gp-bal">
+          <b>${gpIconHtml(28)}<span>${fmtGP(bal)} GP</span></b>
+          <span>@${esc(state.user)} · ${esc(vipStatusText)}</span>
+        </div>
+        ${tabsHtml}
+        <div class="ug-gp-err" id="ug-gp-err">${esc(errMsg || '')}</div>
+        <div class="ug-gp-ok" id="ug-gp-ok">${esc(okMsg || '')}</div>
+
+        <div style="padding:12px 13px;border-radius:14px;background:linear-gradient(135deg,rgba(255,212,0,.14),rgba(245,158,11,.08));border:1.5px solid rgba(255,212,0,.45);margin-bottom:12px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+            <div style="font-weight:900;font-size:15px;color:#fde047">👑 VIP Membership (1 Month)</div>
+            <span style="font-size:11px;font-weight:800;color:#fef08a;background:rgba(255,212,0,.18);padding:2px 8px;border-radius:999px">Stackable! Buy more months anytime</span>
+          </div>
+          <ul style="margin:7px 0 10px 18px;padding:0;font-size:12px;color:#e2e8f0;line-height:1.5">
+            <li><b>Unlimited User-Made Games</b> (up to 5 new games/day, no 10 GP fee)</li>
+            <li><b>Orb Wars Custom Rainbow Color Chooser</b> (drag any color!)</li>
+            <li><b>Custom Account Name Color</b> across UltimateGames & Chat</li>
+            <li><b>Golden VIP Crown Badge</b> next to your name</li>
+          </ul>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" id="ug-buy-vip-gp" style="flex:1;min-width:130px;padding:9px 12px;border-radius:10px;border:0;background:linear-gradient(135deg,#ffd400,#f59e0b);color:#1c1100;font:900 13px system-ui,sans-serif;cursor:pointer">👑 Buy 1 Month · 50 GP</button>
+            <button type="button" data-buy-pack="${esc(vipPack.id)}" style="flex:1;min-width:130px;padding:9px 12px;border-radius:10px;border:1px solid rgba(255,212,0,.55);background:rgba(255,212,0,.12);color:#fef08a;font:900 13px system-ui,sans-serif;cursor:pointer">💳 Buy 1 Month · $5.00</button>
+          </div>
+        </div>
+
+        <div class="ug-gp-lbl" style="margin-top:4px">Buy GamePoints (Real Money · USD)</div>
+        <div style="display:flex;flex-direction:column;gap:8px">${packsHtml}</div>
+        <div id="ug-checkout-box" style="margin-top:10px"></div>
+        ${adminOrdersHtml}
+      `;
+
+      document.getElementById('ug-gp-x').onclick = () => modal.classList.remove('open');
+      document.getElementById('ug-gpt-store').onclick = () => openGPModal('', '', 'store');
+      document.getElementById('ug-gpt-send').onclick = () => openGPModal('', '', 'send');
+
+      document.getElementById('ug-buy-vip-gp').onclick = async () => {
+        const res = await buyVipWithGP();
+        if (res.err) openGPModal(res.err, '', 'store');
+        else openGPModal('', `👑 VIP activated! You now have ${res.daysLeft} days of VIP remaining.`, 'store');
+      };
+
+      const checkoutBox = document.getElementById('ug-checkout-box');
+      body.querySelectorAll('[data-buy-pack]').forEach(btn => {
+        btn.onclick = () => {
+          const p = GP_STORE_PACKS.find(x => x.id === btn.dataset.buyPack);
+          if (!p || !checkoutBox) return;
+          const url = String(payLinks[p.id] || '').trim();
+          const hasRealUrl = /^https?:\/\//i.test(url);
+          checkoutBox.innerHTML = `
+            <div style="padding:12px;border-radius:12px;background:rgba(2,6,23,.92);border:1.5px solid #00e5ff;font-size:12.5px;color:#e2e8f0;line-height:1.5">
+              <div style="font-weight:900;color:#67e8f9;font-size:14px;margin-bottom:4px">💳 Real-Money Checkout · ${esc(p.title)} (${esc(p.priceLabel)} USD)</div>
+              <div>Account: <b>@${esc(state.user)}</b></div>
+              ${hasRealUrl
+                ? `<p style="margin:6px 0;color:#cbd5e1">Click below to complete your real <b>${esc(p.priceLabel)}</b> payment securely, then click <b>Submit Order Receipt</b> so your account is credited.</p>
+                   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+                     <a href="${esc(url)}" target="_blank" rel="noopener noreferrer" style="flex:1;text-align:center;text-decoration:none;padding:9px 12px;border-radius:10px;background:linear-gradient(135deg,#00e5ff,#39ff14);color:#03121a;font:900 13px system-ui,sans-serif">Open Secure Payment (${esc(p.priceLabel)}) ↗</a>
+                     <button type="button" id="ug-submit-order" style="padding:9px 12px;border-radius:10px;border:1px solid #39ff14;background:rgba(57,255,20,.14);color:#86efac;font:800 12.5px system-ui,sans-serif;cursor:pointer">I Paid · Submit Receipt</button>
+                   </div>`
+                : `<p style="margin:6px 0;color:#cbd5e1">Real payment checkout (<b>${esc(p.priceLabel)} USD</b>) is handled by the UltimateGames owner. Submit your order request below and once payment is received, an Admin will credit your account.</p>
+                   <button type="button" id="ug-submit-order" class="ug-gp-btn" style="margin-top:6px;padding:9px;font-size:13px">Submit ${esc(p.priceLabel)} Order Request</button>`
+              }
+            </div>
+          `;
+          const subBtn = document.getElementById('ug-submit-order');
+          if (subBtn) subBtn.onclick = async () => {
+            const oid = 'ord_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+            await db.doc('store_orders/' + oid).set({
+              id: oid, uid, user: state.user, packId: p.id, kind: p.kind,
+              gp: p.gp || 0, months: p.months || 0, priceUsd: p.priceUsd,
+              priceLabel: p.priceLabel, title: p.title, status: 'pending', t: Date.now()
+            }).catch(() => {});
+            openGPModal('', `Order #${oid.slice(-6)} submitted for ${p.title} (${p.priceLabel})! It will be credited once payment is verified.`, 'store');
+          };
+        };
+      });
+
+      if (isAdm) {
+        const saveLinksBtn = document.getElementById('ug-save-paylinks');
+        if (saveLinksBtn) saveLinksBtn.onclick = async () => {
+          const next = { t: Date.now(), by: state.user };
+          body.querySelectorAll('[data-paylink]').forEach(inp => {
+            next[inp.dataset.paylink] = String(inp.value || '').trim();
+          });
+          await db.doc('store_config/links').set(next).catch(() => {});
+          openGPModal('', 'Saved real-money Payment Links!', 'store');
+        };
+        body.querySelectorAll('[data-ord-ok]').forEach(btn => {
+          btn.onclick = async () => {
+            const o = pendingOrders.find(x => x.id === btn.dataset.ordOk);
+            if (!o) return;
+            if (o.kind === 'vip') {
+              await adminGrantVipMonths(o.uid, o.user, o.months || 1);
+            } else if (o.gp > 0) {
+              await adminGrantGP(o.uid, o.user, o.gp, `Store Purchase: ${o.title} (${o.priceLabel})`);
+            }
+            await db.doc('store_orders/' + o.id).set(Object.assign({}, o, { status: 'fulfilled', fulfilledBy: state.user, t: Date.now() })).catch(() => {});
+            openGPModal('', `Fulfilled ${o.title} for @${o.user}!`, 'store');
+          };
+        });
+        body.querySelectorAll('[data-ord-no]').forEach(btn => {
+          btn.onclick = async () => {
+            const o = pendingOrders.find(x => x.id === btn.dataset.ordNo);
+            if (!o) return;
+            await db.doc('store_orders/' + o.id).set(Object.assign({}, o, { status: 'declined', declinedBy: state.user, t: Date.now() })).catch(() => {});
+            openGPModal('', `Declined order #${o.id.slice(-6)}.`, 'store');
+          };
+        });
+      }
       return;
     }
 
@@ -2328,7 +2784,6 @@
         .sort((a, b) => (a.disp || a.user).toLowerCase().localeCompare((b.disp || b.user).toLowerCase()));
     } catch (_) {}
 
-    const bal = getGP();
     const hist = getRecentGP(12);
     const optsHtml = others.length
       ? others.map(p => `<option value="${esc(p.uid)}|${esc(p.user)}">${esc(p.disp || p.user)} (@${esc(p.user)})</option>`).join('')
@@ -2341,10 +2796,11 @@
       <div class="ug-gp-head"><h2>${gpIconHtml(22)}<span>GamePoints</span></h2><button class="ug-gp-x" id="ug-gp-x" type="button">&times;</button></div>
       <div class="ug-gp-bal">
         <b>${gpIconHtml(28)}<span>${fmtGP(bal)} GP</span></b>
-        <span>@${esc(state.user)} · Main UltimateGames Currency</span>
+        <span>@${esc(state.user)} · ${esc(vipStatusText)}</span>
       </div>
+      ${tabsHtml}
       <div style="font-size:12px;color:#94a3b8;line-height:1.45;margin-bottom:10px">
-        <strong style="color:#e2e8f0">How to earn:</strong> Orb Wars online win (+1) · Chance Lab Godly (+5) or 500 Credits → 1 GP · Every 30 games played (+1) · Your Grid Runner / BeatBash level plays: 100 (+1), 500 (+5), 1,000 (+5), 5,000 (+10), 10,000 (+30).
+        <strong style="color:#e2e8f0">How to earn:</strong> Orb Wars online win (+1) · Chance Lab Godly (+5) · Every 30 games played (+1) · Your Grid Runner / BeatBash level plays: 100 (+1), 500 (+5), 1,000 (+5), 5,000 (+10), 10,000 (+30).
       </div>
       <label class="ug-gp-lbl" for="ug-gp-to">Send GamePoints to Account</label>
       <select class="ug-gp-sel" id="ug-gp-to">${optsHtml}</select>
@@ -2358,6 +2814,8 @@
       <div class="ug-gp-hist">${histHtml}</div>
     `;
     document.getElementById('ug-gp-x').onclick = () => modal.classList.remove('open');
+    document.getElementById('ug-gpt-store').onclick = () => openGPModal('', '', 'store');
+    document.getElementById('ug-gpt-send').onclick = () => openGPModal('', '', 'send');
     const amtEl = document.getElementById('ug-gp-amt');
     const taxEl = document.getElementById('ug-gp-tax');
     const updTax = () => {
@@ -2376,8 +2834,8 @@
     document.getElementById('ug-gp-send').onclick = async () => {
       const sel = (document.getElementById('ug-gp-to').value || '').split('|');
       const res = await sendGP(sel[0] || '', sel[1] || '', amtEl.value);
-      if (res.err) openGPModal(res.err, '');
-      else openGPModal('', `Sent ${fmtGP(res.net)} GP! (Tax: ${fmtGP(res.ug1Share)} GP → @UltimateGames, ${fmtGP(res.ug2Share)} GP → @UltimateGames2)`);
+      if (res.err) openGPModal(res.err, '', 'send');
+      else openGPModal('', `Sent ${fmtGP(res.net)} GP! (Tax: ${fmtGP(res.ug1Share)} GP → @UltimateGames, ${fmtGP(res.ug2Share)} GP → @UltimateGames2)`, 'send');
     };
   }
 
@@ -2771,6 +3229,38 @@
     return { likes, dislikes, realLikes, realDislikes, addedLikes, addedDislikes, total, pct, myVote };
   }
 
+  function getGameCreateQuota() {
+    const mine = (userGameDocs || []).filter(g => g && !g._deleted && (g.authorUid === uid || (state.user && g.authorUser && nk(g.authorUser) === nk(state.user))));
+    const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
+    const todayCount = mine.filter(g => (Number(g.createdAt) || 0) >= dayAgo).length;
+    const vipOrAdm = isVipActive(state) || isAdminAccount(state);
+    if (vipOrAdm) {
+      return {
+        vip: true,
+        totalCount: mine.length,
+        todayCount,
+        dailyLimit: 5,
+        dailyLeft: Math.max(0, 5 - todayCount),
+        gpCost: 0,
+        canCreate: todayCount < 5,
+        reason: todayCount >= 5 ? 'VIP daily limit reached (5 new games per day). Try again tomorrow!' : ''
+      };
+    }
+    const freeLeft = Math.max(0, 5 - mine.length);
+    const gpCost = mine.length >= 5 ? 10 : 0;
+    const bal = getGP();
+    return {
+      vip: false,
+      totalCount: mine.length,
+      freeLimit: 5,
+      freeLeft,
+      todayCount,
+      gpCost,
+      canCreate: gpCost === 0 || bal >= gpCost,
+      reason: (gpCost > 0 && bal < gpCost) ? `You reached the 5 free game limit! Publishing another game costs 10 GP (you have ${fmtGP(bal)} GP), or get VIP for unlimited games (up to 5/day).` : ''
+    };
+  }
+
   async function saveUserGame(payload) {
     await init();
     if (!state.user || !uid) return { err: 'Sign in first to create or edit games.' };
@@ -2799,6 +3289,15 @@
       await db.doc('user_games/' + existing.id).set(updated).catch(() => {});
       return { ok: true, game: updated };
     }
+    // Enforce game creation limits: Free = 5 games then 10 GP each; VIP/Admin = unlimited (up to 5/day)
+    const quota = getGameCreateQuota();
+    if (!quota.canCreate) {
+      return { err: quota.reason || 'Cannot create a new game right now.' };
+    }
+    if (quota.gpCost > 0) {
+      const sp = await spendGP(quota.gpCost, 'Create User Game: ' + name);
+      if (sp.err) return sp;
+    }
     const id = 'ug_' + now.toString(36) + '_' + Math.random().toString(36).slice(2, 6);
     const doc = {
       id, name, desc, genre, icon, html,
@@ -2807,8 +3306,9 @@
       authorDisp: state.disp || state.user,
       authorAvatar: state.avatar || '',
       authorVer: !!state.verified,
-      authorVip: !!state.vip,
+      authorVip: isVipActive(state),
       authorAdm: !!isAdminAccount(state),
+      authorColor: (isVipActive(state) || isAdminAccount(state)) && isValidHexColor(state.nameColor) ? state.nameColor.trim() : '',
       rating: '',
       ratedBy: '',
       addedLikes: 0,
@@ -2820,7 +3320,7 @@
     userGameDocs = [doc, ...userGameDocs];
     notifyUserGames();
     await db.doc('user_games/' + id).set(doc).catch(() => {});
-    return { ok: true, game: doc };
+    return { ok: true, game: doc, gpSpent: quota.gpCost };
   }
 
   async function deleteUserGame(id) {
@@ -3746,7 +4246,7 @@
         timers.delete(killTimer);
         if (!clicked && orb.parentNode) orb.parentNode.removeChild(orb);
         if (curOrb === orb) curOrb = null;
-      }, 500); // Exact 0.5 second click window!
+      }, 1000); // Exact 1.0 second click window!
       timers.add(killTimer);
 
       orb.onpointerdown = (e) => {
@@ -4976,11 +5476,21 @@
     fmtGP,
     gpIconHtml,
     awardGP,
+    spendGP,
+    buyVipWithGP,
+    adminGrantVipMonths,
+    GP_STORE_PACKS,
+    getGameCreateQuota,
+    mountColorPicker,
+    getNameColor,
+    nameHtml,
+    isVipActive,
     checkLevelPlayMilestones,
     LEVEL_PLAY_MILESTONES,
     adminGrantGP,
     sendGP,
     openGPModal,
+    openStoreModal,
     onGPChange,
     showGlobalBanner,
     playWorldBroadcastSound,

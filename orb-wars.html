@@ -76,8 +76,8 @@ body{text-shadow:0 0 8px rgba(120,220,255,.5),0 0 18px rgba(120,220,255,.22)}
 }
  .on-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#22c55e;box-shadow:0 0 7px rgba(34,197,94,.85);margin-left:6px;vertical-align:middle}
 </style><script src="./vendor/peerjs.min.js"></script>
-<script src="./orb-wars-net.js?v=20261229b"></script>
-<script src="./ug-account.js?v=20261229b"></script>
+<script src="./orb-wars-net.js?v=20261229c"></script>
+<script src="./ug-account.js?v=20261229c"></script>
 </head><body>
 <div id="app">
 <div id="hud"><span><b id="you" style="color:#0ff">● YOU</b></span><span><span data-ic="clock"></span> <b id="gt">0:00</b></span><span>Territory <b id="h1">1</b>/100</span><span><span id="l2">Rivals</span> <b id="h2">9</b></span><span>Orbs <b id="h3">0</b></span><span id="stg" style="font-weight:700"></span>
@@ -99,11 +99,65 @@ const DIFF={
  Insane:{iv:2200,min:5,range:6,bias:1,noise:1,smart:2,exp:3,margin:5,multi:true,reck:.2,bp:1,c:'#f2a'}};
 const PAL=[{n:'red',h:0,s:85,l:55},{n:'orange',h:28,s:95,l:55},{n:'yellow',h:52,s:95,l:55},{n:'green',h:120,s:100,l:50},{n:'dark green',h:145,s:100,l:34},{n:'cyan',h:185,s:100,l:55},{n:'blue',h:225,s:90,l:60},{n:'purple',h:268,s:85,l:62},{n:'magenta',h:305,s:90,l:58},{n:'soft pink',h:340,s:100,l:82}];
 for(let i=10;i<100;i++)PAL.push({n:'tone '+(i-9),h:(i*137.508)%360,s:85,l:[48,60,72][i%3]});
-let pc=5;const tcol=[];function setHues(){const r=[...Array(PAL.length).keys()].filter(i=>i!==pc);tcol[0]=pc;for(let i=1;i<100;i++)tcol[i]=r[i-1]}setHues();
+PAL.push({n:'custom',h:185,s:100,l:55}); // slot 100 = VIP/Admin custom rainbow color
+function hexToHslObj(hex){
+  const m=/^#([0-9a-f]{6})$/i.exec((hex||'').trim());if(!m)return null;
+  const r=parseInt(m[1].slice(0,2),16)/255,g=parseInt(m[1].slice(2,4),16)/255,b=parseInt(m[1].slice(4,6),16)/255;
+  const mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2,d=mx-mn;
+  let h=0,s=0;
+  if(d!==0){s=l>.5?d/(2-mx-mn):d/(mx+mn);if(mx===r)h=((g-b)/d+(g<b?6:0))*60;else if(mx===g)h=((b-r)/d+2)*60;else h=((r-g)/d+4)*60;}
+  return {n:'Custom '+hex.toUpperCase(),h:Math.round(h),s:Math.round(s*100),l:Math.max(24,Math.min(82,Math.round(l*100)))};
+}
+let customOrbHex='';let vipPickerOpen=false;
+let owBoostOrbs=0,owBoostBombs=0;
+try{customOrbHex=localStorage.getItem('orbwars_vip_hex')||'';}catch(_){}
+let pc=5;const tcol=[];
+function applyCustomOrbHex(hex,persist){
+  const o=hexToHslObj(hex);if(!o)return;
+  customOrbHex=hex.toUpperCase();
+  PAL[100]=o;pc=100;PCC.clear();setHues();
+  try{if(persist)localStorage.setItem('orbwars_vip_hex',customOrbHex);}catch(_){}
+  const y=document.getElementById('you');if(y)y.style.color=col(0,1);
+}
+function isOwVipOrAdmin(){
+  try{const st=window.UGAccount&&UGAccount.getState?UGAccount.getState():null;return !!(st&&(st.vip||st.admin));}catch(_){return false;}
+}
+function setHues(){const r=[...Array(100).keys()].filter(i=>i!==pc);tcol[0]=pc;for(let i=1;i<100;i++)tcol[i]=r[i-1]}setHues();
 const PCC=new Map();
-function PC(o,a,l){const q=Math.max(0,Math.min(20,Math.round(a*20))),pi=tcol[o],key=(pi*21+q)*100+(l||0);let s=PCC.get(key);if(s)return s;const p=PAL[pi];s=`hsla(${p.h},${p.s}%,${l?Math.max(l,p.l):p.l}%,${q/20})`;PCC.set(key,s);return s}
-function cname(o){return PAL[tcol[o]].n}
-function SWROW(){return `<div class="how">Pick your color</div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:340px">`+PAL.slice(0,10).map((p,i)=>`<button class="sw" data-i="${i}" title="${p.n}" style="width:32px;height:32px;border-radius:50%;border:3px solid ${i===pc?'#fff':'transparent'};background:hsl(${p.h},${p.s}%,${p.l}%);box-shadow:0 0 10px hsl(${p.h},${p.s}%,${p.l}%);cursor:pointer;padding:0"></button>`).join('')+`</div><div class="how">${PAL[pc].n}</div>`}
+if(customOrbHex){const o=hexToHslObj(customOrbHex);if(o)PAL[100]=o;}
+function PC(o,a,l){const q=Math.max(0,Math.min(20,Math.round(a*20))),pi=tcol[o],key=(pi*21+q)*100+(l||0);let s=PCC.get(key);if(s)return s;const p=PAL[pi]||PAL[5];s=`hsla(${p.h},${p.s}%,${l?Math.max(l,p.l):p.l}%,${q/20})`;PCC.set(key,s);return s}
+function cname(o){return (PAL[tcol[o]]||PAL[5]).n}
+function SWROW(){
+  const canCustom=isOwVipOrAdmin();
+  const cHex=customOrbHex||'#00e5ff';
+  return `<div class="how">Pick your color</div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:340px">`+
+    PAL.slice(0,10).map((p,i)=>`<button class="sw" data-i="${i}" title="${p.n}" style="width:32px;height:32px;border-radius:50%;border:3px solid ${i===pc?'#fff':'transparent'};background:hsl(${p.h},${p.s}%,${p.l}%);box-shadow:0 0 10px hsl(${p.h},${p.s}%,${p.l}%);cursor:pointer;padding:0"></button>`).join('')+
+    `<button id="ow-vip-cbtn" title="${canCustom?'Rainbow Color Chooser (VIP & Admin)':'VIP Rainbow Color Chooser'}" style="width:32px;height:32px;border-radius:50%;border:3px solid ${pc===100?'#fff':'#ffd400'};background:conic-gradient(#ff004c,#ff9900,#ffee00,#39ff14,#00e5ff,#8b5cf6,#ff004c);box-shadow:0 0 12px rgba(255,212,0,.75);cursor:pointer;padding:0;font-size:13px;line-height:1">${canCustom?'🎨':'👑'}</button>`+
+    `</div><div class="how" id="ow-cname">${(PAL[pc]||PAL[5]).n}${canCustom?' · <span style="color:#fde047">VIP/Admin Rainbow Ready</span>':' · <span style="color:#fde047">👑 VIP unlocks any color</span>'}</div>`+
+    `<div id="ow-vip-cp-box" style="display:${vipPickerOpen&&canCustom?'flex':'none'};flex-direction:column;align-items:center;gap:6px;padding:10px 12px;border-radius:12px;background:rgba(10,16,32,.95);border:1.5px solid #ffd400;margin-top:4px"><div style="font-size:12px;font-weight:800;color:#fde047">🌈 Drag to choose ANY Orb Color</div><div id="ow-vip-cp"></div></div>`;
+}
+function bindOwColorPicker(refreshFn){
+  const btn=document.getElementById('ow-vip-cbtn');
+  const box=document.getElementById('ow-vip-cp-box');
+  const mount=document.getElementById('ow-vip-cp');
+  if(!btn)return;
+  if(vipPickerOpen&&isOwVipOrAdmin()&&mount&&window.UGAccount&&UGAccount.mountColorPicker){
+    UGAccount.mountColorPicker(mount,customOrbHex||'#00e5ff',(hex)=>{
+      applyCustomOrbHex(hex,true);
+      const cn=document.getElementById('ow-cname');
+      if(cn)cn.innerHTML=`${PAL[100].n} · <span style="color:#fde047">VIP/Admin Rainbow Active</span>`;
+    });
+  }
+  btn.onclick=()=>{
+    if(!isOwVipOrAdmin()){
+      if(window.UGAccount&&UGAccount.openStoreModal)UGAccount.openStoreModal();
+      return;
+    }
+    vipPickerOpen=!vipPickerOpen;
+    if(vipPickerOpen&&customOrbHex)applyCustomOrbHex(customOrbHex,false);
+    if(typeof refreshFn==='function')refreshFn();
+  };
+}
 const SW=[0,30,55,120,160,190,220,265,300,335];
 function SWOLD(){return `<div class="how">Pick your color</div><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:320px">`+SW.map(h=>`<button class="sw" data-h="${h}" style="width:32px;height:32px;border-radius:50%;border:3px solid ${h===phue?'#fff':'transparent'};background:hsl(${h},100%,55%);box-shadow:0 0 10px hsl(${h},100%,55%);cursor:pointer;padding:0"></button>`).join('')+`</div>`}
 let S=0,cs=0,dpr=1,cells=[],balls=[],fx=[],sel=[],fa=[],diff=DIFF.Normal,dname='Normal',running=false,drag=false,frac=1,clock=0,grow=0,emit=0,T=0;
@@ -115,6 +169,10 @@ function setup(name){setAll(false);crownCell=-1;document.getElementById('stg').t
  for(let i=0;i<100;i++)cells.push({o:-1,n:5,q:[]});
  const idx0=[...Array(100).keys()].sort(()=>Math.random()-.5);const idx=tutorial?[44,0,99,...idx0.filter(x=>x!==44&&x!==0&&x!==99)]:idx0;
  for(let k=0;k<NT;k++){const c=cells[idx[k]];c.o=k;c.n=1;fa[k]={next:3000+Math.random()*diff.iv,style:ST[Math.floor(Math.random()*ST.length)],grudge:-2,flip:6000+Math.random()*10000,hungry:Math.random()<.45,bombs:0,bm:['every','save','random'][Math.floor(Math.random()*3)],bwait:0}}
+ if(!spectate&&!tutorial&&!online){
+   if(owBoostOrbs>0&&cells[idx[0]]){cells[idx[0]].n+=owBoostOrbs;owBoostOrbs=0;}
+   if(owBoostBombs>0){for(let bi=0;bi<owBoostBombs;bi++)pb.push(0);owBoostBombs=0;tickUI();}
+ }
  resize()}
 function ctr(i){return[pad+(i%N+.5)*cs,pad+(Math.floor(i/N)+.5)*cs]}
 function dist(a,b){return Math.max(Math.abs(a%N-b%N),Math.abs(Math.floor(a/N)-Math.floor(b/N)))}
@@ -1379,9 +1437,18 @@ function go(n){spectate=false;spd=1;spUI();NT=EN+1;tutorial=false;hideTut();setu
 function showWatchMenu(){ovPage='watch';ov.innerHTML=`<h1>WATCH</h1><div class="how">Pick the AI difficulty all 10 teams will use.</div>`+Object.keys(DIFF).map(k=>`<button class="m" style="border-color:${DIFF[k].c};color:${DIFF[k].c}" data-w="${k}"><span style="color:#fff">${k}</span></button>`).join('')+`<button class="m" style="border-color:#888" id="wb">Back</button>`;ov.className='';ov.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>watch(b.dataset.w));document.getElementById('wb').onclick=offMenu;saveResumeState()}
 function offMenu(){if(online)netCleanup();stopLobby();sbClose();running=false;paused=false;spectate=false;focus=-1;modal=false;fillMode=null;armed=-1;banner(false);ovPage='menu';tutorial=false;hideTut();spd=1;spUI();document.getElementById('ps').textContent='Pause';setup(dname);
  ov.innerHTML=`<h1>ORB WARS</h1><div class="how">Conquer the grid. You are the team marked YOU. Drag from one of your cells to where you want to attack. Tap a cell that is sending to stop it. Press Send ALL, then tap any cell to rally every tower of yours onto it. Beat all the rival teams.</div>`+
- (load()?`<button class="m" style="border-color:#fff" id="ct">Continue saved game</button>`:'')+SWROW()+ENROW()+Object.keys(DIFF).map(k=>`<button class="m" style="border-color:${DIFF[k].c};color:${DIFF[k].c}" data-d="${k}"><span style="color:#fff">${k}</span></button>`).join('')+
+ (load()?`<button class="m" style="border-color:#fff" id="ct">Continue saved game</button>`:'')+SWROW()+ENROW()+
+ `<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:340px;margin:4px 0">`+
+ `<button class="btn" id="ow-b-orbs" style="border-color:#39ff14;color:#86efac;font-size:12px">⚡ +5 Start Orbs (5 GP)${owBoostOrbs?` [Active +${owBoostOrbs}]`:''}</button>`+
+ `<button class="btn" id="ow-b-bombs" style="border-color:#ffd400;color:#fde047;font-size:12px">💣 +2 Start Bombs (5 GP)${owBoostBombs?` [Active +${owBoostBombs}]`:''}</button>`+
+ `</div><div id="ow-shop-msg" style="font-size:12px;font-weight:700;min-height:16px"></div>`+
+ Object.keys(DIFF).map(k=>`<button class="m" style="border-color:${DIFF[k].c};color:${DIFF[k].c}" data-d="${k}"><span style="color:#fff">${k}</span></button>`).join('')+
  `<button class="m" style="border-color:#ffd400;color:#ffd400" id="tub"><span style="color:#fff">Tutorial</span></button><button class="m" style="border-color:#c9f;color:#c9f" id="wt"><span style="color:#fff">Watch AI battle</span></button><button class="m" style="border-color:#fc6;color:#fc6" id="stb"><span style="color:#fff">All-time stats</span></button><button class="m" style="border-color:#8a8;color:#8a8" id="lqb"><span style="color:#fff">Less lag mode: ${LQ?'ON':'OFF'}</span></button><div class="how">Every cell grows +1 every 0.3s. Orbs launch in waves every 0.4s and each hit removes 1 orb from the enemy. Neutral cells hold 5. Drag onto another of YOUR cells to send it ammo. Tip: gang up with several cells, grab neutrals early, and strike weakened cells.</div><button class="m" style="border-color:#888" id="hmb">Back</button>`;
- ov.className='';ov.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>go(b.dataset.d));ov.querySelectorAll('.sw').forEach(b=>b.onclick=()=>{pc=+b.dataset.i;setHues();document.getElementById('you').style.color=col(0,1);offMenu()});const ct=document.getElementById('ct');if(ct)ct.onclick=()=>resume(load());document.getElementById('en').oninput=e=>{EN=+e.target.value;document.getElementById('ec').textContent=EN;try{localStorage.setItem('orbwars_en',EN)}catch(x){}};document.getElementById('hmb').onclick=showHome;document.getElementById('tub').onclick=startTut;document.getElementById('stb').onclick=()=>showStats(false,offMenu);document.getElementById('lqb').onclick=()=>{setLQ(!LQ);offMenu()};document.getElementById('wt').onclick=showWatchMenu;saveResumeState()}
+ ov.className='';ov.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>go(b.dataset.d));ov.querySelectorAll('.sw').forEach(b=>b.onclick=()=>{pc=+b.dataset.i;vipPickerOpen=false;setHues();document.getElementById('you').style.color=col(0,1);offMenu()});bindOwColorPicker(offMenu);
+ const sm=document.getElementById('ow-shop-msg');
+ document.getElementById('ow-b-orbs').onclick=async()=>{if(!window.UGAccount||!UGAccount.spendGP)return;const r=await UGAccount.spendGP(5,'Orb Wars: +5 Starting Orbs');if(r.err){if(sm){sm.style.color='#f87171';sm.textContent=r.err;}return;}owBoostOrbs+=5;offMenu();};
+ document.getElementById('ow-b-bombs').onclick=async()=>{if(!window.UGAccount||!UGAccount.spendGP)return;const r=await UGAccount.spendGP(5,'Orb Wars: +2 Starting Bombs');if(r.err){if(sm){sm.style.color='#f87171';sm.textContent=r.err;}return;}owBoostBombs+=2;offMenu();};
+ const ct=document.getElementById('ct');if(ct)ct.onclick=()=>resume(load());document.getElementById('en').oninput=e=>{EN=+e.target.value;document.getElementById('ec').textContent=EN;try{localStorage.setItem('orbwars_en',EN)}catch(x){}};document.getElementById('hmb').onclick=showHome;document.getElementById('tub').onclick=startTut;document.getElementById('stb').onclick=()=>showStats(false,offMenu);document.getElementById('lqb').onclick=()=>{setLQ(!LQ);offMenu()};document.getElementById('wt').onclick=showWatchMenu;saveResumeState()}
 document.getElementById('mn').onclick=()=>{save();menu()};
 
 function cellAt(e){const r=cv.getBoundingClientRect(),x=e.clientX-r.left-pad,y=e.clientY-r.top-pad;

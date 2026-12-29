@@ -1023,8 +1023,8 @@
   }
 </style>
 <script src="./vendor/peerjs.min.js"></script>
-<script src="./orb-wars-net.js?v=20261229b"></script>
-<script src="./ug-account.js?v=20261229b"></script>
+<script src="./orb-wars-net.js?v=20261229c"></script>
+<script src="./ug-account.js?v=20261229c"></script>
 </head>
 <body>
 <div class="bg-stage" aria-hidden="true">
@@ -1069,7 +1069,7 @@
       <div class="header-actions">
         <span class="pill-stat" id="count-pill">8 Playable Games</span>
         <span class="rgb-btn-shell" id="ug-admin-shell" style="display:none">
-          <a class="icon-btn" id="ug-admin-btn" href="./admin.html?v=20261229b" style="text-decoration:none;color:#fca5a5;border-color:rgba(248,113,113,.55)">Admin</a>
+          <a class="icon-btn" id="ug-admin-btn" href="./admin.html?v=20261229c" style="text-decoration:none;color:#fca5a5;border-color:rgba(248,113,113,.55)">Admin</a>
         </span>
         <span class="rgb-btn-shell">
           <button class="ug-acc-btn" id="ug-acc-btn" type="button">Account / Sign In</button>
@@ -1158,7 +1158,7 @@
         <span class="ug-div-line" aria-hidden="true"></span>
         <span class="ug-div-title">✨ User Made Games</span>
         <a class="ug-div-btn" href="./studio.html?new=1&v=20261227e">+ Create Game</a>
-        <a class="ug-div-btn sec" href="./studio.html?v=20261229b">🛠 My Studio</a>
+        <a class="ug-div-btn sec" href="./studio.html?v=20261229c">🛠 My Studio</a>
         <span class="ug-div-line" aria-hidden="true"></span>
       </div>
       <div class="grid" id="user-games-grid"></div>
@@ -1524,7 +1524,7 @@ function renderGameGraph() {
   }
   const gTitle = officialG ? officialG.title : ugObj.name;
   const gGenre = officialG ? officialG.genre : ('User Game · by @' + (ugObj.authorUser || 'creator'));
-  const gUrl = officialG ? ('./' + officialG.file + '?v=20261229b') : ('./play-user-game.html?id=' + encodeURIComponent(ugObj.id) + '&v=20261227e');
+  const gUrl = officialG ? ('./' + officialG.file + '?v=20261229c') : ('./play-user-game.html?id=' + encodeURIComponent(ugObj.id) + '&v=20261227e');
   const gCover = officialG
     ? officialG.cover
     : (ugObj.icon && ugObj.icon.startsWith('data:image/')
@@ -1985,7 +1985,7 @@ function renderTrending() {
     .map(g => {
       const ps = getGamePlays(g.id);
       const live = (window.UGAccount && UGAccount.getLiveGamePlayers) ? UGAccount.getLiveGamePlayers(g.id) : (ps.live || 0);
-      return { id: g.id, title: g.title, genre: g.genre, cover: g.cover, url: './' + g.file + '?v=20261229b', winCount: ps[trendWin] || 0, total: ps.total || 0, live, isUser: false, rating: '' };
+      return { id: g.id, title: g.title, genre: g.genre, cover: g.cover, url: './' + g.file + '?v=20261229c', winCount: ps[trendWin] || 0, total: ps.total || 0, live, isUser: false, rating: '' };
     });
   const userGames = (window.UGAccount && UGAccount.getUserGames) ? UGAccount.getUserGames() : [];
   const userItems = userGames
@@ -2163,7 +2163,7 @@ function render() {
   countPill.textContent = gameCount ? `${gameCount} Official + ${ugCnt} User Games` : 'Chat App';
   grid.innerHTML = '';
   list.forEach((g, idx) => {
-    const soloUrl = './' + g.file + '?v=20261229b';
+    const soloUrl = './' + g.file + '?v=20261229c';
     const ps = getGamePlays(g.id);
     const card = document.createElement('article');
     card.className = 'card';
@@ -2379,7 +2379,7 @@ render();
     if (admShell) admShell.style.display = (st && st.admin) ? '' : 'none';
     if (!accBtn) return;
     if (st && st.signedIn) {
-      accBtn.innerHTML = `${UGAccount.badgeHtml(st.verified, st.vip, st.admin)}${UGAccount.avatarHtml(st.avatar, st.disp || st.user, 22)}<span>${UGAccount.esc(st.disp || st.user)}</span>${st.banned ? ' <strong style="color:#f87171;font-size:11px">[BANNED]</strong>' : UGAccount.onlineDotHtml(true)}`;
+      accBtn.innerHTML = `${UGAccount.badgeHtml(st.verified, st.vip, st.admin)}${UGAccount.avatarHtml(st.avatar, st.disp || st.user, 22)}${UGAccount.nameHtml ? UGAccount.nameHtml(st.disp || st.user, st.uid, st.user, st.nameColor) : `<span>${UGAccount.esc(st.disp || st.user)}</span>`}${st.banned ? ' <strong style="color:#f87171;font-size:11px">[BANNED]</strong>' : UGAccount.onlineDotHtml(true)}`;
     } else {
       accBtn.textContent = 'Account / Sign In';
     }
@@ -2597,6 +2597,18 @@ render();
       <input class="ug-in" id="ug-tag" maxlength="60" value="${esc(st.tagline || '')}" placeholder="e.g. Grinding Grid Runner 10×">
       <label class="ug-lbl" for="ug-bio">Bio <span id="ug-bioc" style="font-weight:400;text-transform:none"></span></label>
       <textarea class="ug-ta" id="ug-bio" maxlength="400" placeholder="Tell players about yourself...">${esc(st.bio || '')}</textarea>
+      <div style="margin:10px 0;padding:11px 12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid ${(st.vip || st.admin) ? 'rgba(255,212,0,.38)' : 'rgba(255,255,255,.12)'}">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">
+          <span class="ug-lbl" style="margin:0;color:#fde047">🎨 Account Name Color <span style="opacity:.75;font-weight:600">(VIP &amp; Admin)</span></span>
+          ${(st.vip || st.admin) ? `<button type="button" id="ug-nc-reset" style="padding:3px 8px;border-radius:8px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#cbd5e1;font-size:11px;font-weight:700;cursor:pointer">Reset Default</button>` : ''}
+        </div>
+        ${(st.vip || st.admin)
+          ? `<div style="margin-bottom:8px;font-size:14px;font-weight:800">Preview: <span id="ug-nc-prev" style="${st.nameColor ? `color:${esc(st.nameColor)};text-shadow:0 0 10px ${esc(st.nameColor)}66` : 'color:#fff'}">${esc(st.disp || st.user)}</span></div>
+             <div id="ug-nc-picker"></div>`
+          : `<div style="font-size:12px;color:#94a3b8;line-height:1.45;margin-bottom:8px">Unlock a custom rainbow color for your username across UltimateGames &amp; Chat with <b>VIP Membership</b>!</div>
+             <button type="button" id="ug-nc-getvip" class="ug-btn sec" style="margin:0;padding:7px 10px;font-size:12px;border-color:rgba(255,212,0,.45);color:#fde047">👑 Get VIP (50 GP or $5/mo)</button>`
+        }
+      </div>
       <label class="ug-chk"><input type="checkbox" id="ug-chat" ${st.chatOn !== false ? 'checked' : ''}> Allow direct messages in Orb Wars</label>
       <div class="ug-err" id="ug-err">${esc(errMsg || '')}</div>
       <div class="ug-ok" id="ug-ok">${esc(okMsg || '')}</div>
@@ -2719,13 +2731,32 @@ render();
     const updBioC = () => { bioC.textContent = `(${bioEl.value.length}/400)`; };
     updBioC(); bioEl.oninput = updBioC;
 
+    let pickedNameColor = st.nameColor || '';
+    const ncWrap = document.getElementById('ug-nc-picker');
+    const ncPrev = document.getElementById('ug-nc-prev');
+    const ncReset = document.getElementById('ug-nc-reset');
+    const ncGetVip = document.getElementById('ug-nc-getvip');
+    if (ncWrap && UGAccount.mountColorPicker) {
+      UGAccount.mountColorPicker(ncWrap, pickedNameColor || '#00e5ff', (hex) => {
+        pickedNameColor = hex;
+        if (ncPrev) { ncPrev.style.color = hex; ncPrev.style.textShadow = `0 0 10px ${hex}66`; }
+      });
+    }
+    if (ncReset) ncReset.onclick = () => {
+      pickedNameColor = '';
+      if (ncPrev) { ncPrev.style.color = '#fff'; ncPrev.style.textShadow = 'none'; }
+    };
+    if (ncGetVip) ncGetVip.onclick = () => { closeModal(); if (UGAccount.openStoreModal) UGAccount.openStoreModal(); };
+
     document.getElementById('ug-save').onclick = async () => {
-      const err = await UGAccount.updateProfileFields({
+      const payload = {
         disp: document.getElementById('ug-disp').value,
         tagline: document.getElementById('ug-tag').value,
         bio: bioEl.value,
         chatOn: document.getElementById('ug-chat').checked
-      });
+      };
+      if (st.vip || st.admin) payload.nameColor = pickedNameColor;
+      const err = await UGAccount.updateProfileFields(payload);
       if (err) renderModal(err);
       else renderModal('', 'Profile saved across UltimateGames!');
     };
@@ -2900,7 +2931,7 @@ render();
       const iframe = document.createElement('iframe');
       iframe.className = 'ug-live-frame';
       iframe.allow = 'fullscreen; pointer-lock; autoplay';
-      iframe.src = './play-user-game.html?id=' + encodeURIComponent(gid) + '&embed=1&v=20261229b';
+      iframe.src = './play-user-game.html?id=' + encodeURIComponent(gid) + '&embed=1&v=20261229c';
       overlay.appendChild(iframe);
       entry = { iframe, gid, name: resolveName(gid, fallbackName), paused: false };
       openFrames.set(gid, entry);
