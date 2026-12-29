@@ -391,31 +391,47 @@
     if (!conn || !conn.open || !snap || typeof snap !== 'object') return;
     const entries = Object.entries(snap);
     if (!entries.length) return;
-    // Always send online/ and names/ FIRST so online presence & session timers appear immediately
+    // Always send online/, names/, dms/, admin_events/, admin_sfx/, and profiles/ FIRST so online status & messages appear instantly
     const prio = [], rest = [];
     for (const e of entries) {
-      if (e[0].startsWith('online/') || e[0].startsWith('names/')) prio.push(e);
-      else rest.push(e);
+      const k = e[0];
+      if (k.startsWith('online/') || k.startsWith('names/') || k.startsWith('dms/') || k.startsWith('admin_events/') || k.startsWith('admin_sfx/') || k.startsWith('profiles/')) {
+        prio.push(e);
+      } else {
+        rest.push(e);
+      }
     }
     const ordered = prio.concat(rest);
-    const MAX_CHUNK_BYTES = 12000;
-    let chunk = {}, chunkSize = 2, part = 0;
-    const flushChunk = () => {
+    const MAX_CHUNK_BYTES = 10000;
+    const chunks = [];
+    let chunk = {}, chunkSize = 2;
+    const pushChunk = () => {
       if (!Object.keys(chunk).length) return;
-      const sid = baseSid + '_p' + (part++);
-      rememberId(seenSyncIds, sid);
-      try { if (conn.open) conn.send({ kind: 'sync', sid, snap: chunk }); } catch (_) {}
+      chunks.push(chunk);
       chunk = {}; chunkSize = 2;
     };
     for (const [k, v] of ordered) {
       let sz = 256;
       try { sz = k.length + JSON.stringify(v).length + 8; } catch (_) {}
-      if (chunkSize > 2 && chunkSize + sz > MAX_CHUNK_BYTES) flushChunk();
+      if (chunkSize > 2 && chunkSize + sz > MAX_CHUNK_BYTES) pushChunk();
       chunk[k] = v;
       chunkSize += sz;
-      if (chunkSize >= MAX_CHUNK_BYTES) flushChunk();
+      if (chunkSize >= MAX_CHUNK_BYTES) pushChunk();
     }
-    flushChunk();
+    pushChunk();
+    // Send first 6 priority chunks immediately, then pace remaining chunks so WebRTC never overflows
+    let idx = 0;
+    const pump = () => {
+      if (!conn || !conn.open) return;
+      const limit = Math.min(chunks.length, idx + 6);
+      for (; idx < limit; idx++) {
+        const sid = baseSid + '_p' + idx;
+        rememberId(seenSyncIds, sid);
+        try { if (conn.open) conn.send({ kind: 'sync', sid, snap: chunks[idx] }); } catch (_) {}
+      }
+      if (idx < chunks.length) setTimeout(pump, 20);
+    };
+    pump();
   }
 
   function stampOnlineRx(k, v, isLiveOp) {
@@ -575,6 +591,8 @@
       conn._agOpened = true;
       conn._lastSeen = Date.now();
       if (!slotId) hubClients.add(conn);
+      // Immediately exchange digest so missing online status, DMs, and profiles sync right away
+      try { if (conn.open) conn.send({ kind: 'digest', map: getPublicDigest() }); } catch (_) {}
       sendSnapChunked(conn, tabId + '_s' + (++syncSeq), getPublicSnapshot());
       flushPendingHubOps(conn);
       fireHubConnect();
@@ -596,13 +614,20 @@
 
   function connectToAllSlots() {
     if (!clientPeer || clientPeer.destroyed || !clientPeer.open) return;
+    const now = Date.now();
     for (const slot of HUB_SLOTS) {
       if (slot === myHubSlot) continue;
       const existing = hubOutConns.get(slot);
-      if (existing && (existing.open || Date.now() - (existing._createdAt || 0) < 6000)) continue;
+      if (existing) {
+        if (existing.open) continue;
+        if (now - (existing._createdAt || 0) < 4500) continue;
+        // Close & prune stuck half-open connection before dialing fresh!
+        try { existing.close(); } catch (_) {}
+        hubOutConns.delete(slot);
+      }
       try {
         const c = clientPeer.connect(slot, { reliable: true });
-        c._createdAt = Date.now();
+        c._createdAt = now;
         hubOutConns.set(slot, c);
         wireHubConn(c, slot);
       } catch (_) {}
@@ -615,8 +640,10 @@
       hubClaimTimer = null;
       if (myHubSlot || allOpenHubConns().length > 0) return;
       claimFreeHubSlot(0);
-    }, delayMs || 1500);
+    }, delayMs || 1800);
   }
+
+  let isolatedHostSince = 0;
 
   function claimFreeHubSlot(idx) {
     if (typeof global.Peer === 'undefined' || myHubSlot || idx >= HUB_SLOTS.length) return;
@@ -628,10 +655,12 @@
       hp.on('open', () => {
         if (hp !== hostPeer) return;
         myHubSlot = slot;
-        // Drop any self-connection to our own slot, and bridge to other slots
+        isolatedHostSince = Date.now();
+        // Drop any self-connection to our own slot, and bridge to all other slots
         const selfConn = hubOutConns.get(slot);
         if (selfConn) { try { selfConn.close(); } catch (_) {} hubOutConns.delete(slot); }
         connectToAllSlots();
+        setTimeout(connectToAllSlots, 2000);
         fireHubConnect();
       });
       hp.on('disconnected', () => {
@@ -650,7 +679,7 @@
           // Slot already owned — connect to it and try claiming next backup slot if still isolated
           connectToAllSlots();
           if (idx + 1 < HUB_SLOTS.length) {
-            setTimeout(() => { if (!myHubSlot && allOpenHubConns().length === 0) claimFreeHubSlot(idx + 1); }, 350);
+            setTimeout(() => { if (!myHubSlot && allOpenHubConns().length === 0) claimFreeHubSlot(idx + 1); }, 450);
           }
         }
       });
@@ -667,7 +696,7 @@
       try { clientPeer.reconnect(); } catch (_) {}
     } else if (clientPeer.open) {
       connectToAllSlots();
-      if (!myHubSlot && allOpenHubConns().length === 0) scheduleClaimCheck(1500);
+      if (!myHubSlot && allOpenHubConns().length === 0) scheduleClaimCheck(1800);
     }
   }
 
@@ -685,8 +714,16 @@
     if (typeof global.Peer === 'undefined') return;
     if (!hubGlobalWired && typeof window !== 'undefined') {
       hubGlobalWired = true;
-      window.addEventListener('online', () => { ensureHubConnected(); setTimeout(requestSync, 600); });
+      window.addEventListener('online', () => { ensureHubConnected(); setTimeout(requestSync, 500); });
       window.addEventListener('focus', () => { ensureHubConnected(); requestSync(); });
+      if (typeof document !== 'undefined') {
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') {
+            ensureHubConnected();
+            setTimeout(requestSync, 400);
+          }
+        });
+      }
       // Release PeerJS ID cleanly on navigation/close so no zombie hub blocks the slot
       const releasePeers = () => {
         try { if (hostPeer && !hostPeer.destroyed) hostPeer.destroy(); } catch (_) {}
@@ -702,13 +739,16 @@
       p.on('open', () => {
         if (p !== clientPeer) return;
         connectToAllSlots();
-        scheduleClaimCheck(1500);
+        // Fast startup retries so brief ICE stalls never leave you isolated!
+        setTimeout(() => { if (p === clientPeer) connectToAllSlots(); }, 2200);
+        setTimeout(() => { if (p === clientPeer) { connectToAllSlots(); requestSync(); } }, 4800);
+        scheduleClaimCheck(2400);
       });
       p.on('disconnected', () => {
         if (p === clientPeer && !p.destroyed) { try { p.reconnect(); } catch (_) {} }
       });
       p.on('close', () => {
-        if (p === clientPeer) { clientPeer = null; setTimeout(() => ensureHubConnected(), 1200); }
+        if (p === clientPeer) { clientPeer = null; setTimeout(() => ensureHubConnected(), 1000); }
       });
       p.on('error', () => {
         if (p === clientPeer && allOpenHubConns().length === 0 && !myHubSlot) scheduleClaimCheck(2000);
@@ -720,23 +760,32 @@
         const now = Date.now();
         // Keepalive ping & stale-connection pruning
         for (const c of allOpenHubConns()) {
-          if (now - (c._lastSeen || 0) > 26000) {
+          if (now - (c._lastSeen || 0) > 22000) {
             try { c.close(); } catch (_) {}
             continue;
           }
           try { c.send({ kind: 'ping', t: now }); } catch (_) {}
         }
-        // Lightweight digest sync so no account, online status, message, or GP is ever missed
+        // Anti-split-brain: if hosting a backup slot alone with 0 peers for 12s, release & re-probe primary slots
         const conns = allOpenHubConns();
         if (conns.length > 0) {
+          isolatedHostSince = 0;
           const map = getPublicDigest();
           for (const c of conns) {
             try { c.send({ kind: 'digest', map }); } catch (_) {}
           }
+        } else if (myHubSlot && myHubSlot !== HUB_SLOTS[0]) {
+          if (!isolatedHostSince) isolatedHostSince = now;
+          else if (now - isolatedHostSince > 12000) {
+            isolatedHostSince = 0;
+            try { if (hostPeer && !hostPeer.destroyed) hostPeer.destroy(); } catch (_) {}
+            hostPeer = null;
+            myHubSlot = null;
+          }
         }
         // Reconnect to any open slots or claim a free slot if isolated
         ensureHubConnected();
-      }, 10000);
+      }, 6000);
     }
   }
 
