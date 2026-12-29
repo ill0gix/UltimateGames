@@ -3704,7 +3704,7 @@
     reconcileAdminEvents();
   }
 
-  // ---- Built-In Admin Soundboard (50 Kid-Friendly Meme Sounds) ----
+  // ---- Built-In Admin Soundboard (50 Real Kid-Friendly Meme Sound Effects) ----
   const ADMIN_SOUNDBOARD = [
     // Classic Memes (12)
     { id: 'vine_boom', name: 'Vine Boom', icon: '💥', cat: 'Classic Memes' },
@@ -3722,33 +3722,33 @@
     // Explosions (8)
     { id: 'exp_classic', name: 'Classic Boom Explosion', icon: '💣', cat: 'Explosions' },
     { id: 'exp_nuke', name: 'Mega Nuke Blast', icon: '☢️', cat: 'Explosions' },
-    { id: 'exp_fuse', name: 'Fuse Sizzle + Boom', icon: '🟩', cat: 'Explosions' },
-    { id: 'exp_cartoon', name: 'Cartoon Dynamite', icon: '🧨', cat: 'Explosions' },
-    { id: 'exp_plasma', name: 'Plasma Implosion', icon: '🌌', cat: 'Explosions' },
-    { id: 'exp_firework', name: 'Firework Whistle & Pop', icon: '🎇', cat: 'Explosions' },
-    { id: 'exp_8bit', name: '8-Bit Retro Explosion', icon: '👾', cat: 'Explosions' },
+    { id: 'exp_fuse', name: 'Creeper Explosion', icon: '🟩', cat: 'Explosions' },
+    { id: 'exp_cartoon', name: 'Cartoon Explosion', icon: '🧨', cat: 'Explosions' },
+    { id: 'exp_plasma', name: 'Seismic Charge', icon: '🌌', cat: 'Explosions' },
+    { id: 'exp_firework', name: 'Firework Explosion', icon: '🎇', cat: 'Explosions' },
+    { id: 'exp_8bit', name: '8-Bit Explosion', icon: '👾', cat: 'Explosions' },
     { id: 'exp_thunder', name: 'Thunderclap Crash', icon: '⛈️', cat: 'Explosions' },
     // Gaming & Geometry Dash (12)
     { id: 'gd_fire_hole', name: 'GD: Fire in the Hole!', icon: '🔥', cat: 'Gaming & GD' },
     { id: 'gd_water_hill', name: 'GD: Water on the Hill!', icon: '🟢', cat: 'Gaming & GD' },
-    { id: 'gd_crash', name: 'GD Spike Crash', icon: '🔺', cat: 'Gaming & GD' },
-    { id: 'gd_orb', name: 'GD Jump Orb Bounce', icon: '✨', cat: 'Gaming & GD' },
-    { id: 'oof', name: 'Classic Oof', icon: '🧱', cat: 'Gaming & GD' },
-    { id: 'sus_alert', name: 'Sus Emergency Alert', icon: '📮', cat: 'Gaming & GD' },
+    { id: 'gd_crash', name: 'GD Death Sound', icon: '🔺', cat: 'Gaming & GD' },
+    { id: 'gd_orb', name: 'Mario Jump', icon: '✨', cat: 'Gaming & GD' },
+    { id: 'oof', name: 'Roblox Oof', icon: '🧱', cat: 'Gaming & GD' },
+    { id: 'sus_alert', name: 'Among Us Role Reveal', icon: '📮', cat: 'Gaming & GD' },
     { id: 'victory_fanfare', name: 'Victory Fanfare', icon: '🏆', cat: 'Gaming & GD' },
-    { id: 'level_up', name: 'Level Up Chime', icon: '⬆️', cat: 'Gaming & GD' },
-    { id: 'coin_ding', name: 'Classic Coin Ding', icon: '🪙', cat: 'Gaming & GD' },
-    { id: 'game_over', name: 'Game Over Slide', icon: '📉', cat: 'Gaming & GD' },
-    { id: 'pc_shutdown', name: 'PC Shutdown Chime', icon: '💻', cat: 'Gaming & GD' },
-    { id: 'pc_error', name: 'PC Error Bonk', icon: '⚠️', cat: 'Gaming & GD' },
+    { id: 'level_up', name: 'Minecraft Level Up', icon: '⬆️', cat: 'Gaming & GD' },
+    { id: 'coin_ding', name: 'Mario Coin', icon: '🪙', cat: 'Gaming & GD' },
+    { id: 'game_over', name: 'Mario Game Over', icon: '📉', cat: 'Gaming & GD' },
+    { id: 'pc_shutdown', name: 'Windows XP Shutdown', icon: '💻', cat: 'Gaming & GD' },
+    { id: 'pc_error', name: 'Windows XP Error', icon: '⚠️', cat: 'Gaming & GD' },
     // Cartoon & Goofy (10)
     { id: 'boing', name: 'Cartoon Boing', icon: '🦘', cat: 'Cartoon & Goofy' },
     { id: 'whistle_up', name: 'Slide Whistle Up', icon: '🪈', cat: 'Cartoon & Goofy' },
-    { id: 'whistle_down', name: 'Slide Whistle Fall', icon: '🎢', cat: 'Cartoon & Goofy' },
-    { id: 'bonk', name: 'Cartoon Bonk', icon: '🔨', cat: 'Cartoon & Goofy' },
+    { id: 'whistle_down', name: 'Slide Whistle Down', icon: '🎢', cat: 'Cartoon & Goofy' },
+    { id: 'bonk', name: 'Bonk!', icon: '🔨', cat: 'Cartoon & Goofy' },
     { id: 'squeaky_duck', name: 'Rubber Duck Squeak', icon: '🦆', cat: 'Cartoon & Goofy' },
-    { id: 'banana_slip', name: 'Banana Peel Slip', icon: '🍌', cat: 'Cartoon & Goofy' },
-    { id: 'clown_honk', name: 'Clown Horn Honk', icon: '🤡', cat: 'Cartoon & Goofy' },
+    { id: 'banana_slip', name: 'Cartoon Slip', icon: '🍌', cat: 'Cartoon & Goofy' },
+    { id: 'clown_honk', name: 'Clown Horn', icon: '🤡', cat: 'Cartoon & Goofy' },
     { id: 'laser_pew', name: 'Pew Pew Laser', icon: '🔫', cat: 'Cartoon & Goofy' },
     { id: 'bell_ding', name: 'Correct Answer Ding!', icon: '🛎️', cat: 'Cartoon & Goofy' },
     { id: 'buzzer_wrong', name: 'Wrong Answer Buzzer', icon: '❌', cat: 'Cartoon & Goofy' },
@@ -3757,467 +3757,27 @@
     { id: 'sheesh', name: 'Sheeeesh!', icon: '🥶', cat: 'Hype & Voice' },
     { id: 'skill_issue', name: 'Skill Issue', icon: '💀', cat: 'Hype & Voice' },
     { id: 'emotional_dmg', name: 'Emotional Damage!', icon: '💔', cat: 'Hype & Voice' },
-    { id: 'no_way', name: 'No Way!!', icon: '🤯', cat: 'Hype & Voice' },
-    { id: 'tactical_alarm', name: 'Tactical Siren Alarm', icon: '🚨', cat: 'Hype & Voice' },
-    { id: 'epic_gong', name: 'Epic Gong Hit', icon: '🪘', cat: 'Hype & Voice' },
+    { id: 'no_way', name: 'OMG / Wow!', icon: '🤯', cat: 'Hype & Voice' },
+    { id: 'tactical_alarm', name: 'Emergency Meeting!', icon: '🚨', cat: 'Hype & Voice' },
+    { id: 'epic_gong', name: 'Epic Gong', icon: '🪘', cat: 'Hype & Voice' },
     { id: 'bass_drop', name: 'Epic Bass Drop', icon: '🎬', cat: 'Hype & Voice' }
   ];
 
-  let sfxAC = null, sfxRevBuf = null, sfxNoiseBuf = null;
   const seenSfxIds = new Set();
-
-  function getSfxAudio() {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return null;
-    if (!sfxAC) sfxAC = new AC();
-    if (sfxAC.state === 'suspended') sfxAC.resume().catch(() => {});
-    if (!sfxRevBuf) {
-      const len = Math.floor(sfxAC.sampleRate * 2.2);
-      const buf = sfxAC.createBuffer(2, len, sfxAC.sampleRate);
-      for (let ch = 0; ch < 2; ch++) {
-        const d = buf.getChannelData(ch);
-        for (let i = 0; i < len; i++) {
-          d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.7);
-        }
-      }
-      sfxRevBuf = buf;
-    }
-    if (!sfxNoiseBuf) {
-      const len = Math.floor(sfxAC.sampleRate * 2.5);
-      const buf = sfxAC.createBuffer(1, len, sfxAC.sampleRate);
-      const d = buf.getChannelData(0);
-      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-      sfxNoiseBuf = buf;
-    }
-    return sfxAC;
-  }
-
-  function speakMeme(text, pitch, rate) {
-    try {
-      if (typeof window === 'undefined' || !window.speechSynthesis) return;
-      const u = new SpeechSynthesisUtterance(text);
-      u.pitch = pitch || 1;
-      u.rate = rate || 1;
-      u.volume = 1;
-      window.speechSynthesis.cancel();
-      window.speechSynthesis.speak(u);
-    } catch (_) {}
-  }
+  const sfxUrlCache = new Map();
 
   function playMemeSound(soundId) {
-    const ac = getSfxAudio();
-    if (!ac) return;
-    const t = ac.currentTime;
-    const makeRev = (wet = 0.55) => {
-      const conv = ac.createConvolver();
-      conv.buffer = sfxRevBuf;
-      const wg = ac.createGain();
-      wg.gain.value = wet;
-      conv.connect(wg);
-      wg.connect(ac.destination);
-      return conv;
-    };
-    const osc = (type, f0, f1, start, dur, vol, dest) => {
-      const o = ac.createOscillator();
-      const g = ac.createGain();
-      o.type = type;
-      o.frequency.setValueAtTime(Math.max(18, f0), t + start);
-      if (f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(18, f1), t + start + dur);
-      g.gain.setValueAtTime(0.0001, t + start);
-      g.gain.linearRampToValueAtTime(vol, t + start + Math.min(0.015, dur * 0.2));
-      g.gain.exponentialRampToValueAtTime(0.0001, t + start + dur);
-      o.connect(g);
-      g.connect(dest || ac.destination);
-      o.start(t + start);
-      o.stop(t + start + dur + 0.03);
-    };
-    const noise = (start, dur, vol, fType, freq, q, dest) => {
-      const src = ac.createBufferSource();
-      src.buffer = sfxNoiseBuf;
-      const flt = ac.createBiquadFilter();
-      flt.type = fType || 'lowpass';
-      flt.frequency.setValueAtTime(freq || 800, t + start);
-      if (q) flt.Q.value = q;
-      const g = ac.createGain();
-      g.gain.setValueAtTime(0.0001, t + start);
-      g.gain.linearRampToValueAtTime(vol, t + start + Math.min(0.012, dur * 0.15));
-      g.gain.exponentialRampToValueAtTime(0.0001, t + start + dur);
-      src.connect(flt); flt.connect(g); g.connect(dest || ac.destination);
-      src.start(t + start);
-      src.stop(t + start + dur + 0.03);
-    };
-
+    if (!soundId) return;
     try {
-      switch (soundId) {
-        case 'vine_boom': {
-          const r = makeRev(0.7);
-          osc('sine', 135, 32, 0, 1.35, 0.95, ac.destination);
-          osc('sine', 135, 32, 0, 1.35, 0.7, r);
-          osc('triangle', 90, 26, 0, 0.7, 0.45, r);
-          noise(0, 0.22, 0.65, 'lowpass', 240, 1, r);
-          break;
-        }
-        case 'bruh': {
-          const r = makeRev(0.4);
-          speakMeme('Bruh', 0.45, 0.78);
-          osc('sawtooth', 145, 78, 0, 0.52, 0.22, r);
-          osc('sine', 110, 55, 0, 0.55, 0.35, ac.destination);
-          break;
-        }
-        case 'fart_reverb': {
-          const r = makeRev(0.95);
-          const o = ac.createOscillator();
-          const lfo = ac.createOscillator();
-          const lfoG = ac.createGain();
-          const flt = ac.createBiquadFilter();
-          const g = ac.createGain();
-          o.type = 'sawtooth';
-          o.frequency.setValueAtTime(88, t);
-          o.frequency.exponentialRampToValueAtTime(42, t + 0.65);
-          lfo.frequency.setValueAtTime(28, t);
-          lfo.frequency.linearRampToValueAtTime(14, t + 0.65);
-          lfoG.gain.value = 34;
-          lfo.connect(lfoG); lfoG.connect(o.frequency);
-          flt.type = 'bandpass'; flt.frequency.value = 260; flt.Q.value = 1.6;
-          g.gain.setValueAtTime(0.001, t);
-          g.gain.linearRampToValueAtTime(0.85, t + 0.03);
-          g.gain.exponentialRampToValueAtTime(0.001, t + 0.72);
-          o.connect(flt); flt.connect(g);
-          g.connect(ac.destination); g.connect(r);
-          o.start(t); lfo.start(t); o.stop(t + 0.75); lfo.stop(t + 0.75);
-          noise(0.02, 0.55, 0.25, 'bandpass', 320, 2, r);
-          break;
-        }
-        case 'metal_pipe': {
-          const r = makeRev(0.75);
-          const freqs = [412, 689, 1085, 1468, 2110, 2790, 3420];
-          const hit = (off, amp) => {
-            noise(off, 0.07, 0.75 * amp, 'highpass', 1200, 1, r);
-            freqs.forEach((f, idx) => {
-              const d = (1.55 - idx * 0.13) * amp;
-              osc('square', f, f * 0.992, off, Math.max(0.25, d), (0.16 / (1 + idx * 0.25)) * amp, r);
-              osc('sine', f * 1.01, f, off, Math.max(0.3, d * 1.1), (0.18 / (1 + idx * 0.2)) * amp, ac.destination);
-            });
-          };
-          hit(0, 1.0);
-          hit(0.32, 0.42);
-          hit(0.51, 0.2);
-          break;
-        }
-        case 'taco_bell': {
-          const r = makeRev(0.85);
-          [220, 440, 524, 659, 882, 1176].forEach((f, i) => {
-            osc('sine', f, f * 0.997, 0, 2.0 - i * 0.18, 0.28 / (1 + i * 0.35), r);
-            osc('triangle', f, f, 0, 1.5 - i * 0.15, 0.14 / (1 + i * 0.4), ac.destination);
-          });
-          break;
-        }
-        case 'mlg_airhorn': {
-          const r = makeRev(0.45);
-          const blast = (st, dur) => {
-            [466, 471, 698, 704, 932].forEach(f => {
-              osc('sawtooth', f, f * 1.01, st, dur, 0.14, r);
-              osc('sawtooth', f, f * 1.01, st, dur, 0.11, ac.destination);
-            });
-          };
-          blast(0, 0.14); blast(0.17, 0.14); blast(0.35, 0.65);
-          break;
-        }
-        case 'sad_trombone': {
-          [[293.66, 0, 0.34], [277.18, 0.36, 0.34], [261.63, 0.72, 0.34]].forEach(([f, st, d]) => {
-            osc('sawtooth', f, f * 0.985, st, d, 0.22, ac.destination);
-            osc('triangle', f * 2, f * 1.97, st, d, 0.1, ac.destination);
-          });
-          osc('sawtooth', 246.94, 215, 1.08, 0.95, 0.26, makeRev(0.35));
-          osc('sawtooth', 246.94, 215, 1.08, 0.95, 0.2, ac.destination);
-          break;
-        }
-        case 'ba_dum_tss': {
-          osc('sine', 165, 72, 0, 0.18, 0.6, ac.destination);
-          osc('sine', 130, 58, 0.22, 0.22, 0.65, ac.destination);
-          noise(0.22, 0.14, 0.35, 'bandpass', 1800, 1, ac.destination);
-          noise(0.52, 0.65, 0.55, 'highpass', 5200, 1, makeRev(0.4));
-          break;
-        }
-        case 'crickets': {
-          for (let c = 0; c < 3; c++) {
-            const base = c * 0.55;
-            for (let p = 0; p < 4; p++) osc('sine', 4350 + (p % 2) * 160, 4250, base + p * 0.06, 0.045, 0.18, ac.destination);
-          }
-          break;
-        }
-        case 'record_scratch': {
-          osc('sawtooth', 950, 220, 0, 0.14, 0.38, ac.destination);
-          osc('sawtooth', 240, 1380, 0.14, 0.12, 0.42, ac.destination);
-          noise(0, 0.28, 0.35, 'bandpass', 2200, 3, ac.destination);
-          break;
-        }
-        case 'dramatic_dun': {
-          const r = makeRev(0.7);
-          const chord = (st, dur, freqs) => freqs.forEach(f => {
-            osc('sawtooth', f, f, st, dur, 0.16, r);
-            osc('triangle', f * 0.5, f * 0.5, st, dur, 0.18, ac.destination);
-          });
-          chord(0, 0.22, [220, 261.6, 329.6]);
-          chord(0.26, 0.22, [207.6, 246.9, 311.1]);
-          chord(0.54, 1.3, [196, 233.1, 293.7, 392]);
-          break;
-        }
-        case 'applause': {
-          const r = makeRev(0.55);
-          for (let i = 0; i < 24; i++) {
-            noise(i * 0.055 + Math.random() * 0.03, 0.08, 0.18 + Math.random() * 0.14, 'bandpass', 1100 + Math.random() * 1400, 1.4, r);
-          }
-          break;
-        }
-        case 'exp_classic': {
-          const r = makeRev(0.65);
-          osc('sine', 120, 24, 0, 1.1, 0.9, ac.destination);
-          noise(0, 1.15, 0.9, 'lowpass', 650, 0.8, r);
-          noise(0, 0.35, 0.7, 'bandpass', 320, 0.7, ac.destination);
-          break;
-        }
-        case 'exp_nuke': {
-          const r = makeRev(0.95);
-          osc('sine', 95, 18, 0, 2.2, 1.0, ac.destination);
-          osc('sawtooth', 62, 19, 0.05, 1.8, 0.45, r);
-          noise(0, 2.3, 0.95, 'lowpass', 420, 0.6, r);
-          noise(0, 0.6, 0.85, 'lowpass', 1400, 0.5, ac.destination);
-          break;
-        }
-        case 'exp_fuse': {
-          const r = makeRev(0.6);
-          noise(0, 0.78, 0.35, 'highpass', 3400, 1.5, ac.destination);
-          osc('sine', 150, 28, 0.8, 0.95, 0.95, ac.destination);
-          noise(0.8, 1.0, 0.9, 'lowpass', 720, 0.8, r);
-          break;
-        }
-        case 'exp_cartoon': {
-          const r = makeRev(0.5);
-          osc('sine', 1400, 280, 0, 0.38, 0.25, ac.destination);
-          osc('sine', 180, 34, 0.4, 0.65, 0.85, ac.destination);
-          noise(0.4, 0.65, 0.85, 'lowpass', 1100, 0.7, r);
-          break;
-        }
-        case 'exp_plasma': {
-          const r = makeRev(0.8);
-          osc('sine', 60, 620, 0, 0.38, 0.45, ac.destination);
-          osc('sawtooth', 260, 24, 0.42, 1.35, 0.65, r);
-          osc('sine', 140, 22, 0.42, 1.4, 0.9, ac.destination);
-          noise(0.42, 0.9, 0.6, 'bandpass', 520, 1.2, r);
-          break;
-        }
-        case 'exp_firework': {
-          const r = makeRev(0.65);
-          osc('sine', 750, 2200, 0, 0.42, 0.22, ac.destination);
-          noise(0.44, 0.22, 0.8, 'lowpass', 900, 0.7, r);
-          for (let i = 0; i < 12; i++) noise(0.5 + i * 0.055, 0.04, 0.35, 'highpass', 3600, 1, r);
-          break;
-        }
-        case 'exp_8bit': {
-          for (let i = 0; i < 16; i++) {
-            osc('square', 280 - i * 15 + (i % 3) * 40, 40, i * 0.04, 0.06, 0.32 * (1 - i / 18), ac.destination);
-          }
-          noise(0, 0.65, 0.55, 'bandpass', 540, 0.9, ac.destination);
-          break;
-        }
-        case 'exp_thunder': {
-          const r = makeRev(0.9);
-          noise(0, 0.14, 0.95, 'highpass', 900, 0.7, r);
-          noise(0.08, 2.0, 0.85, 'lowpass', 260, 0.7, r);
-          osc('sine', 78, 26, 0.05, 1.6, 0.6, ac.destination);
-          break;
-        }
-        case 'gd_fire_hole': {
-          const r = makeRev(0.85);
-          speakMeme('FIRE IN THE HOLE!', 1.25, 1.08);
-          osc('sine', 155, 34, 0.02, 1.15, 0.85, ac.destination);
-          osc('sawtooth', 220, 55, 0.02, 0.7, 0.32, r);
-          noise(0.04, 0.75, 0.65, 'lowpass', 720, 0.9, r);
-          break;
-        }
-        case 'gd_water_hill': {
-          const r = makeRev(0.75);
-          speakMeme('WATER ON THE HILL!', 1.18, 1.05);
-          osc('sine', 420, 880, 0, 0.35, 0.28, r);
-          noise(0.05, 0.65, 0.45, 'bandpass', 1400, 1.8, r);
-          break;
-        }
-        case 'gd_crash': {
-          noise(0, 0.16, 0.75, 'bandpass', 1400, 0.9, ac.destination);
-          osc('square', 360, 72, 0, 0.18, 0.45, ac.destination);
-          osc('sine', 180, 42, 0, 0.22, 0.65, ac.destination);
-          break;
-        }
-        case 'gd_orb': {
-          osc('triangle', 320, 1180, 0, 0.22, 0.45, ac.destination);
-          osc('sine', 640, 1760, 0.03, 0.22, 0.3, makeRev(0.3));
-          break;
-        }
-        case 'oof': {
-          speakMeme('Oof', 0.62, 1.15);
-          osc('triangle', 240, 105, 0, 0.22, 0.5, ac.destination);
-          noise(0, 0.08, 0.25, 'lowpass', 480, 1, ac.destination);
-          break;
-        }
-        case 'sus_alert': {
-          const r = makeRev(0.6);
-          osc('sine', 110, 104, 0, 0.65, 0.55, r);
-          osc('sawtooth', 440, 466, 0, 0.22, 0.25, r);
-          osc('sawtooth', 466, 440, 0.24, 0.4, 0.25, r);
-          break;
-        }
-        case 'victory_fanfare': {
-          const r = makeRev(0.45);
-          [[523.25, 0, 0.14], [659.25, 0.14, 0.14], [783.99, 0.28, 0.14], [1046.5, 0.44, 0.55]].forEach(([f, st, d]) => {
-            osc('triangle', f, f, st, d, 0.34, r);
-            osc('sawtooth', f * 0.5, f * 0.5, st, d, 0.16, ac.destination);
-          });
-          break;
-        }
-        case 'level_up': {
-          [440, 554.37, 659.25, 880, 1108.73, 1318.5].forEach((f, i) => {
-            osc('square', f, f, i * 0.065, 0.14, 0.18, ac.destination);
-          });
-          break;
-        }
-        case 'coin_ding': {
-          osc('square', 987.77, 987.77, 0, 0.09, 0.25, ac.destination);
-          osc('square', 1318.51, 1318.51, 0.09, 0.38, 0.25, ac.destination);
-          break;
-        }
-        case 'game_over': {
-          [392, 369.99, 349.23, 329.63].forEach((f, i) => osc('square', f, f * 0.96, i * 0.2, 0.22, 0.2, ac.destination));
-          osc('sawtooth', 261.63, 130, 0.82, 0.65, 0.22, makeRev(0.35));
-          break;
-        }
-        case 'pc_shutdown': {
-          const r = makeRev(0.6);
-          [[830.6, 0, 0.35], [622.25, 0.24, 0.35], [415.3, 0.48, 0.42], [466.16, 0.74, 0.7]].forEach(([f, st, d]) => {
-            osc('sine', f, f, st, d, 0.28, r);
-            osc('triangle', f, f, st, d, 0.12, ac.destination);
-          });
-          break;
-        }
-        case 'pc_error': {
-          [220, 277.18, 329.63].forEach(f => osc('triangle', f, f * 0.98, 0, 0.28, 0.26, ac.destination));
-          break;
-        }
-        case 'boing': {
-          const o = ac.createOscillator(), lfo = ac.createOscillator(), lg = ac.createGain(), g = ac.createGain();
-          o.type = 'sine';
-          o.frequency.setValueAtTime(160, t);
-          o.frequency.exponentialRampToValueAtTime(520, t + 0.55);
-          lfo.frequency.value = 18; lg.gain.value = 55;
-          lfo.connect(lg); lg.connect(o.frequency);
-          g.gain.setValueAtTime(0.5, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.62);
-          o.connect(g); g.connect(ac.destination);
-          o.start(t); lfo.start(t); o.stop(t + 0.65); lfo.stop(t + 0.65);
-          break;
-        }
-        case 'whistle_up': {
-          osc('sine', 420, 2100, 0, 0.55, 0.36, ac.destination);
-          break;
-        }
-        case 'whistle_down': {
-          osc('sine', 1950, 280, 0, 0.65, 0.36, ac.destination);
-          osc('sine', 120, 48, 0.66, 0.18, 0.5, ac.destination);
-          break;
-        }
-        case 'bonk': {
-          osc('sine', 520, 190, 0, 0.14, 0.7, ac.destination);
-          osc('triangle', 840, 310, 0, 0.09, 0.4, ac.destination);
-          break;
-        }
-        case 'squeaky_duck': {
-          osc('triangle', 1250, 1850, 0, 0.11, 0.35, ac.destination);
-          osc('triangle', 1850, 1180, 0.11, 0.09, 0.3, ac.destination);
-          osc('triangle', 1300, 1920, 0.25, 0.11, 0.35, ac.destination);
-          break;
-        }
-        case 'banana_slip': {
-          [523, 659, 784, 987, 1175, 1480, 1760].forEach((f, i) => osc('sine', f, f * 1.05, i * 0.04, 0.07, 0.28, ac.destination));
-          noise(0.32, 0.28, 0.65, 'lowpass', 850, 0.8, ac.destination);
-          osc('sine', 140, 38, 0.32, 0.3, 0.65, ac.destination);
-          break;
-        }
-        case 'clown_honk': {
-          [0, 0.24].forEach(st => {
-            osc('sawtooth', 390, 365, st, 0.16, 0.28, ac.destination);
-            osc('square', 780, 730, st, 0.16, 0.14, ac.destination);
-          });
-          break;
-        }
-        case 'laser_pew': {
-          [0, 0.14, 0.28].forEach(st => {
-            osc('sawtooth', 1600, 210, st, 0.12, 0.28, ac.destination);
-            osc('sine', 2200, 320, st, 0.12, 0.22, ac.destination);
-          });
-          break;
-        }
-        case 'bell_ding': {
-          const r = makeRev(0.5);
-          [0, 0.18].forEach(st => {
-            osc('sine', 1568, 1568, st, 0.65, 0.32, r);
-            osc('sine', 3136, 3136, st, 0.45, 0.14, ac.destination);
-          });
-          break;
-        }
-        case 'buzzer_wrong': {
-          [110, 116.5, 165].forEach(f => osc('sawtooth', f, f * 0.98, 0, 0.55, 0.24, ac.destination));
-          break;
-        }
-        case 'lets_go': {
-          speakMeme("Let's gooo!", 1.2, 1.1);
-          [440, 554, 659, 880].forEach((f, i) => osc('triangle', f, f * 1.04, i * 0.06, 0.24, 0.22, makeRev(0.4)));
-          break;
-        }
-        case 'sheesh': {
-          speakMeme('Sheeesh!', 1.55, 0.9);
-          osc('sine', 1200, 2600, 0, 0.5, 0.18, makeRev(0.6));
-          break;
-        }
-        case 'skill_issue': {
-          speakMeme('Skill issue', 0.85, 0.92);
-          osc('sine', 130, 32, 0.05, 1.0, 0.8, makeRev(0.65));
-          break;
-        }
-        case 'emotional_dmg': {
-          speakMeme('Emotional damage!', 1.08, 1.02);
-          const r = makeRev(0.8);
-          [180, 270, 360, 510].forEach(f => osc('triangle', f, f * 0.96, 0.1, 1.3, 0.2, r));
-          break;
-        }
-        case 'no_way': {
-          speakMeme('No way!', 1.28, 1.05);
-          osc('sine', 160, 38, 0.02, 0.85, 0.75, makeRev(0.55));
-          break;
-        }
-        case 'tactical_alarm': {
-          for (let i = 0; i < 3; i++) {
-            osc('sawtooth', 620, 980, i * 0.42, 0.21, 0.24, ac.destination);
-            osc('sawtooth', 980, 620, i * 0.42 + 0.21, 0.21, 0.24, ac.destination);
-          }
-          break;
-        }
-        case 'epic_gong': {
-          const r = makeRev(0.95);
-          [110, 165, 224, 338, 495, 712].forEach((f, i) => osc('sine', f, f * 0.985, 0, 2.2 - i * 0.2, 0.28 / (1 + i * 0.35), r));
-          noise(0, 0.3, 0.5, 'bandpass', 600, 0.8, r);
-          break;
-        }
-        case 'bass_drop': {
-          const r = makeRev(0.75);
-          osc('sawtooth', 120, 960, 0, 0.75, 0.22, ac.destination);
-          noise(0, 0.75, 0.25, 'highpass', 1800, 1, ac.destination);
-          osc('sine', 140, 24, 0.78, 1.45, 0.98, ac.destination);
-          osc('sine', 140, 24, 0.78, 1.45, 0.75, r);
-          noise(0.78, 0.45, 0.6, 'lowpass', 360, 1, r);
-          break;
-        }
-        default:
-          osc('sine', 520, 880, 0, 0.25, 0.35, ac.destination);
+      let url = sfxUrlCache.get(soundId);
+      if (!url) {
+        url = './sfx/sb/' + encodeURIComponent(soundId) + '.mp3';
+        sfxUrlCache.set(soundId, url);
       }
+      const audio = new Audio(url);
+      audio.volume = 0.92;
+      const p = audio.play();
+      if (p && p.catch) p.catch(() => {});
     } catch (_) {}
   }
 
