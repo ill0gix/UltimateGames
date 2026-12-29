@@ -911,9 +911,9 @@
 </div>
 
 <script src="./vendor/peerjs.min.js"></script>
-<script src="./orb-wars-net.js?v=20261229h"></script>
-<script src="./ug-account.js?v=20261229h"></script>
-<script src="./beatbash-songs.js?v=20261229h"></script>
+<script src="./orb-wars-net.js?v=20261229i"></script>
+<script src="./ug-account.js?v=20261229i"></script>
+<script src="./beatbash-songs.js?v=20261229i"></script>
 <script>
 (() => {
   'use strict';
@@ -1019,7 +1019,7 @@
       diff: 'SPECIAL',
       stars: 4,
       col: '#b84dff',
-      src: './audio/beatbash/lv6_verity.mp3?v=20261229h',
+      src: './audio/beatbash/lv6_verity.mp3?v=20261229i',
       bpm: 126.0,
       offset: 0.37,
       dur: 120.87,
@@ -5008,18 +5008,11 @@
     }
     ctx.restore();
 
-    // Draw notes in reverse order so the NEXT note to click is always on top!
-    const R = curLv.radius;
-    for (let i = visible.length - 1; i >= 0; i--) {
-      const n = visible[i];
-      if (n.type === 'slider') drawSlider(n, R);
-      else drawHitCircleHead(n.x, n.y, R, n.col, n.num, PERFECT_AT - (n.hitTime - songTime));
-    }
-
-    // Cleanly sliced left & right note halves pulled down off screen by gravity
+    // Cleanly sliced left & right note halves falling in the background BEHIND active notes
     for (const s of slicedNotes) {
       for (const side of [-1, 1]) {
         ctx.save();
+        ctx.globalAlpha = 0.78;
         ctx.translate(s.x + side * s.sepX, s.y);
         ctx.rotate(side * s.rot);
         ctx.beginPath();
@@ -5084,6 +5077,14 @@
         ctx.stroke();
         ctx.restore();
       }
+    }
+
+    // Draw notes in reverse order so the NEXT note to click is always on top!
+    const R = curLv.radius;
+    for (let i = visible.length - 1; i >= 0; i--) {
+      const n = visible[i];
+      if (n.type === 'slider') drawSlider(n, R);
+      else drawHitCircleHead(n.x, n.y, R, n.col, n.num, PERFECT_AT - (n.hitTime - songTime));
     }
 
     // Shockwaves
