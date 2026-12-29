@@ -3240,31 +3240,36 @@
 
     fxCtx.clearRect(0, 0, W, H);
 
-    // 0. Glowing Animated Screen-Edge Fire Aura (all 4 borders + licking flames & rising embers)
+    // 0. Glowing Animated Screen-Edge Fire Aura (UltimateGames Neon Green + Light Blue around all 4 borders)
     if (faOn || faParticles.length) {
       if (faOn) {
-        const pulse = 0.72 + 0.28 * Math.sin(tSec * 4.4);
-        const depth = Math.min(130, Math.max(58, Math.min(W, H) * 0.13)) * (0.88 + 0.12 * pulse);
+        const pulse = 0.74 + 0.26 * Math.sin(tSec * 4.2);
+        const mix = 0.5 + 0.5 * Math.sin(tSec * 1.45); // smooth neon green <-> light blue wave
+        const depth = Math.min(138, Math.max(62, Math.min(W, H) * 0.135)) * (0.88 + 0.12 * pulse);
         fxCtx.save();
         fxCtx.globalCompositeOperation = 'lighter';
-        const drawEdgeGlow = (x0, y0, x1, y1, rx, ry, rw, rh) => {
+        const cA = mix > 0.5 ? [57, 255, 20] : [0, 229, 255];   // neon green <-> light blue
+        const cB = mix > 0.5 ? [0, 229, 255] : [57, 255, 20];
+        const drawEdgeGlow = (x0, y0, x1, y1, rx, ry, rw, rh, flip) => {
+          const c1 = flip ? cB : cA;
+          const c2 = flip ? cA : cB;
           const g = fxCtx.createLinearGradient(x0, y0, x1, y1);
-          g.addColorStop(0, `rgba(255, 220, 90, ${(0.52 * pulse).toFixed(3)})`);
-          g.addColorStop(0.28, `rgba(255, 102, 0, ${(0.42 * pulse).toFixed(3)})`);
-          g.addColorStop(0.65, `rgba(220, 24, 0, ${(0.18 * pulse).toFixed(3)})`);
-          g.addColorStop(1, 'rgba(220, 0, 0, 0)');
+          g.addColorStop(0, `rgba(210, 255, 245, ${(0.48 * pulse).toFixed(3)})`);
+          g.addColorStop(0.24, `rgba(${c1[0]}, ${c1[1]}, ${c1[2]}, ${(0.46 * pulse).toFixed(3)})`);
+          g.addColorStop(0.62, `rgba(${c2[0]}, ${c2[1]}, ${c2[2]}, ${(0.22 * pulse).toFixed(3)})`);
+          g.addColorStop(1, `rgba(${c2[0]}, ${c2[1]}, ${c2[2]}, 0)`);
           fxCtx.fillStyle = g;
           fxCtx.fillRect(rx, ry, rw, rh);
         };
-        drawEdgeGlow(0, H, 0, H - depth * 1.25, 0, H - depth * 1.25, W, depth * 1.25); // Bottom
-        drawEdgeGlow(0, 0, 0, depth, 0, 0, W, depth);                                 // Top
-        drawEdgeGlow(0, 0, depth, 0, 0, 0, depth, H);                                 // Left
-        drawEdgeGlow(W, 0, W - depth, 0, W - depth, 0, depth, H);                     // Right
+        drawEdgeGlow(0, H, 0, H - depth * 1.25, 0, H - depth * 1.25, W, depth * 1.25, false); // Bottom
+        drawEdgeGlow(0, 0, 0, depth, 0, 0, W, depth, true);                                   // Top
+        drawEdgeGlow(0, 0, depth, 0, 0, 0, depth, H, false);                                  // Left
+        drawEdgeGlow(W, 0, W - depth, 0, W - depth, 0, depth, H, true);                       // Right
         fxCtx.restore();
 
-        // Spawn fresh flame tongues & embers around all 4 screen borders
-        const spawnCount = 10;
-        for (let i = 0; i < spawnCount && faParticles.length < 180; i++) {
+        // Spawn fresh neon green & light blue flame tongues & embers around all 4 screen borders
+        const spawnCount = 11;
+        for (let i = 0; i < spawnCount && faParticles.length < 190; i++) {
           const side = Math.floor(Math.random() * 4);
           let x = 0, y = 0, vx = 0, vy = 0;
           if (side === 0) { // bottom
@@ -3280,13 +3285,14 @@
             x = W + 6; y = Math.random() * H;
             vx = -(55 + Math.random() * 105); vy = -(35 + Math.random() * 80);
           }
-          const isSpark = Math.random() < 0.25;
+          const isSpark = Math.random() < 0.28;
           faParticles.push({
             x, y, vx, vy,
-            r: isSpark ? (2 + Math.random() * 2.5) : (10 + Math.random() * 18),
+            r: isSpark ? (2 + Math.random() * 2.6) : (10 + Math.random() * 18),
             life: 1,
-            dec: isSpark ? (0.9 + Math.random() * 0.7) : (1.1 + Math.random() * 0.8),
+            dec: isSpark ? (0.85 + Math.random() * 0.7) : (1.05 + Math.random() * 0.8),
             spark: isSpark,
+            green: Math.random() < 0.52,
             sway: Math.random() * 6.28
           });
         }
@@ -3302,13 +3308,17 @@
         const rad = Math.max(1, p.r * (p.spark ? p.life : (0.35 + 0.65 * p.life)));
         const g = fxCtx.createRadialGradient(p.x, p.y, 0, p.x, p.y, rad);
         if (p.spark) {
-          g.addColorStop(0, `rgba(255,255,210,${p.life.toFixed(3)})`);
-          g.addColorStop(0.5, `rgba(255,180,30,${(p.life * 0.8).toFixed(3)})`);
-          g.addColorStop(1, 'rgba(255,60,0,0)');
+          g.addColorStop(0, `rgba(235,255,250,${p.life.toFixed(3)})`);
+          g.addColorStop(0.5, p.green
+            ? `rgba(57,255,20,${(p.life * 0.88).toFixed(3)})`
+            : `rgba(56,232,255,${(p.life * 0.88).toFixed(3)})`);
+          g.addColorStop(1, p.green ? 'rgba(0,229,255,0)' : 'rgba(57,255,20,0)');
         } else {
-          g.addColorStop(0, `rgba(255,245,170,${(p.life * 0.72).toFixed(3)})`);
-          g.addColorStop(0.4, `rgba(255,115,0,${(p.life * 0.52).toFixed(3)})`);
-          g.addColorStop(1, 'rgba(210,15,0,0)');
+          g.addColorStop(0, `rgba(220,255,248,${(p.life * 0.74).toFixed(3)})`);
+          g.addColorStop(0.42, p.green
+            ? `rgba(57,255,20,${(p.life * 0.56).toFixed(3)})`
+            : `rgba(0,229,255,${(p.life * 0.56).toFixed(3)})`);
+          g.addColorStop(1, p.green ? 'rgba(0,229,255,0)' : 'rgba(57,255,20,0)');
         }
         fxCtx.fillStyle = g;
         fxCtx.beginPath();
@@ -3867,14 +3877,18 @@
     if (old && old.parentNode) old.parentNode.removeChild(old);
     const fl = document.createElement('div');
     fl.id = 'ug-snap-flash';
-    fl.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#ffffff;opacity:1;pointer-events:none;transition:opacity 3s cubic-bezier(0.22,0.61,0.36,1);';
+    fl.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#ffffff;opacity:1;pointer-events:none;transition:opacity 4s cubic-bezier(0.22,0.61,0.36,1);';
     (document.body || document.documentElement).appendChild(fl);
-    // Force layout flush then fade slowly over 3.0 seconds
-    void fl.offsetWidth;
-    requestAnimationFrame(() => { fl.style.opacity = '0'; });
-    setTimeout(() => { if (fl.parentNode) fl.parentNode.removeChild(fl); }, 3150);
+    // Hold pure white for 1.0 second, then slowly fade away over 4.0 seconds
+    setTimeout(() => {
+      if (!fl.isConnected) return;
+      void fl.offsetWidth;
+      fl.style.opacity = '0';
+    }, 1000);
+    setTimeout(() => { if (fl.parentNode) fl.parentNode.removeChild(fl); }, 5150);
   }
 
+  const SNAP_FLASH_MS = 5000; // 1s hold + 4s fade
   const snapLocalReadyMap = new Map(); // evId -> local activateAt timestamp
   const ugPageBootAt = Date.now();
 
@@ -3887,7 +3901,7 @@
     const now = Date.now();
     // Immune to cross-device clock skew: if page was already open when snap arrived, ALWAYS play flash + sound right now!
     const arrivedLive = (now - ugPageBootAt > 2500) || (Math.abs(now - (ev.startT || now)) < 15000);
-    const localActivateAt = arrivedLive ? (now + 3000) : now;
+    const localActivateAt = arrivedLive ? (now + SNAP_FLASH_MS) : now;
     snapLocalReadyMap.set(ev.id, localActivateAt);
 
     if (arrivedLive) {
@@ -3959,8 +3973,8 @@
       gp_click: { icon: '💎', label: 'GP Click', col: '#39ff14', bg: 'rgba(6,28,22,0.92)' },
       fireworks: { icon: '🎆', label: 'Fireworks', col: '#ffd400', bg: 'rgba(28,20,6,0.92)' },
       lazers: { icon: '🪩', label: 'Lazers', col: '#f472b6', bg: 'rgba(28,8,26,0.92)' },
-      fire_aura: { icon: '🔥', label: 'Fire Aura', col: '#ff7b00', bg: 'rgba(36,12,4,0.92)' },
-      snap: { icon: '🔥', label: 'SNAP Aura', col: '#ff7b00', bg: 'rgba(36,12,4,0.92)' }
+      fire_aura: { icon: '🔥', label: 'Fire Aura', col: '#00ffc8', bg: 'rgba(4,28,28,0.92)' },
+      snap: { icon: '🔥', label: 'SNAP Aura', col: '#00ffc8', bg: 'rgba(4,28,28,0.92)' }
     };
     const now = Date.now();
     dock.innerHTML = cubes.map(ev => {
@@ -3998,8 +4012,8 @@
         if (!runningEvents.has(ev.id)) {
           runningEvents.set(ev.id, { ev, cleanup: startSnapEvent(ev) });
         }
-        // After the 3.0s local white flash fades, ignite the Fire Aura + any chosen extra effects!
-        const readyAt = snapLocalReadyMap.has(ev.id) ? snapLocalReadyMap.get(ev.id) : ((ev.startT || 0) + 3000);
+        // After the 1s hold + 4s fade, ignite the Neon Green & Light Blue Fire Aura + chosen extra effects!
+        const readyAt = snapLocalReadyMap.has(ev.id) ? snapLocalReadyMap.get(ev.id) : ((ev.startT || 0) + SNAP_FLASH_MS);
         if (now >= readyAt) {
           const endAt = ev.endT || (now + 10000);
           const extras = Array.isArray(ev.extraEffects) ? ev.extraEffects : [];
@@ -4179,7 +4193,7 @@
       durationSec: durSec,
       startOffsetSec,
       startT: now,
-      endT: now + (type === 'snap' ? 3000 : 0) + durSec * 1000,
+      endT: now + (type === 'snap' ? SNAP_FLASH_MS : 0) + durSec * 1000,
       songId,
       songUrl,
       songName: String(payload.songName || '').slice(0, 80),
@@ -4246,7 +4260,7 @@
       durationSec: durSec,
       startOffsetSec,
       startT: now,
-      endT: now + (type === 'snap' ? 3000 : 0) + durSec * 1000,
+      endT: now + (type === 'snap' ? SNAP_FLASH_MS : 0) + durSec * 1000,
       songUrl,
       songName: String(payload.songName || '').slice(0, 80),
       songData,
