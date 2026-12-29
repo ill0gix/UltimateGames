@@ -3872,42 +3872,55 @@
     playRemoteMp3('./sfx/snap.mp3', '__snap__', 1.0, '🫰 SNAP!');
   }
 
+  const SNAP_HOLD_MS = 1000;  // 1s pure white hold
+  const SNAP_FADE_MS = 4000;  // 4s smooth fade revealing effects behind flash
+  const SNAP_FLASH_MS = SNAP_HOLD_MS + SNAP_FADE_MS; // 5s total flash
+  let snapFlashRaf = 0;
+  let snapFlashEndTimer = 0;
+
+  function clearSnapFlash() {
+    if (snapFlashRaf) { cancelAnimationFrame(snapFlashRaf); snapFlashRaf = 0; }
+    if (snapFlashEndTimer) { clearTimeout(snapFlashEndTimer); snapFlashEndTimer = 0; }
+    if (typeof document === 'undefined') return;
+    const old = document.getElementById('ug-snap-flash');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+  }
+
   function triggerSnapFlash(elapsedMs) {
     if (typeof document === 'undefined') return;
     const el = Math.max(0, Number(elapsedMs) || 0);
     if (el >= SNAP_FLASH_MS) return;
-    const old = document.getElementById('ug-snap-flash');
-    if (old && old.parentNode) old.parentNode.removeChild(old);
+    clearSnapFlash();
     const fl = document.createElement('div');
     fl.id = 'ug-snap-flash';
-    if (el < 1000) {
-      // Hold pure white for remaining part of 1.0s, then smoothly fade away over 4.0s
-      const holdRem = Math.max(20, 1000 - el);
-      fl.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#ffffff;opacity:1;pointer-events:none;transition:opacity 4s cubic-bezier(0.22,0.61,0.36,1);';
-      (document.body || document.documentElement).appendChild(fl);
-      setTimeout(() => {
-        if (!fl.isConnected) return;
-        void fl.offsetWidth;
-        fl.style.opacity = '0';
-      }, holdRem);
-      setTimeout(() => { if (fl.parentNode) fl.parentNode.removeChild(fl); }, holdRem + 4150);
-    } else {
-      // Joined mid-fade: start at the exact remaining opacity and finish fading on time!
-      const fadeRem = Math.max(80, SNAP_FLASH_MS - el);
-      const startOp = Math.max(0.05, Math.min(1, fadeRem / 4000));
-      fl.style.cssText = `position:fixed;inset:0;z-index:2147483647;background:#ffffff;opacity:${startOp.toFixed(3)};pointer-events:none;transition:opacity ${(fadeRem / 1000).toFixed(2)}s cubic-bezier(0.22,0.61,0.36,1);`;
-      (document.body || document.documentElement).appendChild(fl);
-      requestAnimationFrame(() => {
-        if (!fl.isConnected) return;
-        void fl.offsetWidth;
-        fl.style.opacity = '0';
-      });
-      setTimeout(() => { if (fl.parentNode) fl.parentNode.removeChild(fl); }, fadeRem + 150);
-    }
+    fl.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#ffffff;opacity:1;pointer-events:none;will-change:opacity;';
+    (document.body || document.documentElement).appendChild(fl);
+    const flashStartT = Date.now() - el;
+    // Wall-clock rAF fade: immune to setTimeout drift/hiccups and can NEVER end randomly mid-fade!
+    const step = () => {
+      if (!fl.isConnected) { snapFlashRaf = 0; return; }
+      const t = Date.now() - flashStartT;
+      if (t >= SNAP_FLASH_MS) {
+        clearSnapFlash();
+        return;
+      }
+      if (t <= SNAP_HOLD_MS) {
+        fl.style.opacity = '1';
+      } else {
+        const p = (t - SNAP_HOLD_MS) / SNAP_FADE_MS;
+        const op = Math.max(0, Math.pow(1 - p, 1.5));
+        fl.style.opacity = op.toFixed(4);
+      }
+      snapFlashRaf = requestAnimationFrame(step);
+    };
+    step();
+    // Safety cleanup if rAF is paused (e.g. backgrounded tab)
+    snapFlashEndTimer = setTimeout(() => {
+      if (fl.isConnected && Date.now() - flashStartT >= SNAP_FLASH_MS - 30) clearSnapFlash();
+    }, Math.max(60, SNAP_FLASH_MS - el + 80));
   }
 
-  const SNAP_FLASH_MS = 5000; // 1s hold + 4s fade
-  const snapLocalReadyMap = new Map(); // evId -> local activateAt timestamp
+  const snapLocalReadyMap = new Map(); // evId -> local songStartAt timestamp
   const ugPageBootAt = Date.now();
 
   function startSnapEvent(ev) {
@@ -3919,8 +3932,9 @@
     const now = Date.now();
     const localStartT = ev.startT || now;
     const elapsedMs = Math.max(0, now - localStartT);
-    const localActivateAt = localStartT + SNAP_FLASH_MS;
-    snapLocalReadyMap.set(ev.id, localActivateAt);
+    // Song begins right as the white flash starts fading away (after the 1s white hold)
+    const songStartAt = localStartT + SNAP_HOLD_MS;
+    snapLocalReadyMap.set(ev.id, songStartAt);
 
     // Only play the snap SFX if we caught the snap fresh (< 1.5s old); never play a delayed snap sound!
     if (elapsedMs < 1500) {
@@ -3930,7 +3944,7 @@
       triggerSnapFlash(elapsedMs);
     }
 
-    const startAfterFlash = () => {
+    const startAsFadeBegins = () => {
       if (cancelled) return;
       if (ev.endT && Date.now() >= ev.endT) return;
       const extras = Array.isArray(ev.extraEffects) ? ev.extraEffects : [];
@@ -3938,18 +3952,17 @@
         const songEv = Object.assign({}, ev, {
           id: ev.id + '_song',
           type: 'song',
-          startT: localActivateAt
+          startT: songStartAt
         });
         songCleanup = startSongEvent(songEv);
       }
       if (extras.includes('gp_click')) {
         gpCleanup = startGpClickEvent(Object.assign({}, ev, { id: ev.id + '_gp', type: 'gp_click' }));
       }
-      reconcileAdminEvents();
     };
 
-    const delayMs = Math.max(0, localActivateAt - Date.now());
-    delayTimer = setTimeout(startAfterFlash, delayMs);
+    const delayMs = Math.max(0, songStartAt - Date.now());
+    delayTimer = setTimeout(startAsFadeBegins, delayMs);
 
     return () => {
       cancelled = true;
@@ -4079,14 +4092,11 @@
         if (!runningEvents.has(ev.id)) {
           runningEvents.set(ev.id, { ev, cleanup: startSnapEvent(Object.assign({}, ev, { startT: effStartT, endT: effEndT })) });
         }
-        // After the 1s hold + 4s fade, ignite the Neon Green & Light Blue Fire Aura + chosen extra effects!
-        const readyAt = snapLocalReadyMap.has(ev.id) ? snapLocalReadyMap.get(ev.id) : (effStartT + SNAP_FLASH_MS);
-        if (now >= readyAt) {
-          const extras = Array.isArray(ev.extraEffects) ? ev.extraEffects : [];
-          if (ev.fireAura !== false && effEndT > maxFa) maxFa = effEndT;
-          if (extras.includes('fireworks') && effEndT > maxFw) maxFw = effEndT;
-          if (extras.includes('lazers') && effEndT > maxLz) maxLz = effEndT;
-        }
+        // Start Fire Aura + chosen screen effects IMMEDIATELY behind the white flash so they appear as the flash fades away!
+        const extras = Array.isArray(ev.extraEffects) ? ev.extraEffects : [];
+        if (ev.fireAura !== false && effEndT > maxFa) maxFa = effEndT;
+        if (extras.includes('fireworks') && effEndT > maxFw) maxFw = effEndT;
+        if (extras.includes('lazers') && effEndT > maxLz) maxLz = effEndT;
       } else if (!runningEvents.has(ev.id)) {
         let cleanup = () => {};
         const effEv = Object.assign({}, ev, { startT: effStartT, endT: effEndT });
