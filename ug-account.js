@@ -3392,24 +3392,53 @@
     activeSongId = '';
   }
 
-  function streamSongChunks(songId, evId, dataUrl) {
-    if (!songId || !dataUrl) return;
-    const CHUNK = 16384;
-    const total = Math.ceil(dataUrl.length / CHUNK);
-    let idx = 0;
-    const sendBatch = () => {
-      const end = Math.min(total, idx + 4);
-      for (; idx < end; idx++) {
-        const part = dataUrl.slice(idx * CHUNK, (idx + 1) * CHUNK);
-        try {
-          if (global.AGOrbNet && AGOrbNet.broadcastTransient) {
-            AGOrbNet.broadcastTransient('admin_song_chunk', { songId, evId, idx, total, data: part });
-          }
-        } catch (_) {}
+  // Global shared AudioContext unlocked on the player's first tap/click/key anywhere on UltimateGames
+  let ugSharedAC = null;
+  let pendingUnlockCallbacks = [];
+  function getUnlockedAudioCtx() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!ugSharedAC) ugSharedAC = new AC();
+      if (ugSharedAC.state === 'suspended') ugSharedAC.resume().catch(() => {});
+      return ugSharedAC;
+    } catch (_) { return null; }
+  }
+  if (typeof window !== 'undefined' && !window._ugAudioUnlockBound) {
+    window._ugAudioUnlockBound = true;
+    const onGesture = () => {
+      const ac = getUnlockedAudioCtx();
+      if (ac && ac.state === 'suspended') ac.resume().catch(() => {});
+      if (pendingUnlockCallbacks.length) {
+        const list = pendingUnlockCallbacks.splice(0, pendingUnlockCallbacks.length);
+        list.forEach(fn => { try { fn(); } catch (_) {} });
       }
-      if (idx < total) setTimeout(sendBatch, 18);
     };
-    sendBatch();
+    window.addEventListener('pointerdown', onGesture, true);
+    window.addEventListener('touchstart', onGesture, true);
+    window.addEventListener('keydown', onGesture, true);
+  }
+
+  function streamSongChunks(songId, evId, dataUrl, onlyIndices) {
+    if (!songId || !dataUrl) return;
+    const CHUNK = 10240; // 10 KB safe WebRTC DataChannel chunk size
+    const total = Math.ceil(dataUrl.length / CHUNK);
+    const queue = Array.isArray(onlyIndices) && onlyIndices.length
+      ? onlyIndices.filter(i => i >= 0 && i < total)
+      : Array.from({ length: total }, (_, i) => i);
+    let pos = 0;
+    const sendNext = () => {
+      if (pos >= queue.length) return;
+      const idx = queue[pos++];
+      const part = dataUrl.slice(idx * CHUNK, (idx + 1) * CHUNK);
+      try {
+        if (global.AGOrbNet && AGOrbNet.broadcastTransient) {
+          AGOrbNet.broadcastTransient('admin_song_chunk', { songId, evId, idx, total, data: part });
+        }
+      } catch (_) {}
+      if (pos < queue.length) setTimeout(sendNext, 24);
+    };
+    sendNext();
   }
 
   function startSongEvent(ev) {
@@ -3417,6 +3446,7 @@
     activeSongId = ev.id;
     let cancelled = false;
     let endTimer = null;
+    let pollTimer = null;
 
     const pill = document.createElement('div');
     pill.style.cssText = 'position:fixed;bottom:14px;left:14px;z-index:2147483645;display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:rgba(10,16,34,0.94);border:1.5px solid #00e5ff;color:#e5edff;font:700 12.5px system-ui,-apple-system,sans-serif;box-shadow:0 8px 28px rgba(0,229,255,0.35);backdrop-filter:blur(8px);max-width:90vw;';
@@ -3462,7 +3492,53 @@
         } catch (_) {}
         const p = audio.play();
         if (p && p.catch) {
-          p.catch(() => { tapBtn.style.display = 'inline-block'; });
+          p.catch(() => {
+            // Try playing via already-unlocked Web AudioContext before showing Tap to Hear!
+            const ac = getUnlockedAudioCtx();
+            if (ac && ac.state === 'running') {
+              fetch(srcData)
+                .then(r => r.arrayBuffer())
+                .then(ab => ac.decodeAudioData(ab))
+                .then(buf => {
+                  if (cancelled || activeSongId !== ev.id) return;
+                  const el2 = ev._preview ? 0 : Math.max(0, (Date.now() - (ev.startT || Date.now())) / 1000);
+                  if (!ev._preview && el2 >= buf.duration - 0.15) { stopSongPlayer(); return; }
+                  const src = ac.createBufferSource();
+                  const gain = ac.createGain();
+                  gain.gain.value = 0.85;
+                  src.buffer = buf;
+                  src.connect(gain);
+                  gain.connect(ac.destination);
+                  src.start(0, el2);
+                  activeSongAudio = {
+                    muted: false,
+                    pause() { try { src.stop(); } catch (_) {} },
+                    set src(_) {},
+                    get muted() { return gain.gain.value === 0; },
+                    set muted(v) { gain.gain.value = v ? 0 : 0.85; }
+                  };
+                  muteBtn.onclick = () => {
+                    const m = gain.gain.value > 0;
+                    gain.gain.value = m ? 0 : 0.85;
+                    muteBtn.textContent = m ? '🔇' : '🔊';
+                  };
+                  src.onended = () => { if (activeSongId === ev.id) stopSongPlayer(); };
+                  tapBtn.style.display = 'none';
+                })
+                .catch(() => {
+                  tapBtn.style.display = 'inline-block';
+                });
+              return;
+            }
+            tapBtn.style.display = 'inline-block';
+            // Also auto-start on the player's very next click/tap anywhere on the page!
+            pendingUnlockCallbacks.push(() => {
+              if (cancelled || activeSongId !== ev.id) return;
+              const el2 = ev._preview ? 0 : Math.max(0, (Date.now() - (ev.startT || Date.now())) / 1000);
+              try { if (el2 > 0.25 && isFinite(audio.duration) && el2 < audio.duration) audio.currentTime = el2; } catch (_) {}
+              audio.play().then(() => { tapBtn.style.display = 'none'; }).catch(() => {});
+            });
+          });
         }
       };
 
@@ -3489,7 +3565,7 @@
       audio.onended = () => { if (activeSongId === ev.id) stopSongPlayer(); };
     };
 
-    const directData = ev.songData || (ev.songId ? adminSongCache.get(ev.songId) : '');
+    const directData = ev.songData || ev.inlineData || (ev.songId ? adminSongCache.get(ev.songId) : '');
     if (directData) {
       beginAudio(directData);
     } else if (ev.songId) {
@@ -3499,20 +3575,48 @@
         if (cached) {
           beginAudio(cached);
         } else {
-          try {
-            if (global.AGOrbNet && AGOrbNet.broadcastTransient) {
+          let lastGot = -1;
+          let lastProgressAt = Date.now();
+          const reqMissing = () => {
+            try {
+              if (!global.AGOrbNet || !AGOrbNet.broadcastTransient) return;
+              const st = adminSongParts.get(ev.songId);
+              if (st && st.total > 0 && st.got > 0) {
+                const missing = [];
+                for (let i = 0; i < st.total; i++) {
+                  if (st.parts[i] === undefined) missing.push(i);
+                }
+                if (missing.length) {
+                  AGOrbNet.broadcastTransient('admin_song_req', { songId: ev.songId, evId: ev.id, missing: missing.slice(0, 80) });
+                  return;
+                }
+              }
               AGOrbNet.broadcastTransient('admin_song_req', { songId: ev.songId, evId: ev.id });
-            }
-          } catch (_) {}
-          const poll = setInterval(() => {
-            if (cancelled || activeSongId !== ev.id) { clearInterval(poll); return; }
+            } catch (_) {}
+          };
+          reqMissing();
+          pollTimer = setInterval(() => {
+            if (cancelled || activeSongId !== ev.id) { clearInterval(pollTimer); return; }
             const ready = adminSongCache.get(ev.songId);
             if (ready) {
-              clearInterval(poll);
+              clearInterval(pollTimer);
               beginAudio(ready);
+              return;
             }
-          }, 250);
-          setTimeout(() => clearInterval(poll), 30000);
+            const st = adminSongParts.get(ev.songId);
+            if (st && st.total > 0) {
+              const pct = Math.min(99, Math.round((st.got / st.total) * 100));
+              statusSpan.textContent = `Buffering ${pct}%…`;
+              if (st.got !== lastGot) {
+                lastGot = st.got;
+                lastProgressAt = Date.now();
+              }
+            }
+            if (Date.now() - lastProgressAt > 2600) {
+              lastProgressAt = Date.now();
+              reqMissing();
+            }
+          }, 300);
         }
       });
     }
@@ -3520,6 +3624,7 @@
     return () => {
       cancelled = true;
       if (endTimer) clearTimeout(endTimer);
+      if (pollTimer) clearInterval(pollTimer);
       if (activeSongId === ev.id) stopSongPlayer();
     };
   }
@@ -3700,6 +3805,13 @@
         adminEventDocs = snap.docs.map(d => d.data()).filter(x => x && !x._deleted && x.id && x.type);
         reconcileAdminEvents();
       }, () => {});
+      // Also watch db-backed admin_sfx/latest so soundboard hits ALWAYS reach every connected player!
+      db.doc('admin_sfx/latest').onSnapshot(snap => {
+        if (!snap || !snap.exists) return;
+        const pkt = snap.data();
+        if (!pkt || !pkt.t || Date.now() - pkt.t > 8000) return;
+        handleIncomingMemeSfx(pkt);
+      }, () => {});
     } catch (_) {}
 
     // Instant P2P transient channels for zero-latency event start, stop, and 10MB chunked song streaming
@@ -3729,7 +3841,7 @@
         AGOrbNet.onTransient('admin_song_req', req => {
           if (!req || !req.songId) return;
           loadSongIDB(req.songId).then(dataUrl => {
-            if (dataUrl) streamSongChunks(req.songId, req.evId || '', dataUrl);
+            if (dataUrl) streamSongChunks(req.songId, req.evId || '', dataUrl, req.missing || null);
           });
         });
       }
@@ -3778,6 +3890,7 @@
     if (songId && rawSongData) {
       await saveSongIDB(songId, rawSongData);
     }
+    const inlineData = (type === 'song' && rawSongData.length <= 140000) ? rawSongData : '';
     const doc = {
       id,
       type,
@@ -3789,6 +3902,7 @@
       endT: now + durSec * 1000,
       songId,
       songName: String(payload.songName || '').slice(0, 80),
+      inlineData,
       by: state.user,
       t: now
     };
@@ -3802,8 +3916,8 @@
       if (adminEvBC) {
         adminEvBC.postMessage({ kind: 'live', doc, songId, songData: rawSongData });
       }
-      if (songId && rawSongData) {
-        streamSongChunks(songId, id, rawSongData);
+      if (songId && rawSongData && !inlineData) {
+        streamSongChunks(songId, id, rawSongData, null);
       }
     } catch (_) {}
     return { ok: true, event: doc };
@@ -3917,21 +4031,70 @@
   ];
 
   const seenSfxIds = new Set();
-  const sfxUrlCache = new Map();
+  const sfxBufferCache = new Map();
 
   function playMemeSound(soundId) {
     if (!soundId) return;
+    const url = './sfx/sb/' + encodeURIComponent(soundId) + '.mp3';
+    const playFallbackHtmlAudio = () => {
+      try {
+        const audio = new Audio(url);
+        audio.volume = 0.92;
+        const p = audio.play();
+        if (p && p.catch) {
+          p.catch(() => {
+            pendingUnlockCallbacks.push(() => {
+              try {
+                const a2 = new Audio(url);
+                a2.volume = 0.92;
+                a2.play().catch(() => {});
+              } catch (_) {}
+            });
+          });
+        }
+      } catch (_) {}
+    };
+
     try {
-      let url = sfxUrlCache.get(soundId);
-      if (!url) {
-        url = './sfx/sb/' + encodeURIComponent(soundId) + '.mp3';
-        sfxUrlCache.set(soundId, url);
+      const ac = getUnlockedAudioCtx();
+      if (!ac) { playFallbackHtmlAudio(); return; }
+      const fireBuf = (buf) => {
+        const startNode = () => {
+          try {
+            const src = ac.createBufferSource();
+            src.buffer = buf;
+            const g = ac.createGain();
+            g.gain.value = 0.95;
+            src.connect(g);
+            g.connect(ac.destination);
+            src.start(0);
+          } catch (_) { playFallbackHtmlAudio(); }
+        };
+        if (ac.state === 'suspended') {
+          ac.resume().then(startNode).catch(() => {
+            pendingUnlockCallbacks.push(startNode);
+          });
+        } else {
+          startNode();
+        }
+      };
+
+      const cached = sfxBufferCache.get(soundId);
+      if (cached) {
+        fireBuf(cached);
+        return;
       }
-      const audio = new Audio(url);
-      audio.volume = 0.92;
-      const p = audio.play();
-      if (p && p.catch) p.catch(() => {});
-    } catch (_) {}
+      fetch(url)
+        .then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error('HTTP ' + r.status)))
+        .then(ab => ac.decodeAudioData(ab))
+        .then(buf => {
+          sfxBufferCache.set(soundId, buf);
+          fireBuf(buf);
+        })
+        .catch(() => playFallbackHtmlAudio());
+    } catch (_) {
+      playFallbackHtmlAudio();
+    }
   }
 
   function handleIncomingMemeSfx(pkt) {
@@ -3969,6 +4132,7 @@
     };
     handleIncomingMemeSfx(pkt);
     try {
+      await db.doc('admin_sfx/latest').set(pkt).catch(() => {});
       if (global.AGOrbNet && AGOrbNet.broadcastTransient) {
         AGOrbNet.broadcastTransient('admin_sfx_live', pkt);
       }
