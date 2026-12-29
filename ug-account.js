@@ -3478,16 +3478,22 @@
         muteBtn.textContent = audio.muted ? '🔇' : '🔊';
       };
 
+      const getTargetSec = () => {
+        const baseOff = Math.max(0, Number(ev.startOffsetSec) || 0);
+        const liveEl = ev._preview ? 0 : Math.max(0, (Date.now() - (ev.startT || Date.now())) / 1000);
+        return baseOff + liveEl;
+      };
+
       const seekAndPlay = () => {
         if (cancelled || activeSongId !== ev.id) return;
-        const elapsedSec = ev._preview ? 0 : Math.max(0, (Date.now() - (ev.startT || Date.now())) / 1000);
-        if (!ev._preview && isFinite(audio.duration) && audio.duration > 0 && elapsedSec >= audio.duration - 0.15) {
+        const targetSec = getTargetSec();
+        if (isFinite(audio.duration) && audio.duration > 0 && targetSec >= audio.duration - 0.15) {
           stopSongPlayer();
           return;
         }
         try {
-          if (elapsedSec > 0.25 && isFinite(audio.duration) && elapsedSec < audio.duration) {
-            audio.currentTime = elapsedSec;
+          if (targetSec > 0.1 && isFinite(audio.duration) && targetSec < audio.duration) {
+            audio.currentTime = targetSec;
           }
         } catch (_) {}
         const p = audio.play();
@@ -3501,8 +3507,8 @@
                 .then(ab => ac.decodeAudioData(ab))
                 .then(buf => {
                   if (cancelled || activeSongId !== ev.id) return;
-                  const el2 = ev._preview ? 0 : Math.max(0, (Date.now() - (ev.startT || Date.now())) / 1000);
-                  if (!ev._preview && el2 >= buf.duration - 0.15) { stopSongPlayer(); return; }
+                  const el2 = getTargetSec();
+                  if (el2 >= buf.duration - 0.15) { stopSongPlayer(); return; }
                   const src = ac.createBufferSource();
                   const gain = ac.createGain();
                   gain.gain.value = 0.85;
@@ -3534,8 +3540,8 @@
             // Also auto-start on the player's very next click/tap anywhere on the page!
             pendingUnlockCallbacks.push(() => {
               if (cancelled || activeSongId !== ev.id) return;
-              const el2 = ev._preview ? 0 : Math.max(0, (Date.now() - (ev.startT || Date.now())) / 1000);
-              try { if (el2 > 0.25 && isFinite(audio.duration) && el2 < audio.duration) audio.currentTime = el2; } catch (_) {}
+              const el2 = getTargetSec();
+              try { if (el2 > 0.1 && isFinite(audio.duration) && el2 < audio.duration) audio.currentTime = el2; } catch (_) {}
               audio.play().then(() => { tapBtn.style.display = 'none'; }).catch(() => {});
             });
           });
@@ -3543,10 +3549,10 @@
       };
 
       tapBtn.onclick = () => {
-        const elapsedSec = ev._preview ? 0 : Math.max(0, (Date.now() - (ev.startT || Date.now())) / 1000);
+        const el2 = getTargetSec();
         try {
-          if (elapsedSec > 0.25 && isFinite(audio.duration) && elapsedSec < audio.duration) {
-            audio.currentTime = elapsedSec;
+          if (el2 > 0.1 && isFinite(audio.duration) && el2 < audio.duration) {
+            audio.currentTime = el2;
           }
         } catch (_) {}
         audio.play().then(() => { tapBtn.style.display = 'none'; }).catch(() => {});
@@ -3565,7 +3571,7 @@
       audio.onended = () => { if (activeSongId === ev.id) stopSongPlayer(); };
     };
 
-    const directData = ev.songData || ev.inlineData || (ev.songId ? adminSongCache.get(ev.songId) : '');
+    const directData = ev.songUrl || ev.songData || ev.inlineData || (ev.songId ? adminSongCache.get(ev.songId) : '');
     if (directData) {
       beginAudio(directData);
     } else if (ev.songId) {
@@ -3874,23 +3880,40 @@
     return adminEventDocs.filter(ev => ev && !ev._deleted && (!ev.endT || ev.endT > now));
   }
 
+  const ADMIN_BUILTIN_SONGS = [
+    { id: 'verity', name: "Hey, It's Me, It's Verity", artist: 'User Original', url: './audio/beatbash/lv6_verity.mp3' },
+    { id: 'echoes', name: 'Echoes', artist: 'User Original', url: './audio/beatbash/gr_echoes.mp3' },
+    { id: 'dangerstorm', name: 'Danger Storm', artist: 'Kevin MacLeod', url: './audio/beatbash/lv4_dangerstorm.mp3' },
+    { id: 'crowdhammer', name: 'Crowd Hammer', artist: 'Kevin MacLeod', url: './audio/beatbash/lv5_crowdhammer.mp3' },
+    { id: 'aggressor', name: 'Aggressor', artist: 'Kevin MacLeod', url: './audio/beatbash/inst9_aggressor.mp3' },
+    { id: 'cipher', name: 'Cipher', artist: 'Kevin MacLeod', url: './audio/beatbash/inst6_cipher.mp3' },
+    { id: 'aitech', name: 'Aitech', artist: 'Kevin MacLeod', url: './audio/beatbash/lv2_aitech.mp3' },
+    { id: 'crypto', name: 'Crypto', artist: 'Kevin MacLeod', url: './audio/beatbash/inst8_crypto.mp3' },
+    { id: 'bigrock', name: 'Big Rock', artist: 'Kevin MacLeod', url: './audio/beatbash/lv3_bigrock.mp3' },
+    { id: 'android', name: 'Android Sock Hop', artist: 'Kevin MacLeod', url: './audio/beatbash/inst7_android.mp3' },
+    { id: 'monkeys', name: 'Monkeys Spinning Monkeys', artist: 'Kevin MacLeod', url: './audio/beatbash/lv1_monkeys.mp3' },
+    { id: 'sugarplum', name: 'Dance of the Sugar Plum Fairy', artist: 'Tchaikovsky (Inst.)', url: './audio/beatbash/inst10_sugarplum.mp3' }
+  ];
+
   async function adminTriggerEvent(payload) {
     await init();
     if (!state.user || !isAdminAccount(state) || !db) return { err: 'Admin only.' };
     const type = String((payload && payload.type) || '');
     if (!['song', 'gp_click', 'fireworks', 'lazers'].includes(type)) return { err: 'Invalid event type.' };
     const durSec = Math.max(3, Math.min(3600, Math.round(+(payload.durationSec || 30))));
+    const startOffsetSec = Math.max(0, Number(payload.startOffsetSec) || 0);
     const now = Date.now();
     const id = 'ev_' + now.toString(36) + '_' + Math.random().toString(36).slice(2, 6);
-    const rawSongData = type === 'song' ? String(payload.songData || '') : '';
-    if (type === 'song' && !rawSongData) return { err: 'Choose an audio file first.' };
+    const songUrl = type === 'song' ? String(payload.songUrl || '').trim() : '';
+    const rawSongData = (type === 'song' && !songUrl) ? String(payload.songData || '') : '';
+    if (type === 'song' && !songUrl && !rawSongData) return { err: 'Choose a built-in song or upload an audio/video file first.' };
     // Allow up to 10 MB raw file (~13.8 MB base64 data URL)
     if (type === 'song' && rawSongData.length > 14500000) return { err: 'Audio file must be 10 MB or smaller.' };
-    const songId = type === 'song' ? ('sng_' + id) : '';
+    const songId = (type === 'song' && rawSongData) ? ('sng_' + id) : '';
     if (songId && rawSongData) {
       await saveSongIDB(songId, rawSongData);
     }
-    const inlineData = (type === 'song' && rawSongData.length <= 140000) ? rawSongData : '';
+    const inlineData = (type === 'song' && rawSongData && rawSongData.length <= 140000) ? rawSongData : '';
     const doc = {
       id,
       type,
@@ -3898,9 +3921,11 @@
       targetUser: String(payload.targetUser || '').trim(),
       targetPage: String(payload.targetPage || '').trim(),
       durationSec: durSec,
+      startOffsetSec,
       startT: now,
       endT: now + durSec * 1000,
       songId,
+      songUrl,
       songName: String(payload.songName || '').slice(0, 80),
       inlineData,
       by: state.user,
@@ -3947,20 +3972,25 @@
     const type = String((payload && payload.type) || '');
     if (!['song', 'gp_click', 'fireworks', 'lazers'].includes(type)) return { err: 'Invalid event type.' };
     const durSec = Math.max(3, Math.min(300, Math.round(+(payload.durationSec || 15))));
+    const startOffsetSec = Math.max(0, Number(payload.startOffsetSec) || 0);
     const now = Date.now();
     const id = 'prev_' + type;
+    const songUrl = type === 'song' ? String(payload.songUrl || '').trim() : '';
+    const songData = (type === 'song' && !songUrl) ? String(payload.songData || '') : '';
     const ev = {
       id,
       type,
       targetType: 'all',
       durationSec: durSec,
+      startOffsetSec,
       startT: now,
       endT: now + durSec * 1000,
+      songUrl,
       songName: String(payload.songName || '').slice(0, 80),
-      songData: type === 'song' ? String(payload.songData || '') : '',
+      songData,
       _preview: true
     };
-    if (type === 'song' && !ev.songData) return { err: 'Choose an audio file first.' };
+    if (type === 'song' && !ev.songUrl && !ev.songData) return { err: 'Choose a built-in song or upload an audio/video file first.' };
     previewEventMap.set(id, ev);
     reconcileAdminEvents();
     return { ok: true, id };
@@ -4621,6 +4651,7 @@
     previewAdminEvent,
     stopPreviewEvents,
     getActiveAdminEvents,
+    ADMIN_BUILTIN_SONGS,
     ADMIN_SOUNDBOARD,
     previewMemeSound,
     adminTriggerSoundboard,

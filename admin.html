@@ -132,8 +132,8 @@
 </div>
 
 <script src="./vendor/peerjs.min.js"></script>
-<script src="./orb-wars-net.js?v=20261228i"></script>
-<script src="./ug-account.js?v=20261228i"></script>
+<script src="./orb-wars-net.js?v=20261228j"></script>
+<script src="./ug-account.js?v=20261228j"></script>
 <script>
 (function () {
   'use strict';
@@ -654,12 +654,16 @@
   let evTargetPage = 'index.html';
   let evSongName = '';
   let evSongData = '';
+  let evSongUrl = '';
+  let evSongBuiltinId = '';
   let evSongSize = 0;
   let evSongOrigSize = 0;
   let evSongDurSec = 0;
+  let evSongStartSec = 0;
   let evSongKind = '';
   let evSongPair = '';
   let evSongPairDur = 60;
+  let evAuditionAudio = null;
 
   const EVENT_PAGES = [
     ['index.html', 'Main Menu (Home)'],
@@ -754,22 +758,37 @@
         <div class="list" style="margin-top:6px">
           <div class="row col">
             <div style="display:flex;justify-content:space-between;align-items:center;width:100%;gap:8px;flex-wrap:wrap">
-              <div><b style="color:#00e5ff;font-size:15px">🎵 Play Song (Audio or Video → Auto Audio-Only)</b><div class="note" style="margin-top:2px">Drop any audio or video file (up to 100 MB raw) — automatically extracts just the sound and compresses it under 10 MB so it streams fast with zero downloads!</div></div>
+              <div><b style="color:#00e5ff;font-size:15px">🎵 Play Song (Built-In Library or Upload Audio/Video)</b><div class="note" style="margin-top:2px">Pick one of 12 built-in real MP3 songs (instant for everyone!) OR drop your own audio/video file (up to 100 MB raw → auto audio-only under 10 MB), then scrub the bar below to choose the exact start time!</div></div>
               <div class="acts">
                 <label style="font-size:12px;color:#94a3b8">Song sec:</label>
-                <input class="in" id="ev-song-dur" type="number" min="5" max="3600" value="${evSongDurSec ? Math.ceil(evSongDurSec) : 60}" style="width:86px;padding:6px 8px" title="Song duration in seconds">
+                <input class="in" id="ev-song-dur" type="number" min="5" max="3600" value="${evSongDurSec ? Math.max(5, Math.ceil(evSongDurSec - evSongStartSec)) : 60}" style="width:86px;padding:6px 8px" title="Song duration in seconds">
                 <button class="chip cyan" id="ev-song-prev" type="button">👁 Preview</button>
                 <button class="chip green" id="ev-song-play" type="button">▶ Play Live</button>
               </div>
             </div>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;width:100%">
+              <select class="in" id="ev-song-builtin" style="width:auto;min-width:240px;padding:6px 10px">
+                <option value="">🎼 Choose a Built-In Song (12 Real MP3s)…</option>
+                ${(UGAccount.ADMIN_BUILTIN_SONGS || []).map(s => `<option value="${esc(s.id)}"${evSongBuiltinId === s.id ? ' selected' : ''}>🎵 ${esc(s.name)} — ${esc(s.artist)}</option>`).join('')}
+              </select>
+              <span style="font-size:12px;color:#94a3b8;font-weight:700">OR</span>
               <input type="file" id="ev-song-file" accept="audio/*,video/*" style="color:#cbd5e1;font-size:12.5px">
-              <span id="ev-song-info" style="font-size:12px;color:#86efac;font-weight:700">${evSongName ? (() => {
-                const durTxt = evSongDurSec ? `${Math.floor(evSongDurSec / 60)}:${String(Math.round(evSongDurSec % 60)).padStart(2, '0')} (${Math.round(evSongDurSec)}s)` : '?';
-                const oMB = (evSongOrigSize / 1048576).toFixed(2);
-                const cMB = (evSongSize / 1048576).toFixed(2);
-                return `Loaded: ${esc(evSongName)} · ${esc(evSongKind || 'Audio')} · Length: ${durTxt} · ${oMB} MB → Audio-only: ${cMB} MB`;
-              })() : 'No audio or video file loaded yet'}</span>
+            </div>
+            <div id="ev-song-info" style="font-size:12px;color:#86efac;font-weight:700;width:100%">${evSongName ? (() => {
+              const durTxt = evSongDurSec ? `${Math.floor(evSongDurSec / 60)}:${String(Math.round(evSongDurSec % 60)).padStart(2, '0')} (${Math.round(evSongDurSec)}s)` : '?';
+              if (evSongUrl) return `Loaded Built-In: ${esc(evSongName)} · Length: ${durTxt} · Instant Stream`;
+              const oMB = (evSongOrigSize / 1048576).toFixed(2);
+              const cMB = (evSongSize / 1048576).toFixed(2);
+              return `Loaded: ${esc(evSongName)} · ${esc(evSongKind || 'Audio')} · Length: ${durTxt} · ${oMB} MB → Audio-only: ${cMB} MB`;
+            })() : 'Pick a built-in song or upload an audio/video file'}</div>
+            <div id="ev-song-scrubber" style="display:${(evSongUrl || evSongData) ? 'flex' : 'none'};flex-direction:column;gap:6px;width:100%;padding:9px 11px;border-radius:12px;background:rgba(0,229,255,0.07);border:1px solid rgba(0,229,255,0.28)">
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                <button class="chip cyan" id="ev-aud-toggle" type="button" style="padding:5px 11px;font-size:12px">▶ Listen</button>
+                <span style="font-size:12px;color:#7dd3fc;font-weight:800">Start At: <b id="ev-start-lbl" style="color:#39ff14">${Math.floor(evSongStartSec / 60)}:${String(Math.floor(evSongStartSec % 60)).padStart(2, '0')}</b></span>
+                <input type="range" id="ev-song-seek" min="0" max="${Math.max(1, Math.floor(evSongDurSec || 60))}" step="0.5" value="${evSongStartSec || 0}" style="flex:1;min-width:160px;accent-color:#00e5ff;cursor:pointer">
+                <span id="ev-dur-lbl" style="font-size:12px;color:#cbd5e1;font-weight:700">${Math.floor((evSongDurSec || 0) / 60)}:${String(Math.floor((evSongDurSec || 0) % 60)).padStart(2, '0')}</span>
+                <button class="chip" id="ev-start-reset" type="button" style="padding:4px 8px;font-size:11px" title="Reset start time to 0:00">0:00</button>
+              </div>
             </div>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;width:100%;padding-top:6px;border-top:1px solid rgba(255,255,255,0.08)">
               <label style="font-size:12px;color:#7dd3fc;font-weight:800">⚡ Start with Event at Same Time:</label>
@@ -877,11 +896,142 @@
     tpSel.onchange = () => { evTargetPage = tpSel.value; };
 
     const songFileIn = document.getElementById('ev-song-file');
+    const songBuiltinSel = document.getElementById('ev-song-builtin');
     const songInfo = document.getElementById('ev-song-info');
     const songDurIn = document.getElementById('ev-song-dur');
     const songPairSel = document.getElementById('ev-song-pair');
     const songPairDurIn = document.getElementById('ev-song-pair-dur');
     const songPairLbl = document.getElementById('ev-song-pair-lbl');
+    const scrubberEl = document.getElementById('ev-song-scrubber');
+    const seekEl = document.getElementById('ev-song-seek');
+    const startLbl = document.getElementById('ev-start-lbl');
+    const durLbl = document.getElementById('ev-dur-lbl');
+    const audToggleBtn = document.getElementById('ev-aud-toggle');
+    const startResetBtn = document.getElementById('ev-start-reset');
+
+    function fmtMMSS(sec) {
+      const s = Math.max(0, Math.floor(sec || 0));
+      return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    }
+
+    function stopAudition() {
+      if (evAuditionAudio) {
+        try { evAuditionAudio.pause(); evAuditionAudio.src = ''; } catch (_) {}
+        evAuditionAudio = null;
+      }
+      if (audToggleBtn) audToggleBtn.textContent = '▶ Listen';
+    }
+
+    function syncScrubberUI() {
+      const hasSong = !!(evSongUrl || evSongData);
+      if (scrubberEl) scrubberEl.style.display = hasSong ? 'flex' : 'none';
+      const maxD = Math.max(1, Math.floor(evSongDurSec || 60));
+      if (seekEl) {
+        seekEl.max = String(maxD);
+        seekEl.value = String(Math.min(maxD, Math.max(0, evSongStartSec || 0)));
+      }
+      if (startLbl) startLbl.textContent = fmtMMSS(evSongStartSec);
+      if (durLbl) durLbl.textContent = fmtMMSS(evSongDurSec);
+    }
+
+    if (seekEl) {
+      seekEl.oninput = () => {
+        evSongStartSec = Math.max(0, Number(seekEl.value) || 0);
+        if (startLbl) startLbl.textContent = fmtMMSS(evSongStartSec);
+        if (evAuditionAudio && isFinite(evAuditionAudio.duration)) {
+          try { evAuditionAudio.currentTime = Math.min(evAuditionAudio.duration - 0.1, evSongStartSec); } catch (_) {}
+        }
+        if (evSongDurSec > 0 && songDurIn) {
+          songDurIn.value = String(Math.max(5, Math.ceil(evSongDurSec - evSongStartSec)));
+        }
+      };
+    }
+
+    if (startResetBtn) {
+      startResetBtn.onclick = () => {
+        evSongStartSec = 0;
+        syncScrubberUI();
+        if (evAuditionAudio) { try { evAuditionAudio.currentTime = 0; } catch (_) {} }
+        if (evSongDurSec > 0 && songDurIn) songDurIn.value = String(Math.max(5, Math.ceil(evSongDurSec)));
+      };
+    }
+
+    if (audToggleBtn) {
+      audToggleBtn.onclick = () => {
+        const src = evSongUrl || evSongData;
+        if (!src) return;
+        if (evAuditionAudio && !evAuditionAudio.paused) {
+          evAuditionAudio.pause();
+          audToggleBtn.textContent = '▶ Listen';
+          return;
+        }
+        if (!evAuditionAudio || evAuditionAudio._srcKey !== src) {
+          stopAudition();
+          const a = new Audio(src);
+          a._srcKey = src;
+          a.volume = 0.85;
+          a.ontimeupdate = () => {
+            if (!evAuditionAudio || evAuditionAudio !== a) return;
+            evSongStartSec = a.currentTime || 0;
+            if (seekEl) seekEl.value = String(evSongStartSec);
+            if (startLbl) startLbl.textContent = fmtMMSS(evSongStartSec);
+          };
+          a.onended = () => { if (audToggleBtn) audToggleBtn.textContent = '▶ Listen'; };
+          evAuditionAudio = a;
+        }
+        const go = () => {
+          try {
+            if (isFinite(evAuditionAudio.duration) && evSongStartSec < evAuditionAudio.duration) {
+              evAuditionAudio.currentTime = evSongStartSec;
+            }
+          } catch (_) {}
+          evAuditionAudio.play().then(() => {
+            if (audToggleBtn) audToggleBtn.textContent = '⏸ Pause';
+          }).catch(() => {});
+        };
+        if (evAuditionAudio.readyState >= 1) go();
+        else { evAuditionAudio.addEventListener('loadedmetadata', go, { once: true }); evAuditionAudio.load(); }
+      };
+    }
+
+    if (songBuiltinSel) {
+      songBuiltinSel.onchange = () => {
+        const sid = songBuiltinSel.value;
+        if (!sid) return;
+        const item = (UGAccount.ADMIN_BUILTIN_SONGS || []).find(s => s.id === sid);
+        if (!item) return;
+        stopAudition();
+        evSongBuiltinId = item.id;
+        evSongName = item.name;
+        evSongUrl = item.url;
+        evSongData = '';
+        evSongOrigSize = 0;
+        evSongSize = 0;
+        evSongStartSec = 0;
+        evSongKind = 'Built-In MP3';
+        songInfo.style.color = '#7dd3fc';
+        songInfo.textContent = `Loading built-in song: ${item.name}…`;
+        const probe = new Audio(item.url);
+        probe.preload = 'metadata';
+        probe.onloadedmetadata = () => {
+          evSongDurSec = isFinite(probe.duration) ? probe.duration : 60;
+          const rounded = Math.max(5, Math.min(3600, Math.ceil(evSongDurSec)));
+          if (songDurIn) songDurIn.value = String(rounded);
+          evSongPairDur = rounded;
+          if (songPairDurIn) songPairDurIn.value = String(rounded);
+          songInfo.style.color = '#86efac';
+          songInfo.textContent = `Loaded Built-In: ${item.name} (${item.artist}) · Length: ${fmtDur(evSongDurSec)} · Instant Stream`;
+          syncScrubberUI();
+        };
+        probe.onerror = () => {
+          evSongDurSec = 120;
+          songInfo.style.color = '#86efac';
+          songInfo.textContent = `Loaded Built-In: ${item.name} (${item.artist}) · Instant Stream`;
+          syncScrubberUI();
+        };
+        probe.load();
+      };
+    }
 
     if (songPairSel) {
       songPairSel.onchange = () => {
@@ -1030,11 +1180,16 @@
         }
 
         const dataUrl = await blobToDataUrl(finalBlob);
+        stopAudition();
+        evSongBuiltinId = '';
+        evSongUrl = '';
+        if (songBuiltinSel) songBuiltinSel.value = '';
         evSongName = f.name.replace(/\.[^.]+$/, '');
         evSongData = dataUrl;
         evSongOrigSize = f.size;
         evSongSize = finalBlob.size;
         evSongDurSec = durSec;
+        evSongStartSec = 0;
         evSongKind = kindLabel;
 
         if (durSec > 0) {
@@ -1051,6 +1206,7 @@
           : `${finalMB} MB`;
         songInfo.style.color = '#86efac';
         songInfo.textContent = `Loaded: ${evSongName} · ${kindLabel} · Length: ${fmtDur(durSec)} · ${sizeSummary}`;
+        syncScrubberUI();
       } catch (err) {
         songInfo.style.color = '#f87171';
         songInfo.textContent = 'Could not extract audio from this file: ' + ((err && err.message) || 'unsupported codec');
@@ -1063,8 +1219,16 @@
     }
 
     async function launchEv(type, durId, isPreview) {
+      if (type === 'song') stopAudition();
       const dur = Math.max(3, Math.round(+(document.getElementById(durId).value || 30)));
-      const base = { type, durationSec: dur, songName: evSongName, songData: evSongData };
+      const base = {
+        type,
+        durationSec: dur,
+        songName: evSongName,
+        songUrl: evSongUrl,
+        songData: evSongData,
+        startOffsetSec: type === 'song' ? Math.max(0, Number(evSongStartSec) || 0) : 0
+      };
 
       // Check if launching a Song paired with another event at the exact same time!
       const pairTypes = (type === 'song' && evSongPair)
