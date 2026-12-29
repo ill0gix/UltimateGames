@@ -3872,21 +3872,38 @@
     playRemoteMp3('./sfx/snap.mp3', '__snap__', 1.0, '🫰 SNAP!');
   }
 
-  function triggerSnapFlash() {
+  function triggerSnapFlash(elapsedMs) {
     if (typeof document === 'undefined') return;
+    const el = Math.max(0, Number(elapsedMs) || 0);
+    if (el >= SNAP_FLASH_MS) return;
     const old = document.getElementById('ug-snap-flash');
     if (old && old.parentNode) old.parentNode.removeChild(old);
     const fl = document.createElement('div');
     fl.id = 'ug-snap-flash';
-    fl.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#ffffff;opacity:1;pointer-events:none;transition:opacity 4s cubic-bezier(0.22,0.61,0.36,1);';
-    (document.body || document.documentElement).appendChild(fl);
-    // Hold pure white for 1.0 second, then slowly fade away over 4.0 seconds
-    setTimeout(() => {
-      if (!fl.isConnected) return;
-      void fl.offsetWidth;
-      fl.style.opacity = '0';
-    }, 1000);
-    setTimeout(() => { if (fl.parentNode) fl.parentNode.removeChild(fl); }, 5150);
+    if (el < 1000) {
+      // Hold pure white for remaining part of 1.0s, then smoothly fade away over 4.0s
+      const holdRem = Math.max(20, 1000 - el);
+      fl.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#ffffff;opacity:1;pointer-events:none;transition:opacity 4s cubic-bezier(0.22,0.61,0.36,1);';
+      (document.body || document.documentElement).appendChild(fl);
+      setTimeout(() => {
+        if (!fl.isConnected) return;
+        void fl.offsetWidth;
+        fl.style.opacity = '0';
+      }, holdRem);
+      setTimeout(() => { if (fl.parentNode) fl.parentNode.removeChild(fl); }, holdRem + 4150);
+    } else {
+      // Joined mid-fade: start at the exact remaining opacity and finish fading on time!
+      const fadeRem = Math.max(80, SNAP_FLASH_MS - el);
+      const startOp = Math.max(0.05, Math.min(1, fadeRem / 4000));
+      fl.style.cssText = `position:fixed;inset:0;z-index:2147483647;background:#ffffff;opacity:${startOp.toFixed(3)};pointer-events:none;transition:opacity ${(fadeRem / 1000).toFixed(2)}s cubic-bezier(0.22,0.61,0.36,1);`;
+      (document.body || document.documentElement).appendChild(fl);
+      requestAnimationFrame(() => {
+        if (!fl.isConnected) return;
+        void fl.offsetWidth;
+        fl.style.opacity = '0';
+      });
+      setTimeout(() => { if (fl.parentNode) fl.parentNode.removeChild(fl); }, fadeRem + 150);
+    }
   }
 
   const SNAP_FLASH_MS = 5000; // 1s hold + 4s fade
@@ -3900,18 +3917,22 @@
     let gpCleanup = null;
 
     const now = Date.now();
-    // Immune to cross-device clock skew: if pushed live or page was already open when snap arrived, ALWAYS play flash + sound right now!
-    const arrivedLive = localEventEndMap.has(ev.id) || (now - ugPageBootAt > 2500) || (Math.abs(now - (ev.startT || now)) < 15000);
-    const localActivateAt = arrivedLive ? (now + SNAP_FLASH_MS) : now;
+    const localStartT = ev.startT || now;
+    const elapsedMs = Math.max(0, now - localStartT);
+    const localActivateAt = localStartT + SNAP_FLASH_MS;
     snapLocalReadyMap.set(ev.id, localActivateAt);
 
-    if (arrivedLive) {
+    // Only play the snap SFX if we caught the snap fresh (< 1.5s old); never play a delayed snap sound!
+    if (elapsedMs < 1500) {
       playSnapSfx();
-      triggerSnapFlash();
+    }
+    if (elapsedMs < SNAP_FLASH_MS) {
+      triggerSnapFlash(elapsedMs);
     }
 
     const startAfterFlash = () => {
       if (cancelled) return;
+      if (ev.endT && Date.now() >= ev.endT) return;
       const extras = Array.isArray(ev.extraEffects) ? ev.extraEffects : [];
       if (ev.songUrl || ev.songData || ev.inlineData || ev.songId) {
         const songEv = Object.assign({}, ev, {
@@ -3928,11 +3949,7 @@
     };
 
     const delayMs = Math.max(0, localActivateAt - Date.now());
-    if (delayMs > 40) {
-      delayTimer = setTimeout(startAfterFlash, delayMs);
-    } else {
-      startAfterFlash();
-    }
+    delayTimer = setTimeout(startAfterFlash, delayMs);
 
     return () => {
       cancelled = true;
@@ -3980,7 +3997,8 @@
     const now = Date.now();
     dock.innerHTML = cubes.map(ev => {
       const m = meta[ev.type] || { icon: '✨', label: ev.type, col: '#00e5ff', bg: 'rgba(10,16,34,0.92)' };
-      const effEnd = localEventEndMap.get(ev.id) || ev.endT || 0;
+      const b = localEventBoundsMap.get(ev.id);
+      const effEnd = (b && b.endT) || ev.endT || 0;
       const rem = effEnd ? Math.max(0, (effEnd - now) / 1000) : 0;
       return `<div style="width:66px;height:66px;border-radius:14px;background:${m.bg};border:1.8px solid ${m.col};box-shadow:0 0 16px ${m.col}55,0 6px 18px rgba(0,0,0,0.55);backdrop-filter:blur(8px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:4px;box-sizing:border-box;font-family:system-ui,-apple-system,sans-serif;text-align:center;">
         <div style="font-size:20px;line-height:1">${m.icon}</div>
@@ -3990,23 +4008,32 @@
     }).join('');
   }
 
-  const localEventEndMap = new Map(); // evId -> local endT (immune to cross-device clock skew!)
+  const localEventBoundsMap = new Map(); // evId -> { startT, endT } anchored to receiver's local clock via _age/_rxAt
   const livePushedEvents = new Map(); // evId -> { doc, rxAt } so stale db snapshots never cancel a live-pushed event
-  const seenEventIdsOnBoot = new Set();
-  let evInitialSnapDone = false;
 
-  function ensureLocalEventTiming(ev, isLivePush) {
-    if (!ev || !ev.id) return 0;
-    if (localEventEndMap.has(ev.id)) return localEventEndMap.get(ev.id);
+  function getEventLocalBounds(ev, isLivePush) {
+    if (!ev || !ev.id) return null;
     const now = Date.now();
-    const durMs = Math.max(3, Number(ev.durationSec) || 30) * 1000 + (ev.type === 'snap' ? SNAP_FLASH_MS : 0);
-    // If pushed live or arrived after initial page load, anchor endT to LOCAL clock so clock skew NEVER drops it!
-    if (isLivePush || (evInitialSnapDone && !seenEventIdsOnBoot.has(ev.id))) {
-      const locEnd = now + durMs;
-      localEventEndMap.set(ev.id, locEnd);
-      return locEnd;
+    if (localEventBoundsMap.has(ev.id)) {
+      const b = localEventBoundsMap.get(ev.id);
+      return (b.endT > now) ? b : null;
     }
-    return ev.endT || (now + durMs);
+    const totalMs = Math.max(3, Number(ev.durationSec) || 30) * 1000 + (ev.type === 'snap' ? SNAP_FLASH_MS : 0);
+    let elapsedMs = 0;
+    if (typeof ev._rxAt === 'number' && ev._rxAt > 0) {
+      elapsedMs = Math.max(0, now - ev._rxAt);
+    } else if (typeof ev._age === 'number' && ev._age >= 0) {
+      elapsedMs = ev._age;
+    } else if (isLivePush) {
+      elapsedMs = 0;
+    } else if (ev.startT > 0) {
+      elapsedMs = Math.max(0, now - ev.startT);
+    }
+    // If the event is ALREADY OVER, never start it!
+    if (elapsedMs >= totalMs) return null;
+    const bounds = { startT: now - elapsedMs, endT: (now - elapsedMs) + totalMs };
+    localEventBoundsMap.set(ev.id, bounds);
+    return bounds;
   }
 
   function reconcileAdminEvents() {
@@ -4017,8 +4044,8 @@
       if (d && d.id && !d._deleted) mergedMap.set(d.id, d);
     }
     for (const [id, rec] of livePushedEvents) {
-      const effEnd = localEventEndMap.get(id) || (rec.doc && rec.doc.endT) || 0;
-      if (effEnd && effEnd <= now) { livePushedEvents.delete(id); continue; }
+      const b = localEventBoundsMap.get(id);
+      if (b && b.endT <= now) { livePushedEvents.delete(id); continue; }
       if (!mergedMap.has(id) && rec.doc) mergedMap.set(id, rec.doc);
     }
     const all = [...mergedMap.values(), ...previewEventMap.values()];
@@ -4028,8 +4055,16 @@
     let maxFw = 0, maxLz = 0, maxFa = 0;
     for (const ev of all) {
       if (!ev || !ev.id || ev._deleted) continue;
-      const effEndT = ev._preview ? (ev.endT || (now + 10000)) : ensureLocalEventTiming(ev, false);
-      if (effEndT && effEndT <= now) continue;
+      let effStartT = ev.startT || now;
+      let effEndT = ev.endT || (now + 10000);
+      if (!ev._preview) {
+        const b = getEventLocalBounds(ev, false);
+        if (!b || b.endT <= now) continue;
+        effStartT = b.startT;
+        effEndT = b.endT;
+      } else if (effEndT <= now) {
+        continue;
+      }
       if (!matchesEventTarget(ev)) continue;
       activeIds.add(ev.id);
       activeMatched.push(ev);
@@ -4042,10 +4077,10 @@
         if (effEndT > maxFa) maxFa = effEndT;
       } else if (ev.type === 'snap') {
         if (!runningEvents.has(ev.id)) {
-          runningEvents.set(ev.id, { ev, cleanup: startSnapEvent(Object.assign({}, ev, { endT: effEndT })) });
+          runningEvents.set(ev.id, { ev, cleanup: startSnapEvent(Object.assign({}, ev, { startT: effStartT, endT: effEndT })) });
         }
         // After the 1s hold + 4s fade, ignite the Neon Green & Light Blue Fire Aura + chosen extra effects!
-        const readyAt = snapLocalReadyMap.has(ev.id) ? snapLocalReadyMap.get(ev.id) : ((ev.startT || 0) + SNAP_FLASH_MS);
+        const readyAt = snapLocalReadyMap.has(ev.id) ? snapLocalReadyMap.get(ev.id) : (effStartT + SNAP_FLASH_MS);
         if (now >= readyAt) {
           const extras = Array.isArray(ev.extraEffects) ? ev.extraEffects : [];
           if (ev.fireAura !== false && effEndT > maxFa) maxFa = effEndT;
@@ -4054,7 +4089,7 @@
         }
       } else if (!runningEvents.has(ev.id)) {
         let cleanup = () => {};
-        const effEv = Object.assign({}, ev, { endT: effEndT });
+        const effEv = Object.assign({}, ev, { startT: effStartT, endT: effEndT });
         if (ev.type === 'song') cleanup = startSongEvent(effEv);
         else if (ev.type === 'gp_click') cleanup = startGpClickEvent(effEv);
         runningEvents.set(ev.id, { ev: effEv, cleanup });
@@ -4080,7 +4115,8 @@
 
   function handleIncomingLiveEvent(doc) {
     if (!doc || !doc.id || !doc.type) return;
-    ensureLocalEventTiming(doc, true);
+    const b = getEventLocalBounds(doc, true);
+    if (!b) return; // Already expired! Never play it!
     livePushedEvents.set(doc.id, { doc, rxAt: Date.now() });
     adminEventDocs = [...adminEventDocs.filter(x => x.id !== doc.id), doc];
     reconcileAdminEvents();
@@ -4088,17 +4124,16 @@
 
   function handleIncomingStopEvent(evId) {
     if (evId) {
-      localEventEndMap.delete(evId);
+      localEventBoundsMap.delete(evId);
       livePushedEvents.delete(evId);
     } else {
-      localEventEndMap.clear();
+      localEventBoundsMap.clear();
       livePushedEvents.clear();
     }
     adminEventDocs = evId ? adminEventDocs.filter(x => x.id !== evId) : [];
     reconcileAdminEvents();
   }
 
-  let sfxInitialSnapDone = false;
   let lastSeenSfxT = 0;
 
   function watchAdminEvents() {
@@ -4107,27 +4142,15 @@
     try {
       db.collection('admin_events').onSnapshot(snap => {
         const docs = snap.docs.map(d => d.data()).filter(x => x && !x._deleted && x.id && x.type);
-        if (!evInitialSnapDone) {
-          docs.forEach(d => seenEventIdsOnBoot.add(d.id));
-          evInitialSnapDone = true;
-        }
         adminEventDocs = docs;
         reconcileAdminEvents();
       }, () => {});
-      // Also watch db-backed admin_sfx/latest (immune to cross-device clock skew!)
+      // Also watch db-backed admin_sfx/latest (strictly rejects anything > 6s old so refresh NEVER replays old sounds!)
       db.doc('admin_sfx/latest').onSnapshot(snap => {
-        if (!snap || !snap.exists) { sfxInitialSnapDone = true; return; }
+        if (!snap || !snap.exists) return;
         const pkt = snap.data();
-        if (!pkt || !pkt.id) { sfxInitialSnapDone = true; return; }
+        if (!pkt || !pkt.id) return;
         if (pkt.t && pkt.t > lastSeenSfxT) lastSeenSfxT = pkt.t;
-        if (!sfxInitialSnapDone) {
-          sfxInitialSnapDone = true;
-          // On initial page load, skip stale sounds from before this tab opened
-          if (Date.now() - ugPageBootAt < 2500 && pkt.t && Math.abs(Date.now() - pkt.t) > 15000) {
-            seenSfxIds.add(pkt.id);
-            return;
-          }
-        }
         handleIncomingMemeSfx(pkt);
       }, () => {});
     } catch (_) {}
@@ -4189,7 +4212,14 @@
 
   function getActiveAdminEvents() {
     const now = Date.now();
-    return adminEventDocs.filter(ev => ev && !ev._deleted && (!ev.endT || ev.endT > now));
+    const out = [];
+    for (const ev of adminEventDocs) {
+      if (!ev || ev._deleted) continue;
+      const b = getEventLocalBounds(ev, false);
+      if (!b || b.endT <= now) continue;
+      out.push(Object.assign({}, ev, { startT: b.startT, endT: b.endT }));
+    }
+    return out;
   }
 
   const ADMIN_BUILTIN_SONGS = [
@@ -4250,20 +4280,27 @@
       by: state.user,
       t: now
     };
-    adminEventDocs = [...adminEventDocs.filter(x => x.id !== id), doc];
-    reconcileAdminEvents();
-    await db.doc('admin_events/' + id).set(doc).catch(() => {});
+    handleIncomingLiveEvent(Object.assign({}, doc, { _age: 0 }));
     try {
+      const wireDoc = Object.assign({}, doc, { _age: 0 });
       if (global.AGOrbNet && AGOrbNet.broadcastTransient) {
-        AGOrbNet.broadcastTransient('admin_ev_live', doc);
+        AGOrbNet.broadcastTransient('admin_ev_live', wireDoc);
+        setTimeout(() => {
+          try {
+            if (global.AGOrbNet && AGOrbNet.broadcastTransient) {
+              AGOrbNet.broadcastTransient('admin_ev_live', Object.assign({}, doc, { _age: 350 }));
+            }
+          } catch (_) {}
+        }, 350);
       }
       if (adminEvBC) {
-        adminEvBC.postMessage({ kind: 'live', doc, songId, songData: rawSongData });
+        adminEvBC.postMessage({ kind: 'live', doc: wireDoc, songId, songData: rawSongData });
       }
       if (songId && rawSongData && !inlineData) {
         streamSongChunks(songId, id, rawSongData, null);
       }
     } catch (_) {}
+    await db.doc('admin_events/' + id).set(doc).catch(() => {});
     return { ok: true, event: doc };
   }
 
@@ -4396,6 +4433,20 @@
   function handleIncomingMemeSfx(pkt) {
     if (!pkt || !pkt.soundId || !pkt.id) return;
     if (seenSfxIds.has(pkt.id)) return;
+    // Strict freshness check: soundboard SFX are instant one-shots — if older than 6s, NEVER replay!
+    const now = Date.now();
+    let ageMs = 0;
+    if (typeof pkt._rxAt === 'number' && pkt._rxAt > 0) {
+      ageMs = Math.max(0, now - pkt._rxAt);
+    } else if (typeof pkt._age === 'number' && pkt._age >= 0) {
+      ageMs = pkt._age;
+    } else if (pkt.t > 0) {
+      ageMs = Math.max(0, now - pkt.t);
+    }
+    if (ageMs > 6000) {
+      seenSfxIds.add(pkt.id);
+      return;
+    }
     seenSfxIds.add(pkt.id);
     if (seenSfxIds.size > 150) {
       const first = seenSfxIds.values().next().value;
@@ -4429,15 +4480,23 @@
       by: state.user,
       t: now
     };
-    handleIncomingMemeSfx(pkt);
+    const wirePkt = Object.assign({}, pkt, { _age: 0 });
+    handleIncomingMemeSfx(wirePkt);
     try {
-      await db.doc('admin_sfx/latest').set(pkt).catch(() => {});
       if (global.AGOrbNet && AGOrbNet.broadcastTransient) {
-        AGOrbNet.broadcastTransient('admin_sfx_live', pkt);
+        AGOrbNet.broadcastTransient('admin_sfx_live', wirePkt);
+        setTimeout(() => {
+          try {
+            if (global.AGOrbNet && AGOrbNet.broadcastTransient) {
+              AGOrbNet.broadcastTransient('admin_sfx_live', Object.assign({}, pkt, { _age: 350 }));
+            }
+          } catch (_) {}
+        }, 350);
       }
       if (adminEvBC) {
-        adminEvBC.postMessage({ kind: 'sfx', pkt });
+        adminEvBC.postMessage({ kind: 'sfx', pkt: wirePkt });
       }
+      await db.doc('admin_sfx/latest').set(pkt).catch(() => {});
     } catch (_) {}
     return { ok: true, sound: found };
   }

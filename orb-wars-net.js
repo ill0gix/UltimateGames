@@ -203,8 +203,11 @@
 
   function applyHydrated(remoteDb, remoteKv) {
     let changed = false;
+    const now = Date.now();
     if (remoteDb && typeof remoteDb === 'object') {
       for (const [k, v] of Object.entries(remoteDb)) {
+        // Never hydrate stale soundboard or already-ended admin events from local cache/disk
+        if (k.startsWith('admin_sfx/') || isExpiredAdminDoc(k, v, now)) continue;
         const cur = store[k];
         const vt = (v && v.t) || 0, ct = (cur && cur.t) || 0;
         const winDeleteTie = cur && cur._deleted && !(v && v._deleted) && vt === ct;
@@ -261,6 +264,9 @@
     else if (op === 'delete') {
       const delT = Math.max(Date.now(), (data && data.t) || 0, (prev && prev.t ? prev.t + 1 : 0));
       store[path] = { _deleted: true, t: delT };
+    }
+    if (!fromRemote && op !== 'delete' && store[path] && isLiveAgePath(path)) {
+      stampLiveRx(path, store[path], true);
     }
 
     const diskOp = isPrivatePath(path) ? null : { op, path, data: store[path] };
@@ -369,20 +375,103 @@
     return out;
   }
 
+  function isLiveAgePath(k) {
+    return !!(k && (k.startsWith('online/') || k.startsWith('admin_events/') || k.startsWith('admin_sfx/')));
+  }
+
+  function eventTotalMs(v) {
+    if (!v || typeof v !== 'object') return 0;
+    return Math.max(3, Number(v.durationSec) || 30) * 1000 + (v.type === 'snap' ? 5000 : 0);
+  }
+
+  function getDocAgeMs(k, v, now) {
+    if (!v || typeof v !== 'object') return 0;
+    if (v._rxAt > 0) return Math.max(0, now - v._rxAt);
+    if (typeof v._age === 'number' && v._age >= 0) return v._age;
+    const refT = k && k.startsWith('admin_events/') ? (v.startT || v.t || 0) : (v.t || 0);
+    return refT > 0 ? Math.max(0, now - refT) : 0;
+  }
+
+  function isExpiredAdminDoc(k, v, now) {
+    if (!k || !v || typeof v !== 'object') return false;
+    if (k.startsWith('admin_events/')) {
+      if (v._deleted) return false;
+      const tot = eventTotalMs(v);
+      return tot > 0 && getDocAgeMs(k, v, now) >= tot;
+    }
+    if (k.startsWith('admin_sfx/')) {
+      if (v._deleted) return false;
+      return getDocAgeMs(k, v, now) > 6500;
+    }
+    return false;
+  }
+
+  function prepWireDoc(k, v, now) {
+    if (!v || typeof v !== 'object' || !isLiveAgePath(k) || v._deleted) return v;
+    const copy = Object.assign({}, v);
+    if (k.startsWith('online/')) {
+      if (v.t > 0) {
+        const refT = v._rxAt || v.t;
+        copy._age = Math.max(0, now - refT);
+      }
+    } else {
+      copy._age = getDocAgeMs(k, v, now);
+    }
+    delete copy._rxAt;
+    return copy;
+  }
+
+  function stampLiveRx(k, v, isLiveOp) {
+    if (!k || !isLiveAgePath(k) || !v || typeof v !== 'object' || v._deleted) return v;
+    const now = Date.now();
+    if (k.startsWith('online/')) {
+      if (!v.t || v.t <= 0) {
+        v._rxAt = 0;
+      } else if (isLiveOp) {
+        v._rxAt = (typeof v._age === 'number' && v._age >= 0) ? (now - v._age) : now;
+      } else if (typeof v._age === 'number' && v._age >= 0) {
+        v._rxAt = now - v._age;
+      }
+    } else {
+      if (typeof v._age === 'number' && v._age >= 0) {
+        v._rxAt = now - v._age;
+      } else if (isLiveOp) {
+        v._rxAt = now;
+      } else if (v.startT || v.t) {
+        v._rxAt = v.startT || v.t;
+      }
+    }
+    return v;
+  }
+
+  // Prune any stale soundboard or already-ended admin events loaded from localStorage on boot
+  (function pruneStaleAdminOnBoot() {
+    const now = Date.now();
+    for (const k of Object.keys(store)) {
+      if (k.startsWith('admin_sfx/') || isExpiredAdminDoc(k, store[k], now)) {
+        delete store[k];
+      }
+    }
+  })();
+
+  function getUrgentLiveSnapshot() {
+    const out = {}, now = Date.now();
+    for (const [k, v] of Object.entries(store)) {
+      if (!v || !isLiveAgePath(k)) continue;
+      if (isExpiredAdminDoc(k, v, now)) { delete store[k]; continue; }
+      out[k] = prepWireDoc(k, v, now);
+    }
+    return out;
+  }
+
   function getPublicSnapshot() {
     const out = {}, now = Date.now(), weekMs = 7 * 24 * 3600 * 1000;
     for (const [k, v] of Object.entries(store)) {
       if (!v || isPrivatePath(k)) continue;
+      if (isExpiredAdminDoc(k, v, now)) { delete store[k]; continue; }
       if (k.startsWith('lobbies/') && k.split('/').length === 2 && now - (v.t || 0) > 120000) continue;
       if (k.startsWith('play_events/') && v.t && now - v.t > weekMs) continue;
-      if (k.startsWith('online/') && v.t > 0) {
-        const refT = v._rxAt || v.t;
-        const copy = Object.assign({}, v, { _age: Math.max(0, now - refT) });
-        delete copy._rxAt;
-        out[k] = copy;
-      } else {
-        out[k] = v;
-      }
+      out[k] = prepWireDoc(k, v, now);
     }
     return out;
   }
@@ -391,11 +480,11 @@
     if (!conn || !conn.open || !snap || typeof snap !== 'object') return;
     const entries = Object.entries(snap);
     if (!entries.length) return;
-    // Always send online/, names/, dms/, admin_events/, admin_sfx/, and profiles/ FIRST so online status & messages appear instantly
+    // Always send admin_events/, admin_sfx/, online/, names/, dms/, and profiles/ FIRST
     const prio = [], rest = [];
     for (const e of entries) {
       const k = e[0];
-      if (k.startsWith('online/') || k.startsWith('names/') || k.startsWith('dms/') || k.startsWith('admin_events/') || k.startsWith('admin_sfx/') || k.startsWith('profiles/')) {
+      if (k.startsWith('admin_events/') || k.startsWith('admin_sfx/') || k.startsWith('online/') || k.startsWith('names/') || k.startsWith('dms/') || k.startsWith('profiles/')) {
         prio.push(e);
       } else {
         rest.push(e);
@@ -419,38 +508,32 @@
       if (chunkSize >= MAX_CHUNK_BYTES) pushChunk();
     }
     pushChunk();
-    // Send first 6 priority chunks immediately, then pace remaining chunks so WebRTC never overflows
+    // Paced with WebRTC DataChannel backpressure so laggy/mobile devices NEVER clog behind big syncs!
     let idx = 0;
     const pump = () => {
       if (!conn || !conn.open) return;
-      const limit = Math.min(chunks.length, idx + 6);
+      const dc = conn.dataChannel || conn._dc;
+      if (dc && typeof dc.bufferedAmount === 'number' && dc.bufferedAmount > 65536) {
+        setTimeout(pump, 60);
+        return;
+      }
+      const batch = (idx === 0) ? 3 : 2;
+      const limit = Math.min(chunks.length, idx + batch);
       for (; idx < limit; idx++) {
         const sid = baseSid + '_p' + idx;
         rememberId(seenSyncIds, sid);
         try { if (conn.open) conn.send({ kind: 'sync', sid, snap: chunks[idx] }); } catch (_) {}
       }
-      if (idx < chunks.length) setTimeout(pump, 20);
+      if (idx < chunks.length) setTimeout(pump, 35);
     };
     pump();
-  }
-
-  function stampOnlineRx(k, v, isLiveOp) {
-    if (!k || !k.startsWith('online/') || !v || typeof v !== 'object') return v;
-    const now = Date.now();
-    if (!v.t || v.t <= 0) {
-      v._rxAt = 0;
-    } else if (isLiveOp) {
-      v._rxAt = now;
-    } else if (typeof v._age === 'number' && v._age >= 0) {
-      v._rxAt = now - v._age;
-    }
-    return v;
   }
 
   function getPublicDigest() {
     const map = {}, now = Date.now(), weekMs = 7 * 24 * 3600 * 1000;
     for (const [k, v] of Object.entries(store)) {
       if (!v || isPrivatePath(k)) continue;
+      if (isExpiredAdminDoc(k, v, now)) { delete store[k]; continue; }
       if (k.startsWith('lobbies/') && k.split('/').length === 2 && now - (v.t || 0) > 120000) continue;
       if (k.startsWith('play_events/') && v.t && now - v.t > weekMs) continue;
       map[k] = v.t || 0;
@@ -459,19 +542,21 @@
   }
 
   function mergeSnapshot(snap, fromBC) {
-    if (!snap || typeof snap !== 'object') return false;
+    if (!snap || typeof snap !== 'object') return null;
     const changedDocs = {};
     let changed = false;
+    const now = Date.now();
     for (const [k, v] of Object.entries(snap)) {
       if (!v || isPrivatePath(k)) continue;
+      if (isExpiredAdminDoc(k, v, now)) continue;
       const cur = store[k];
       const vt = v.t || 0, ct = cur ? (cur.t || 0) : -1;
       if (!cur || vt > ct) {
-        store[k] = stampOnlineRx(k, preserveProfileRoles(k, cur, clone(v)), false);
+        store[k] = stampLiveRx(k, preserveProfileRoles(k, cur, clone(v)), false);
         changedDocs[k] = store[k];
         changed = true;
       } else if (vt === ct) {
-        const next = stampOnlineRx(k, preserveProfileRoles(k, cur, clone(v)), false);
+        const next = stampLiveRx(k, preserveProfileRoles(k, cur, clone(v)), false);
         if (JSON.stringify(cur) !== JSON.stringify(next)) {
           store[k] = next;
           changedDocs[k] = store[k];
@@ -487,25 +572,27 @@
       persistAllLocal(null, null);
       notifyAll();
       if (!fromBC && bcDB) { try { bcDB.postMessage({ tabId, kind: 'snap', snap: changedDocs }); } catch (_) {} }
+      return changedDocs;
     }
-    return changed;
+    return null;
   }
 
   function flushPendingHubOps(conn) {
     if (!pendingHubOps.length || !conn || !conn.open) return;
     const copy = pendingHubOps.splice(0, pendingHubOps.length);
+    const now = Date.now();
     for (const pkt of copy) {
+      if (pkt && pkt.op !== 'delete' && isExpiredAdminDoc(pkt.path, pkt.data, now)) continue;
       try { conn.send({ kind: 'dbop', pkt }); } catch (_) {}
     }
   }
 
   function sendHubOp(pkt) {
     if (!pkt) return;
-    if (!pkt.opId) pkt.opId = tabId + '_' + (++opSeq) + '_' + Date.now().toString(36);
-    if (pkt.path && pkt.path.startsWith('online/') && pkt.data && typeof pkt.data === 'object') {
-      const clean = Object.assign({}, pkt.data);
-      delete clean._rxAt;
-      pkt = Object.assign({}, pkt, { data: clean });
+    const now = Date.now();
+    if (!pkt.opId) pkt.opId = tabId + '_' + (++opSeq) + '_' + now.toString(36);
+    if (pkt.path && isLiveAgePath(pkt.path) && pkt.data && typeof pkt.data === 'object' && pkt.op !== 'delete') {
+      pkt = Object.assign({}, pkt, { data: prepWireDoc(pkt.path, pkt.data, now) });
     }
     rememberId(seenOpIds, pkt.opId);
     const conns = allOpenHubConns();
@@ -522,7 +609,8 @@
 
   function handleHubData(conn, msg) {
     if (!msg) return;
-    conn._lastSeen = Date.now();
+    const now = Date.now();
+    conn._lastSeen = now;
     if (msg.kind === 'ping') {
       try { if (conn.open) conn.send({ kind: 'pong', t: msg.t }); } catch (_) {}
       return;
@@ -554,24 +642,31 @@
     }
     if (msg.kind === 'sync' && msg.snap) {
       if (msg.sid && rememberId(seenSyncIds, msg.sid)) return;
-      mergeSnapshot(msg.snap, false);
-      const relaySid = msg.sid || (tabId + '_s' + (++syncSeq));
-      rememberId(seenSyncIds, relaySid);
-      for (const c of allOpenHubConns()) {
-        if (c !== conn && c.open) sendSnapChunked(c, relaySid, msg.snap);
+      const changedDocs = mergeSnapshot(msg.snap, false);
+      if (changedDocs && Object.keys(changedDocs).length) {
+        const wireChanged = {};
+        for (const [k, v] of Object.entries(changedDocs)) {
+          if (!isExpiredAdminDoc(k, v, now)) wireChanged[k] = prepWireDoc(k, v, now);
+        }
+        if (Object.keys(wireChanged).length) {
+          const relaySid = msg.sid || (tabId + '_s' + (++syncSeq));
+          rememberId(seenSyncIds, relaySid);
+          for (const c of allOpenHubConns()) {
+            if (c !== conn && c.open) sendSnapChunked(c, relaySid, wireChanged);
+          }
+        }
       }
       return;
     }
     if (msg.kind === 'dbop' && msg.pkt) {
       const p = msg.pkt;
       if (p.opId && rememberId(seenOpIds, p.opId)) return;
-      if (p.op !== 'delete' && p.data) stampOnlineRx(p.path, p.data, true);
-      applyOpLocal(p.op, p.path, p.data, true);
-      let relayData = store[p.path];
-      if (p.path && p.path.startsWith('online/') && relayData && typeof relayData === 'object') {
-        relayData = Object.assign({}, relayData);
-        delete relayData._rxAt;
+      if (p.op !== 'delete' && p.data) {
+        if (isExpiredAdminDoc(p.path, p.data, now)) return;
+        stampLiveRx(p.path, p.data, true);
       }
+      applyOpLocal(p.op, p.path, p.data, true);
+      const relayData = (p.op === 'delete') ? null : prepWireDoc(p.path, store[p.path], now);
       const merged = (p.op === 'delete')
         ? { kind: 'dbop', pkt: p }
         : { kind: 'dbop', pkt: { op: p.op, path: p.path, data: relayData, opId: p.opId } };
@@ -591,9 +686,12 @@
       conn._agOpened = true;
       conn._lastSeen = Date.now();
       if (!slotId) hubClients.add(conn);
-      // Immediately exchange digest so missing online status, DMs, and profiles sync right away
+      // Send tiny urgent live state (active admin_events, fresh admin_sfx, online) immediately + digest diff (no full-DB flood!)
+      const urgent = getUrgentLiveSnapshot();
+      if (Object.keys(urgent).length) {
+        sendSnapChunked(conn, tabId + '_u' + (++syncSeq), urgent);
+      }
       try { if (conn.open) conn.send({ kind: 'digest', map: getPublicDigest() }); } catch (_) {}
-      sendSnapChunked(conn, tabId + '_s' + (++syncSeq), getPublicSnapshot());
       flushPendingHubOps(conn);
       fireHubConnect();
     };
@@ -786,6 +884,21 @@
         // Reconnect to any open slots or claim a free slot if isolated
         ensureHubConnected();
       }, 6000);
+      // Lightweight 2.5s pulse ONLY while an admin event is actively running (zero idle traffic!)
+      setInterval(() => {
+        const conns = allOpenHubConns();
+        if (!conns.length) return;
+        const now = Date.now();
+        for (const [k, v] of Object.entries(store)) {
+          if (!k.startsWith('admin_events/') || !v || v._deleted) continue;
+          if (isExpiredAdminDoc(k, v, now)) { delete store[k]; continue; }
+          const wire = prepWireDoc(k, v, now);
+          const msg = { kind: 'tr', ch: 'admin_ev_live', d: wire, id: tabId + '_ep_' + (v.id || k) + '_' + Math.floor(now / 2500) };
+          for (const c of conns) {
+            try { if (c.open) c.send(msg); } catch (_) {}
+          }
+        }
+      }, 2500);
     }
   }
 
