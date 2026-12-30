@@ -782,6 +782,8 @@
   <button class="ed-btn on" id="ed-tool-auto" type="button" title="Tap or short drag = Circle · Long drag = Arrow Slider">⚡ AUTO</button>
   <button class="ed-btn" id="ed-tool-circle" type="button" title="Click anywhere on screen to place a circle">● CIRCLE</button>
   <button class="ed-btn" id="ed-tool-slider" type="button" title="Drag across screen to place an arrow slider">⟿ SLIDER</button>
+  <button class="ed-btn" id="ed-tool-light" type="button" title="Tap anywhere while listening to place a Light Pulse (color flash + shake + zoom bulge)">💡 LIGHT</button>
+  <input type="color" id="ed-light-col" value="#ff2bd6" title="Light Pulse Color" style="width:28px;height:28px;padding:0;border:2px solid #ff2bd6;border-radius:8px;background:transparent;cursor:pointer;vertical-align:middle">
   <button class="ed-btn" id="ed-tool-erase" type="button" title="Click a block to delete it (or right-click)">✕ ERASE</button>
   <div class="ed-sep"></div>
   <button class="ed-btn" id="ed-undo" type="button" title="Undo last block">↶ UNDO</button>
@@ -911,9 +913,9 @@
 </div>
 
 <script src="./vendor/peerjs.min.js"></script>
-<script src="./orb-wars-net.js?v=20261230b"></script>
-<script src="./ug-account.js?v=20261230b"></script>
-<script src="./beatbash-songs.js?v=20261230b"></script>
+<script src="./orb-wars-net.js?v=20261230c"></script>
+<script src="./ug-account.js?v=20261230c"></script>
+<script src="./beatbash-songs.js?v=20261230c"></script>
 <script>
 (() => {
   'use strict';
@@ -1019,7 +1021,7 @@
       diff: 'SPECIAL',
       stars: 4,
       col: '#b84dff',
-      src: './audio/beatbash/lv6_verity.mp3?v=20261230b',
+      src: './audio/beatbash/lv6_verity.mp3?v=20261230c',
       bpm: 126.0,
       offset: 0.37,
       dur: 120.87,
@@ -1695,6 +1697,15 @@
   let score = 0, combo = 0, maxCombo = 0;
   let misses = 0, hp = MAX_MISSES, n300 = 0, n100 = 0, n50 = 0;
   let shake = 0, redFlash = 0, beatPulse = 0;
+  let pulseZoom = 0, pulseFlash = 0, pulseBulge = 0, pulseCol = '#ff2bd6';
+  let levelPulses = [], edPulses = [], edLightCol = '#ff2bd6', edUndoStack = [], edPrevTime = -1;
+  function triggerLightPulse(col) {
+    pulseCol = col || '#ff2bd6';
+    pulseZoom = Math.min(0.095, pulseZoom + 0.068);
+    pulseFlash = 1.0;
+    pulseBulge = 1.0;
+    shake = Math.min(15, shake + 10.5);
+  }
   let particles = [], popups = [], shockwaves = [], cursorTrail = [], slicedNotes = [];
   let pointerPos = { x: VW / 2, y: VH / 2, active: false };
   let activeDragNote = null;
@@ -2368,6 +2379,10 @@
     score = 0; combo = 0; maxCombo = 0;
     misses = 0; hp = MAX_MISSES; n300 = 0; n100 = 0; n50 = 0;
     shake = 0; redFlash = 0; beatPulse = 0;
+    pulseZoom = 0; pulseFlash = 0; pulseBulge = 0;
+    levelPulses = Array.isArray(lv.pulses)
+      ? lv.pulses.map(p => ({ time: Math.max(0, +p.time || 0), col: p.col || '#ff2bd6', fired: false })).sort((a, b) => a.time - b.time)
+      : [];
     particles = []; popups = []; shockwaves = []; cursorTrail = []; slicedNotes = [];
     activeDragNote = null;
     runUsedBot = botMode;
@@ -2473,6 +2488,7 @@
       bpm: (clv.song && clv.song.bpm) || 120,
       offset: 0,
       radius: clv.radius || 46,
+      pulses: Array.isArray(clv.pulses) ? clv.pulses : [],
       gp: 0,
       isCustom: true,
       customObj: clv,
@@ -2626,6 +2642,8 @@
     document.getElementById('ed-tool-auto').classList.toggle('on', t === 'auto');
     document.getElementById('ed-tool-circle').classList.toggle('on', t === 'circle');
     document.getElementById('ed-tool-slider').classList.toggle('on', t === 'slider');
+    const lt = document.getElementById('ed-tool-light');
+    if (lt) lt.classList.toggle('on', t === 'light');
     document.getElementById('ed-tool-erase').classList.toggle('on', t === 'erase');
   }
 
@@ -2635,7 +2653,8 @@
     edFillEl.style.width = pct.toFixed(2) + '%';
     edHeadEl.style.left = pct.toFixed(2) + '%';
     edTimeEl.textContent = `${fmtTime(edTime)} / ${fmtTime(dur)}`;
-    edCountEl.textContent = `${edBlocks.length} block${edBlocks.length === 1 ? '' : 's'} · ${(edBlocks.length / dur).toFixed(2)} blk/s`;
+    const pTxt = edPulses.length ? ` · 💡 ${edPulses.length}` : '';
+    edCountEl.textContent = `${edBlocks.length} block${edBlocks.length === 1 ? '' : 's'} · ${(edBlocks.length / dur).toFixed(2)} blk/s${pTxt}`;
     edPlayBtn.textContent = edPlaying ? '⏸ PAUSE' : '▶ PLAY SONG';
     edPlayBtn.classList.toggle('go', !edPlaying);
     edPlayBtn.classList.toggle('on', edPlaying);
@@ -2643,12 +2662,18 @@
 
   function edRenderTicks() {
     const dur = Math.max(1, (edSong && edSong.dur) || 60);
-    edTicksEl.innerHTML = edBlocks.map(b => {
+    const noteTicks = edBlocks.map(b => {
       const p = Math.max(0, Math.min(100, (b.hitTime / dur) * 100));
       const c = b.type === 'slider' ? '#ffd400' : '#00e5ff';
       const w = b.type === 'slider' ? Math.max(4, (b.dur / dur) * 100) + '%' : '3px';
       return `<span class="ed-tick" style="left:${p.toFixed(2)}%;width:${w};background:${c}"></span>`;
     }).join('');
+    const pulseTicks = edPulses.map(lp => {
+      const p = Math.max(0, Math.min(100, (lp.time / dur) * 100));
+      const c = lp.col || '#ff2bd6';
+      return `<span class="ed-tick" style="left:${p.toFixed(2)}%;width:4px;top:52%;height:48%;background:${c};box-shadow:0 0 8px ${c}"></span>`;
+    }).join('');
+    edTicksEl.innerHTML = noteTicks + pulseTicks;
     edUpdateBar();
   }
 
@@ -2750,13 +2775,18 @@
       edId = existingCustom.id || ('bb_' + Date.now().toString(36));
       edNameEl.value = existingCustom.name || 'My Custom Level';
       edBlocks = (existingCustom.blocks || []).map(b => Object.assign({}, b));
+      edPulses = Array.isArray(existingCustom.pulses) ? existingCustom.pulses.map(p => Object.assign({}, p)) : [];
       edSong = Object.assign({}, existingCustom.song || (window.BeatBashSongs ? BeatBashSongs.REAL_INSTRUMENTALS[0] : LEVELS[0]));
     } else if (!edSong) {
       edId = 'bb_' + Date.now().toString(36);
       edNameEl.value = 'My Custom Level';
       edBlocks = [];
+      edPulses = [];
       edSong = Object.assign({}, window.BeatBashSongs ? BeatBashSongs.REAL_INSTRUMENTALS[0] : LEVELS[0]);
     }
+    edUndoStack = [];
+    edPrevTime = -1;
+    pulseZoom = 0; pulseFlash = 0; pulseBulge = 0;
 
     const admMode = !!adminEditDoc;
     document.getElementById('ed-save').classList.toggle('hide', admMode);
@@ -2794,11 +2824,28 @@
   function edPlaceCircle(vx, vy, forcedHitTime) {
     const x = clampX(vx), y = clampY(vy);
     const hitTime = forcedHitTime != null ? Math.max(0.25, Math.round(forcedHitTime * 100) / 100) : edGetPlaceTime();
-    edBlocks.push({ type: 'circle', x: Math.round(x), y: Math.round(y), hitTime });
+    const b = { type: 'circle', x: Math.round(x), y: Math.round(y), hitTime };
+    edBlocks.push(b);
+    edUndoStack.push({ kind: 'block', ref: b });
     edBlocks.sort((a, b) => a.hitTime - b.hitTime);
     spawnWave(x, y, '#00e5ff', 28, 76);
     spawnBurst(x, y, '#00e5ff', 10, 0.8);
     playHitSound('perfect', edBlocks.length);
+    edRenderTicks();
+  }
+
+  function edPlacePulse(vx, vy) {
+    const time = edGetPlaceTime();
+    const col = edLightCol || '#ff2bd6';
+    const p = { time, col };
+    edPulses.push(p);
+    edUndoStack.push({ kind: 'pulse', ref: p });
+    edPulses.sort((a, b) => a.time - b.time);
+    triggerLightPulse(col);
+    spawnWave(clampX(vx), clampY(vy), col, 24, 130);
+    spawnBurst(clampX(vx), clampY(vy), col, 12, 0.9);
+    spawnPopup(clampX(vx), clampY(vy) - 24, '💡 PULSE', col, false);
+    playHitSound('tick', 2);
     edRenderTicks();
   }
 
@@ -2817,6 +2864,19 @@
       spawnBurst(rem.x, rem.y, '#ff3b5c', 10, 0.7);
       playHitSound('tick', 1);
       edRenderTicks();
+      return;
+    }
+    // If no note is under cursor, erase closest light pulse near current playhead time
+    let pIdx = -1, pBest = 0.65;
+    for (let i = 0; i < edPulses.length; i++) {
+      const dt = Math.abs(edPulses[i].time - edTime);
+      if (dt < pBest) { pBest = dt; pIdx = i; }
+    }
+    if (pIdx >= 0) {
+      const remP = edPulses.splice(pIdx, 1)[0];
+      spawnPopup(clampX(vx), clampY(vy), 'ERASED PULSE', remP.col || '#ff3b5c', false);
+      playHitSound('tick', 1);
+      edRenderTicks();
     }
   }
 
@@ -2827,12 +2887,19 @@
       kind: edSong.kind || 'real', src: edSong.kind === 'real' ? edSong.src : '',
       dur: edSong.dur || 60, bpm: edSong.bpm || 120
     };
+    if (edSong.isFile || edSong.kind === 'file') {
+      songCopy.isFile = true;
+      if (edSong.audioId) songCopy.audioId = edSong.audioId;
+      if (edSong.audioSize) songCopy.audioSize = edSong.audioSize;
+      if (edSong.inlineAudio) songCopy.inlineAudio = edSong.inlineAudio;
+    }
     return {
       id: edId || ('bb_' + Date.now().toString(36)),
       name,
       song: songCopy,
       radius: 46,
       blocks: edBlocks.slice().sort((a, b) => a.hitTime - b.hitTime),
+      pulses: edPulses.slice().sort((a, b) => a.time - b.time),
       updatedAt: Date.now()
     };
   }
@@ -2976,8 +3043,31 @@
   document.getElementById('ed-tool-auto').onclick = () => edSetTool('auto');
   document.getElementById('ed-tool-circle').onclick = () => edSetTool('circle');
   document.getElementById('ed-tool-slider').onclick = () => edSetTool('slider');
+  const edLightBtn = document.getElementById('ed-tool-light');
+  if (edLightBtn) edLightBtn.onclick = () => edSetTool('light');
+  const edLightColEl = document.getElementById('ed-light-col');
+  if (edLightColEl) {
+    edLightColEl.oninput = () => {
+      edLightCol = edLightColEl.value || '#ff2bd6';
+      edLightColEl.style.borderColor = edLightCol;
+      if (edTool !== 'light') edSetTool('light');
+    };
+  }
   document.getElementById('ed-tool-erase').onclick = () => edSetTool('erase');
-  document.getElementById('ed-undo').onclick = () => { if (edBlocks.length) { edBlocks.pop(); edRenderTicks(); } };
+  document.getElementById('ed-undo').onclick = () => {
+    while (edUndoStack.length) {
+      const last = edUndoStack.pop();
+      if (last.kind === 'pulse') {
+        const idx = edPulses.indexOf(last.ref);
+        if (idx >= 0) { edPulses.splice(idx, 1); edRenderTicks(); return; }
+      } else if (last.kind === 'block') {
+        const idx = edBlocks.indexOf(last.ref);
+        if (idx >= 0) { edBlocks.splice(idx, 1); edRenderTicks(); return; }
+      }
+    }
+    if (edBlocks.length) { edBlocks.pop(); edRenderTicks(); }
+    else if (edPulses.length) { edPulses.pop(); edRenderTicks(); }
+  };
   function confirmDeleteModal(title, bodyHtml, onConfirm, yesLabel) {
     modalCard.innerHTML = `
       <h2 style="color:#ff3b5c">${title}</h2>
@@ -2994,9 +3084,12 @@
     };
   }
   document.getElementById('ed-clear').onclick = () => {
-    if (!edBlocks.length) return;
-    confirmDeleteModal('CLEAR ALL BLOCKS?', `Are you sure you want to clear all <b>${edBlocks.length}</b> blocks from this level?`, () => {
+    if (!edBlocks.length && !edPulses.length) return;
+    const pTxt = edPulses.length ? ` and <b>${edPulses.length}</b> light pulses` : '';
+    confirmDeleteModal('CLEAR LEVEL?', `Are you sure you want to clear all <b>${edBlocks.length}</b> blocks${pTxt} from this level?`, () => {
       edBlocks = [];
+      edPulses = [];
+      edUndoStack = [];
       edRenderTicks();
     }, '🗑 YES, CLEAR');
   };
@@ -3041,6 +3134,8 @@
     if (state === 'build') {
       if (e.button === 2 || edTool === 'erase') {
         edEraseAt(p.x, p.y);
+      } else if (edTool === 'light') {
+        edPlacePulse(p.x, p.y);
       } else if (edTool === 'circle') {
         edPlaceCircle(p.x, p.y);
       } else if (edTool === 'slider' || edTool === 'auto') {
@@ -3099,14 +3194,16 @@
             ? Math.max(0.55, Math.min(4.0, Math.round((liveNow - d.hitTime) * 100) / 100))
             : Math.max(0.75, Math.min(3.2, Math.round((totalLen / 240) * 100) / 100));
           const midPt = pts[Math.floor(pts.length / 2)] || [(d.x + d.ex) / 2, (d.y + d.ey) / 2];
-          edBlocks.push({
+          const sl = {
             type: 'slider',
             x: Math.round(d.x), y: Math.round(d.y),
             cx: Math.round(midPt[0]), cy: Math.round(midPt[1]),
             ex: Math.round(d.ex), ey: Math.round(d.ey),
             pts,
             hitTime: d.hitTime, dur
-          });
+          };
+          edBlocks.push(sl);
+          edUndoStack.push({ kind: 'block', ref: sl });
           edBlocks.sort((a, b) => a.hitTime - b.hitTime);
           spawnWave(d.ex, d.ey, '#ffd400', 28, 76);
           spawnBurst(d.ex, d.ey, '#ffd400', 12, 0.85);
@@ -3218,6 +3315,7 @@
       song: obj.song,
       radius: obj.radius || 46,
       blocks: obj.blocks,
+      pulses: obj.pulses || [],
       authorUid: stA.uid,
       authorUser: stA.user,
       authorDisp: stA.disp || stA.user,
@@ -3268,6 +3366,7 @@
       song: obj.song,
       radius: obj.radius || 46,
       blocks: obj.blocks,
+      pulses: obj.pulses || [],
       status: nextStatus,
       reviewedBy: alsoApprove ? stA.user : (adminEditDoc.reviewedBy || ''),
       t: Date.now()
@@ -3554,7 +3653,7 @@
       if (doc) {
         return {
           kind: 'online', id: doc.id, name: doc.name,
-          data: { id: doc.id, name: doc.name, song: doc.song, radius: doc.radius || 46, blocks: doc.blocks }
+          data: { id: doc.id, name: doc.name, song: doc.song, radius: doc.radius || 46, blocks: doc.blocks, pulses: doc.pulses || [] }
         };
       }
     }
@@ -3566,7 +3665,7 @@
         if (sCopy.blobUrl && sCopy.blobUrl.length > 160000) delete sCopy.blobUrl;
         return {
           kind: 'custom', id: cl.id, name: cl.name,
-          data: { id: cl.id, name: cl.name, song: sCopy, radius: cl.radius || 46, blocks: cl.blocks }
+          data: { id: cl.id, name: cl.name, song: sCopy, radius: cl.radius || 46, blocks: cl.blocks, pulses: cl.pulses || [] }
         };
       }
     }
@@ -4488,6 +4587,9 @@
   function update(dt) {
     if (shake > 0) shake = Math.max(0, shake - dt * 28);
     if (redFlash > 0) redFlash = Math.max(0, redFlash - dt * 1.9);
+    if (pulseZoom > 0.0005) pulseZoom *= Math.pow(0.0018, dt); else pulseZoom = 0;
+    if (pulseFlash > 0) pulseFlash = Math.max(0, pulseFlash - 2.9 * dt);
+    if (pulseBulge > 0) pulseBulge = Math.max(0, pulseBulge - 2.4 * dt);
 
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
@@ -4538,6 +4640,13 @@
           edPlaying = false;
           if (audioEl) try { audioEl.pause(); } catch (_) {}
         }
+        if (edPrevTime >= 0 && edTime > edPrevTime && edPulses.length) {
+          for (let i = 0; i < edPulses.length; i++) {
+            const lp = edPulses[i];
+            if (lp.time > edPrevTime && lp.time <= edTime) triggerLightPulse(lp.col);
+          }
+        }
+        edPrevTime = edTime;
         edUpdateBar();
         if (analyser && freqData) {
           analyser.getByteFrequencyData(freqData);
@@ -4546,6 +4655,7 @@
           beatPulse = bass / (8 * 255);
         }
       } else {
+        edPrevTime = edTime;
         beatPulse *= Math.pow(0.05, dt);
       }
       return;
@@ -4572,6 +4682,17 @@
       songTime = audioEl.currentTime;
     } else {
       songTime = (performance.now() - fallbackStartPerf) / 1000;
+    }
+
+    // Fire timed Light Pulses (Phonk / Funk edit color pulse + bulge zoom + shake!)
+    if (levelPulses.length) {
+      for (let i = 0; i < levelPulses.length; i++) {
+        const lp = levelPulses[i];
+        if (!lp.fired && songTime >= lp.time) {
+          lp.fired = true;
+          triggerLightPulse(lp.col);
+        }
+      }
     }
 
     if (bmActiveId && !bmSpectating) {
@@ -4925,10 +5046,71 @@
       ctx.restore();
     }
 
+    function drawLightPulseOverlay() {
+      if (pulseFlash <= 0.004 && pulseBulge <= 0.004) return;
+      const col = pulseCol || '#ff2bd6';
+      const cx = CW * 0.5, cy = CH * 0.5;
+      const maxR = Math.hypot(cx, cy);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      if (pulseFlash > 0.004) {
+        // Punchy full-screen color flash + intense outer vignette glow
+        ctx.globalAlpha = Math.min(0.32, pulseFlash * 0.28);
+        ctx.fillStyle = col;
+        ctx.fillRect(0, 0, CW, CH);
+
+        const vig = ctx.createRadialGradient(cx, cy, maxR * 0.18, cx, cy, maxR * 1.05);
+        vig.addColorStop(0, 'rgba(0,0,0,0)');
+        vig.addColorStop(0.55, 'rgba(0,0,0,0)');
+        vig.addColorStop(1, col);
+        ctx.globalAlpha = Math.min(0.75, pulseFlash * 0.68);
+        ctx.fillStyle = vig;
+        ctx.fillRect(0, 0, CW, CH);
+
+        // Hot center bloom
+        const bloom = ctx.createRadialGradient(cx, cy, 0, cx, cy, maxR * 0.55);
+        bloom.addColorStop(0, col);
+        bloom.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = Math.min(0.45, pulseFlash * 0.40);
+        ctx.fillStyle = bloom;
+        ctx.fillRect(0, 0, CW, CH);
+      }
+      if (pulseBulge > 0.004) {
+        // Expanding radial lens-bulge shockwave ring (classic YouTube funk/phonk edit bulge!)
+        const prog = 1 - pulseBulge;
+        const ringR = maxR * (0.14 + prog * 1.02);
+        const thick = Math.max(4, (14 + 34 * pulseBulge));
+        ctx.globalAlpha = Math.min(0.72, pulseBulge * 0.68);
+        ctx.strokeStyle = col;
+        ctx.shadowColor = col;
+        ctx.shadowBlur = 28;
+        ctx.lineWidth = thick;
+        ctx.beginPath();
+        ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.globalAlpha = Math.min(0.55, pulseBulge * 0.48);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = Math.max(2, thick * 0.24);
+        ctx.beginPath();
+        ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     if (state === 'build') {
       ctx.save();
-      ctx.translate(pfX, pfY);
+      const bsx = shake > 0 ? (Math.sin(performance.now() * 0.09) * shake) : 0;
+      const bsy = shake > 0 ? (Math.cos(performance.now() * 0.11) * shake) : 0;
+      ctx.translate(pfX + bsx, pfY + bsy);
       ctx.scale(pfScale, pfScale);
+      if (pulseZoom > 0.0005) {
+        const z = 1 + pulseZoom;
+        ctx.translate(VW * 0.5, VH * 0.5);
+        ctx.scale(z, z);
+        ctx.translate(-VW * 0.5, -VH * 0.5);
+      }
 
       // Builder playfield frame & subtle alignment grid
       ctx.fillStyle = 'rgba(8, 12, 26, 0.42)';
@@ -5016,24 +5198,31 @@
         ctx.strokeText(p.txt, p.x, p.y); ctx.fillStyle = p.col; ctx.fillText(p.txt, p.x, p.y); ctx.restore();
       }
 
-      if (!edBlocks.length && !edSliderDraft) {
+      if (!edBlocks.length && !edSliderDraft && !edPulses.length) {
         ctx.fillStyle = 'rgba(255,255,255,0.45)';
         ctx.font = '800 22px system-ui, sans-serif';
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText('Press ▶ PLAY SONG below & click anywhere here to place blocks!', VW / 2, VH / 2);
       }
       ctx.restore();
+      drawLightPulseOverlay();
       return;
     }
 
     if (state !== 'play' && state !== 'pause' && state !== 'spectate') return;
 
-    // Apply micro-shake & playfield transform
+    // Apply micro-shake, pulse zoom/bulge kick & playfield transform
     ctx.save();
     const sx = shake > 0 ? (Math.sin(performance.now() * 0.09) * shake) : 0;
     const sy = shake > 0 ? (Math.cos(performance.now() * 0.11) * shake) : 0;
     ctx.translate(pfX + sx, pfY + sy);
     ctx.scale(pfScale, pfScale);
+    if (pulseZoom > 0.0005) {
+      const z = 1 + pulseZoom;
+      ctx.translate(VW * 0.5, VH * 0.5);
+      ctx.scale(z, z);
+      ctx.translate(-VW * 0.5, -VH * 0.5);
+    }
 
     // Subtle playfield frame
     ctx.strokeStyle = 'rgba(255,255,255,0.06)';
@@ -5322,6 +5511,9 @@
 
     ctx.restore();
 
+    // Phonk/Funk-edit color pulse, glow & radial bulge overlay
+    drawLightPulseOverlay();
+
     // Red damage vignette on miss
     if (redFlash > 0) {
       ctx.save();
@@ -5353,9 +5545,11 @@
     startLevel,
     openBuilder,
     getBuilderState: () => ({
-      state, edTime, edPlaying, edTool,
+      state, edTime, edPlaying, edTool, edLightCol,
       song: edSong,
       blocks: edBlocks.slice(),
+      pulses: edPulses.slice(),
+      pulseZoom, pulseFlash, pulseBulge,
       customCount: customLevels.length
     }),
     getState: () => ({
