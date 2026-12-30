@@ -456,11 +456,21 @@
 
   function getUrgentLiveSnapshot() {
     const out = {}, now = Date.now();
+    const globalChat = [];
     for (const [k, v] of Object.entries(store)) {
-      if (!v || !isLiveAgePath(k)) continue;
-      if (isExpiredAdminDoc(k, v, now)) { delete store[k]; continue; }
-      out[k] = prepWireDoc(k, v, now);
+      if (!v) continue;
+      if (isLiveAgePath(k)) {
+        if (isExpiredAdminDoc(k, v, now)) { delete store[k]; continue; }
+        out[k] = prepWireDoc(k, v, now);
+      } else if (k.startsWith('ug_chat_global/')) {
+        globalChat.push([k, v]);
+      } else if (k.startsWith('dms/') || k.startsWith('names/') || k.startsWith('profiles/')) {
+        out[k] = v;
+      }
     }
+    // Always sync latest 150 global chat messages immediately on connect!
+    globalChat.sort((a, b) => ((a[1] && a[1].t) || 0) - ((b[1] && b[1].t) || 0));
+    for (const [k, v] of globalChat.slice(-150)) out[k] = v;
     return out;
   }
 
@@ -480,11 +490,11 @@
     if (!conn || !conn.open || !snap || typeof snap !== 'object') return;
     const entries = Object.entries(snap);
     if (!entries.length) return;
-    // Always send admin_events/, admin_sfx/, online/, names/, dms/, and profiles/ FIRST
+    // Always send admin_events/, admin_sfx/, online/, ug_chat_global/, dms/, names/, and profiles/ FIRST
     const prio = [], rest = [];
     for (const e of entries) {
       const k = e[0];
-      if (k.startsWith('admin_events/') || k.startsWith('admin_sfx/') || k.startsWith('online/') || k.startsWith('names/') || k.startsWith('dms/') || k.startsWith('profiles/')) {
+      if (k.startsWith('admin_events/') || k.startsWith('admin_sfx/') || k.startsWith('online/') || k.startsWith('ug_chat_global/') || k.startsWith('dms/') || k.startsWith('names/') || k.startsWith('profiles/')) {
         prio.push(e);
       } else {
         rest.push(e);
@@ -531,13 +541,23 @@
 
   function getPublicDigest() {
     const map = {}, now = Date.now(), weekMs = 7 * 24 * 3600 * 1000;
+    const playEvs = [];
     for (const [k, v] of Object.entries(store)) {
       if (!v || isPrivatePath(k)) continue;
       if (isExpiredAdminDoc(k, v, now)) { delete store[k]; continue; }
       if (k.startsWith('lobbies/') && k.split('/').length === 2 && now - (v.t || 0) > 120000) continue;
-      if (k.startsWith('play_events/') && v.t && now - v.t > weekMs) continue;
+      if (k.startsWith('play_events/')) {
+        if (v.t && now - v.t <= weekMs) playEvs.push([k, v.t || 0]);
+        continue;
+      }
       map[k] = v.t || 0;
     }
+    // Cap play_events in digest to latest 250 so the digest packet stays tiny and NEVER drops over WebRTC!
+    if (playEvs.length > 250) {
+      playEvs.sort((a, b) => b[1] - a[1]);
+      playEvs.length = 250;
+    }
+    for (const [k, t] of playEvs) map[k] = t;
     return map;
   }
 

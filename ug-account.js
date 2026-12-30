@@ -4165,6 +4165,280 @@
     sendNext();
   }
 
+  // ---- Shared Custom Level Audio / Video Extractor, Compressor & Per-Level Downloader ----
+  function encodeMonoWav8(samples, sampleRate) {
+    const len = samples.length;
+    const buf = new ArrayBuffer(44 + len);
+    const v = new DataView(buf);
+    const ws = (off, str) => { for (let i = 0; i < str.length; i++) v.setUint8(off + i, str.charCodeAt(i)); };
+    ws(0, 'RIFF');
+    v.setUint32(4, 36 + len, true);
+    ws(8, 'WAVE');
+    ws(12, 'fmt ');
+    v.setUint32(16, 16, true);
+    v.setUint16(20, 1, true); // PCM
+    v.setUint16(22, 1, true); // mono
+    v.setUint32(24, sampleRate, true);
+    v.setUint32(28, sampleRate, true);
+    v.setUint16(32, 1, true);
+    v.setUint16(34, 8, true); // 8-bit unsigned PCM (half the size of 16-bit!)
+    ws(36, 'data');
+    v.setUint32(40, len, true);
+    for (let i = 0; i < len; i++) {
+      const s = Math.max(-1, Math.min(1, samples[i]));
+      v.setUint8(44 + i, Math.round((s * 0.5 + 0.5) * 255));
+    }
+    return new Blob([buf], { type: 'audio/wav' });
+  }
+
+  function blobToDataUrl(blob) {
+    return new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(String(r.result || ''));
+      r.onerror = () => reject(new Error('Could not read audio data'));
+      r.readAsDataURL(blob);
+    });
+  }
+
+  function probeAudioDuration(url) {
+    return new Promise((resolve) => {
+      try {
+        const a = new Audio();
+        a.preload = 'metadata';
+        let done = false;
+        const fin = (d) => { if (done) return; done = true; resolve(isFinite(d) && d > 0 ? d : 60); };
+        a.onloadedmetadata = () => fin(a.duration);
+        a.onerror = () => fin(60);
+        setTimeout(() => fin(60), 4000);
+        a.src = url;
+      } catch (_) { resolve(60); }
+    });
+  }
+
+  async function extractAndCompressAudio(file, maxMb) {
+    if (!file) throw new Error('No file selected.');
+    const MAX_BYTES = Math.round((maxMb || 8) * 1024 * 1024);
+    if (file.size > 100 * 1024 * 1024) throw new Error('File too large (max 100 MB raw).');
+    const cleanName = String(file.name || 'Custom Song').replace(/\.[^.]+$/, '').slice(0, 48);
+    const isVideo = /^video\//i.test(file.type || '') || /\.(mp4|mov|webm|mkv|avi|m4v)$/i.test(file.name || '');
+
+    // If it's already a compact audio file (<= 2.2 MB and NOT a video), keep original crisp audio!
+    if (!isVideo && file.size <= 2.2 * 1024 * 1024) {
+      const dataUrl = await blobToDataUrl(file);
+      const dur = await probeAudioDuration(dataUrl);
+      return {
+        dataUrl,
+        durationSec: Math.max(5, Math.min(600, dur)),
+        sizeBytes: file.size,
+        origSizeBytes: file.size,
+        name: cleanName,
+        wasVideo: false,
+        compressed: false
+      };
+    }
+
+    // Extract & compress audio track from video or large audio file via Web Audio API
+    const ab = await file.arrayBuffer();
+    const AC = global.AudioContext || global.webkitAudioContext;
+    if (!AC) throw new Error('Audio decoding not supported in this browser.');
+    const tmpCtx = new AC();
+    let decoded;
+    try {
+      decoded = await tmpCtx.decodeAudioData(ab.slice(0));
+    } finally {
+      try { tmpCtx.close(); } catch (_) {}
+    }
+    const durSec = Math.max(1, Math.min(600, decoded.duration || 60));
+    // Pick sample rate so 8-bit mono WAV stays comfortably under MAX_BYTES (cap at 22050 Hz)
+    const targetBytes = Math.min(MAX_BYTES, 4.5 * 1024 * 1024);
+    const maxRate = Math.floor(targetBytes / durSec);
+    const sr = Math.max(8000, Math.min(22050, maxRate));
+    const outLen = Math.max(1, Math.floor(durSec * sr));
+    const mono = new Float32Array(outLen);
+    const chCount = decoded.numberOfChannels || 1;
+    const srcRate = decoded.sampleRate || 44100;
+    const ratio = srcRate / sr;
+    const channels = [];
+    for (let c = 0; c < chCount; c++) channels.push(decoded.getChannelData(c));
+    for (let i = 0; i < outLen; i++) {
+      const si = Math.min(decoded.length - 1, Math.floor(i * ratio));
+      let sum = 0;
+      for (let c = 0; c < chCount; c++) sum += channels[c][si];
+      mono[i] = sum / chCount;
+    }
+    const wavBlob = encodeMonoWav8(mono, sr);
+    const dataUrl = await blobToDataUrl(wavBlob);
+    return {
+      dataUrl,
+      durationSec: Math.max(5, Math.min(600, durSec)),
+      sizeBytes: wavBlob.size,
+      origSizeBytes: file.size,
+      name: cleanName,
+      wasVideo: isVideo,
+      compressed: true
+    };
+  }
+
+  async function saveLevelAudio(audioId, dataUrl) {
+    if (!audioId || !dataUrl) return false;
+    await saveSongIDB(audioId, dataUrl);
+    return true;
+  }
+
+  async function loadLevelAudio(audioId) {
+    if (!audioId) return '';
+    return await loadSongIDB(audioId);
+  }
+
+  function downloadLevelAudio(audioId, onProgress) {
+    return new Promise(async (resolve) => {
+      if (!audioId) { resolve(''); return; }
+      const cached = await loadSongIDB(audioId);
+      if (cached) {
+        if (typeof onProgress === 'function') onProgress(100);
+        resolve(cached);
+        return;
+      }
+      let done = false;
+      let lastGot = -1;
+      let lastProgAt = Date.now();
+      const startedAt = Date.now();
+
+      const reqMissing = () => {
+        try {
+          if (!global.AGOrbNet || !AGOrbNet.broadcastTransient) return;
+          const st = adminSongParts.get(audioId);
+          if (st && st.total > 0 && st.got > 0) {
+            const missing = [];
+            for (let i = 0; i < st.total; i++) {
+              if (st.parts[i] === undefined) missing.push(i);
+            }
+            if (missing.length) {
+              AGOrbNet.broadcastTransient('admin_song_req', { songId: audioId, evId: audioId, missing: missing.slice(0, 80) });
+              return;
+            }
+          }
+          AGOrbNet.broadcastTransient('admin_song_req', { songId: audioId, evId: audioId });
+        } catch (_) {}
+      };
+      reqMissing();
+      const iv = setInterval(() => {
+        if (done) { clearInterval(iv); return; }
+        const ready = adminSongCache.get(audioId);
+        if (ready) {
+          done = true;
+          clearInterval(iv);
+          if (typeof onProgress === 'function') onProgress(100);
+          resolve(ready);
+          return;
+        }
+        const st = adminSongParts.get(audioId);
+        if (st && st.total > 0) {
+          const pct = Math.min(99, Math.round((st.got / st.total) * 100));
+          if (typeof onProgress === 'function') onProgress(pct);
+          if (st.got !== lastGot) {
+            lastGot = st.got;
+            lastProgAt = Date.now();
+          }
+        }
+        if (Date.now() - startedAt > 25000) {
+          done = true;
+          clearInterval(iv);
+          resolve('');
+          return;
+        }
+        if (Date.now() - lastProgAt > 2400) {
+          lastProgAt = Date.now();
+          reqMissing();
+        }
+      }, 250);
+    });
+  }
+
+  function promptLevelAudioDownload(opts) {
+    return new Promise(async (resolve) => {
+      const o = opts || {};
+      const audioId = String(o.audioId || '').trim();
+      const inlineAudio = String(o.inlineAudio || '').trim();
+      if (inlineAudio) {
+        if (audioId) saveSongIDB(audioId, inlineAudio);
+        resolve({ ok: true, dataUrl: inlineAudio, cached: true });
+        return;
+      }
+      if (audioId) {
+        const cached = await loadSongIDB(audioId);
+        if (cached) {
+          resolve({ ok: true, dataUrl: cached, cached: true });
+          return;
+        }
+      }
+      if (typeof document === 'undefined' || !audioId) {
+        resolve({ ok: false, skipped: true });
+        return;
+      }
+      const old = document.getElementById('ug-lvl-audio-modal');
+      if (old && old.parentNode) old.parentNode.removeChild(old);
+
+      const szMb = o.sizeBytes ? ((o.sizeBytes / (1024 * 1024)).toFixed(2) + ' MB') : 'custom audio';
+      const overlay = document.createElement('div');
+      overlay.id = 'ug-lvl-audio-modal';
+      overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483646;background:rgba(2,6,23,.84);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,-apple-system,sans-serif;';
+      const card = document.createElement('div');
+      card.style.cssText = 'width:min(410px,94vw);background:linear-gradient(180deg,#0f172a,#070d1c);border:2px solid #00e5ff;border-radius:18px;padding:18px;color:#fff;box-shadow:0 18px 50px rgba(0,0,0,.78),0 0 28px rgba(0,229,255,.28);';
+      card.innerHTML = `
+        <div style="font-size:17px;font-weight:900;color:#67e8f9;margin-bottom:6px">🎵 Download Song for This Level?</div>
+        <p style="margin:0 0 10px;font-size:13px;color:#cbd5e1;line-height:1.5">
+          <b>${esc(o.levelName || 'This level')}</b> uses a custom uploaded song:<br>
+          <span style="color:#fde047;font-weight:800">${esc(o.songName || 'Custom Audio')}</span> <span style="color:#94a3b8">(${esc(szMb)})</span>
+        </p>
+        <p style="margin:0 0 12px;font-size:12px;color:#94a3b8;line-height:1.45">
+          This audio will only be downloaded and saved for this level so it plays smoothly whenever you play it.
+        </p>
+        <div id="ug-la-prog-wrap" style="display:none;margin-bottom:12px">
+          <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:800;color:#86efac;margin-bottom:4px">
+            <span id="ug-la-status">Downloading audio for level…</span>
+            <span id="ug-la-pct">0%</span>
+          </div>
+          <div style="height:8px;border-radius:999px;background:rgba(255,255,255,.1);overflow:hidden">
+            <div id="ug-la-bar" style="height:100%;width:0%;background:linear-gradient(90deg,#00e5ff,#39ff14);transition:width .15s"></div>
+          </div>
+        </div>
+        <div id="ug-la-btns" style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" id="ug-la-dl" style="flex:1.4;padding:10px 12px;border-radius:11px;border:0;background:linear-gradient(135deg,#00e5ff,#39ff14);color:#041510;font:900 13px system-ui,sans-serif;cursor:pointer">⬇ Download Audio &amp; Play</button>
+          <button type="button" id="ug-la-skip" style="flex:1;padding:10px 12px;border-radius:11px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#cbd5e1;font:800 12.5px system-ui,sans-serif;cursor:pointer">🔇 Play Without Song</button>
+        </div>
+      `;
+      overlay.appendChild(card);
+      document.body.appendChild(overlay);
+
+      const finish = (res) => {
+        if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+        resolve(res);
+      };
+      card.querySelector('#ug-la-skip').onclick = () => finish({ ok: false, skipped: true });
+      card.querySelector('#ug-la-dl').onclick = async () => {
+        const dlBtn = card.querySelector('#ug-la-dl');
+        const pw = card.querySelector('#ug-la-prog-wrap');
+        const pctEl = card.querySelector('#ug-la-pct');
+        const barEl = card.querySelector('#ug-la-bar');
+        const stEl = card.querySelector('#ug-la-status');
+        dlBtn.disabled = true;
+        dlBtn.style.opacity = '0.5';
+        pw.style.display = 'block';
+        const dataUrl = await downloadLevelAudio(audioId, (pct) => {
+          if (pctEl) pctEl.textContent = pct + '%';
+          if (barEl) barEl.style.width = pct + '%';
+        });
+        if (dataUrl) {
+          finish({ ok: true, dataUrl, cached: false });
+        } else {
+          if (stEl) { stEl.style.color = '#f87171'; stEl.textContent = 'Creator/peers offline — playing without custom song.'; }
+          setTimeout(() => finish({ ok: false, unavailable: true }), 1300);
+        }
+      };
+    });
+  }
+
   function startSongEvent(ev) {
     stopSongPlayer();
     activeSongId = ev.id;
@@ -5625,6 +5899,11 @@
     openGPModal,
     openStoreModal,
     confirmPurchase,
+    extractAndCompressAudio,
+    saveLevelAudio,
+    loadLevelAudio,
+    downloadLevelAudio,
+    promptLevelAudioDownload,
     onGPChange,
     showGlobalBanner,
     playWorldBroadcastSound,

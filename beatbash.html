@@ -902,7 +902,7 @@
       <button class="sm-tab" data-smtab="file" type="button">📁 Choose File</button>
     </div>
     <div class="sm-list" id="sm-list"></div>
-    <input type="file" id="ed-file-in" accept="audio/*" style="display:none">
+    <input type="file" id="ed-file-in" accept="audio/*,video/*" style="display:none">
   </div>
 </div>
 
@@ -911,9 +911,9 @@
 </div>
 
 <script src="./vendor/peerjs.min.js"></script>
-<script src="./orb-wars-net.js?v=20261229j"></script>
-<script src="./ug-account.js?v=20261229j"></script>
-<script src="./beatbash-songs.js?v=20261229j"></script>
+<script src="./orb-wars-net.js?v=20261230a"></script>
+<script src="./ug-account.js?v=20261230a"></script>
+<script src="./beatbash-songs.js?v=20261230a"></script>
 <script>
 (() => {
   'use strict';
@@ -1019,7 +1019,7 @@
       diff: 'SPECIAL',
       stars: 4,
       col: '#b84dff',
-      src: './audio/beatbash/lv6_verity.mp3?v=20261229j',
+      src: './audio/beatbash/lv6_verity.mp3?v=20261230a',
       bpm: 126.0,
       offset: 0.37,
       dur: 120.87,
@@ -2408,7 +2408,24 @@
 
   async function startCustomLevel(clv, fromBuilder) {
     if (!clv || !clv.blocks || !clv.blocks.length) return;
-    const src = window.BeatBashSongs ? await BeatBashSongs.resolveSongSrc(clv.song) : (clv.song && clv.song.src || '');
+    let src = '';
+    if (clv.song && (clv.song.audioId || clv.song.inlineAudio)) {
+      if (window.UGAccount && UGAccount.promptLevelAudioDownload) {
+        const res = await UGAccount.promptLevelAudioDownload({
+          levelName: clv.name || 'Custom Level',
+          songName: clv.song.name || 'Custom Audio',
+          sizeBytes: clv.song.audioSize || 0,
+          audioId: clv.song.audioId || '',
+          inlineAudio: clv.song.inlineAudio || ''
+        });
+        if (res && res.ok && res.dataUrl) src = res.dataUrl;
+      } else if (clv.song.inlineAudio) {
+        src = clv.song.inlineAudio;
+      }
+    }
+    if (!src) {
+      src = window.BeatBashSongs ? await BeatBashSongs.resolveSongSrc(clv.song) : (clv.song && (clv.song.blobUrl || clv.song.src) || '');
+    }
     const sorted = clv.blocks.slice().sort((a, b) => a.hitTime - b.hitTime);
     const built = sorted.map((b, i) => {
       const col = COMBO_COLS[Math.floor(i / 4) % COMBO_COLS.length];
@@ -2912,16 +2929,43 @@
   edFileIn.onchange = async () => {
     const file = edFileIn.files && edFileIn.files[0];
     if (!file) return;
-    const fid = 'file_' + Date.now().toString(36);
-    const url = URL.createObjectURL(file);
-    if (window.BeatBashSongs) {
-      BeatBashSongs.setUserBlobUrl(fid, url);
-      BeatBashSongs.saveUserAudio(fid, file);
-    }
-    const cleanName = file.name.replace(/\.[^.]+$/, '').slice(0, 32) || 'My Audio';
     stopSmPreview();
-    songModalEl.classList.add('hide');
-    await loadBuilderSong({ id: fid, name: cleanName, artist: 'Local File', kind: 'file', blobUrl: url, dur: 60, bpm: 120 }, true);
+    const smList = document.getElementById('sm-list');
+    if (smList) smList.innerHTML = '<div style="padding:18px;text-align:center;color:#67e8f9;font-weight:800">⏳ Extracting &amp; compressing audio for level…</div>';
+    try {
+      const fid = 'lvl_bb_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
+      let songObj;
+      if (window.UGAccount && UGAccount.extractAndCompressAudio) {
+        const res = await UGAccount.extractAndCompressAudio(file, 6);
+        await UGAccount.saveLevelAudio(fid, res.dataUrl);
+        if (window.BeatBashSongs) BeatBashSongs.setUserBlobUrl(fid, res.dataUrl);
+        songObj = {
+          id: fid,
+          audioId: fid,
+          audioSize: res.sizeBytes,
+          inlineAudio: res.dataUrl.length <= 160000 ? res.dataUrl : '',
+          name: res.name.slice(0, 32) || 'Custom Song',
+          artist: res.wasVideo ? 'Video → Audio' : (res.compressed ? 'Compressed Audio' : 'Custom Audio'),
+          kind: 'file',
+          isFile: true,
+          blobUrl: res.dataUrl,
+          dur: Math.round(res.durationSec),
+          bpm: 120
+        };
+      } else {
+        const url = URL.createObjectURL(file);
+        if (window.BeatBashSongs) {
+          BeatBashSongs.setUserBlobUrl(fid, url);
+          BeatBashSongs.saveUserAudio(fid, file);
+        }
+        const cleanName = file.name.replace(/\.[^.]+$/, '').slice(0, 32) || 'My Audio';
+        songObj = { id: fid, audioId: fid, audioSize: file.size, name: cleanName, artist: 'Custom Audio', kind: 'file', isFile: true, blobUrl: url, dur: 60, bpm: 120 };
+      }
+      songModalEl.classList.add('hide');
+      await loadBuilderSong(songObj, true);
+    } catch (err) {
+      if (smList) smList.innerHTML = `<div style="padding:18px;text-align:center;color:#f87171;font-weight:800">Could not load audio: ${bbEsc((err && err.message) || 'Unsupported format')}</div>`;
+    }
     edFileIn.value = '';
   };
 
@@ -3147,13 +3191,22 @@
       showInfoModal('<h2 style="color:#ffd400">EMPTY LEVEL</h2><p>Place at least one circle or slider before uploading.</p><div class="modal-btns" style="margin-top:14px"><button class="bb-btn" style="--c:#ffd400" data-mclose>OK</button></div>');
       return;
     }
-    if (!edSong || edSong.kind === 'file') {
-      showInfoModal('<h2 style="color:#ffd400">PICK A BUILT-IN SONG TO UPLOAD</h2><p>Local audio files only stay on your device. Click <b>🎵 SONG</b> and pick any of the <b>10 Real No-Word</b> or <b>20 Classical</b> songs so everyone online can hear and play your level!</p><div class="modal-btns" style="margin-top:14px"><button class="bb-btn" style="--c:#00e5ff" data-mclose>GOT IT</button></div>');
+    if (!edSong) {
+      showInfoModal('<h2 style="color:#ffd400">PICK A SONG</h2><p>Click <b>🎵 SONG</b> to pick a song or upload your own audio/video file!</p><div class="modal-btns" style="margin-top:14px"><button class="bb-btn" style="--c:#00e5ff" data-mclose>GOT IT</button></div>');
       return;
     }
     const obj = buildCustomObj();
+    // Strip large temporary blobUrl from online DB doc; audioId/inlineAudio lets players download it per-level!
+    const shareSong = Object.assign({}, obj.song);
+    if (shareSong.blobUrl && shareSong.blobUrl.length > 160000) delete shareSong.blobUrl;
+    if (shareSong.kind === 'file' && shareSong.audioId && window.UGAccount && UGAccount.loadLevelAudio && !shareSong.inlineAudio) {
+      const cached = await UGAccount.loadLevelAudio(shareSong.audioId);
+      if (cached && cached.length <= 160000) shareSong.inlineAudio = cached;
+    }
+    obj.song = shareSong;
     if (!confirmed) {
-      showInfoModal(`<h2 style="color:#00e5ff">SUBMIT FOR ADMIN REVIEW?</h2><p>Submit "<b>${bbEsc(obj.name)}</b>" (${obj.blocks.length} blocks · ♪ ${bbEsc(obj.song.name)}) for Admin review? Once an Admin accepts it, it goes live in Online Levels!</p><div class="modal-btns" style="margin-top:16px"><button class="bb-btn" style="--c:#2ee66b" id="m-up-go">✓ YES, SUBMIT</button><button class="bb-btn" style="--c:#ff3b5c" data-mclose>CANCEL</button></div>`);
+      const customNote = shareSong.kind === 'file' ? '<br><small style="color:#67e8f9">🎵 Includes custom uploaded audio — players will be asked to download it for this level!</small>' : '';
+      showInfoModal(`<h2 style="color:#00e5ff">SUBMIT FOR ADMIN REVIEW?</h2><p>Submit "<b>${bbEsc(obj.name)}</b>" (${obj.blocks.length} blocks · ♪ ${bbEsc(obj.song.name)}) for Admin review? Once an Admin accepts it, it goes live in Online Levels!${customNote}</p><div class="modal-btns" style="margin-top:16px"><button class="bb-btn" style="--c:#2ee66b" id="m-up-go">✓ YES, SUBMIT</button><button class="bb-btn" style="--c:#ff3b5c" data-mclose>CANCEL</button></div>`);
       document.getElementById('m-up-go').onclick = () => uploadCurrentBeatBashLevel(true);
       return;
     }
@@ -3508,10 +3561,12 @@
     if (v.startsWith('custom:')) {
       const id = v.slice(7);
       const cl = customLevels.find(x => x.id === id);
-      if (cl && cl.song && !cl.song.isFile) {
+      if (cl && cl.song && (!cl.song.isFile || cl.song.audioId)) {
+        const sCopy = Object.assign({}, cl.song);
+        if (sCopy.blobUrl && sCopy.blobUrl.length > 160000) delete sCopy.blobUrl;
         return {
           kind: 'custom', id: cl.id, name: cl.name,
-          data: { id: cl.id, name: cl.name, song: cl.song, radius: cl.radius || 46, blocks: cl.blocks }
+          data: { id: cl.id, name: cl.name, song: sCopy, radius: cl.radius || 46, blocks: cl.blocks }
         };
       }
     }
@@ -4047,7 +4102,7 @@
     const me = bmMyIdentity();
     const activeM = bmActiveId ? bmGetMatch(bmActiveId) : null;
     const approved = onlineLevels.filter(l => l.status === 'approved');
-    const shareableCustom = customLevels.filter(cl => cl && cl.song && !cl.song.isFile && cl.blocks && cl.blocks.length);
+    const shareableCustom = customLevels.filter(cl => cl && cl.song && (!cl.song.isFile || cl.song.audioId) && cl.blocks && cl.blocks.length);
 
     let html = '';
     if (activeM && (activeM.status === 'lobby' || activeM.status === 'countdown')) {

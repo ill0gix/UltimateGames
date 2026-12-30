@@ -152,8 +152,8 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
 .gd-word.mythic{background:linear-gradient(90deg,#38e8ff,#39ff14,#38e8ff);background-size:220% 220%;-webkit-background-clip:text;background-clip:text;color:transparent;border:1px solid rgba(57,255,20,.75);filter:drop-shadow(0 0 9px rgba(57,255,20,.8)) drop-shadow(0 0 13px rgba(56,232,255,.75));animation:gdMythicSweep 3.2s linear infinite}
 </style>
 <script src="./vendor/peerjs.min.js"></script>
-<script src="./orb-wars-net.js?v=20261229j"></script>
-<script src="./ug-account.js?v=20261229j"></script>
+<script src="./orb-wars-net.js?v=20261230a"></script>
+<script src="./ug-account.js?v=20261230a"></script>
 </head><body>
 <div class="bg-stage" aria-hidden="true">
   <div class="bg-orb a"></div>
@@ -171,7 +171,7 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
 </div>
 <div id="stage"><canvas id="c" width="500" height="750"></canvas>
 <button id="mb" data-a="menu">MENU</button><button id="pb" data-a="pause">PAUSE</button>
-<div id="tb" class="hide"><button data-t="b">SPIKE</button><button data-t="s">SOLID</button><button data-t="e">ERASE</button><button data-t="1">1×</button><button data-t="1.25">1.25×</button><button data-t="1.5">1.5×</button><button data-t="2">2×</button><button data-t="3">3×</button><button data-t="4">4×</button><button data-t="5">5×</button><button data-t="6">6×</button><button data-t="7">7×</button><button data-t="8">8×</button><button data-t="9">9×</button><button data-t="10">10×</button><button data-t="m">MOVE</button><button data-t="t">TEXT</button><input id="ni" maxlength="24" placeholder="level name"><input id="ti" maxlength="60" placeholder="words to show on screen (then pick TEXT and tap a row)"><button data-a="up">▲</button><button data-a="down">▼</button><button data-a="base" style="display:none">BASE 4</button><button data-a="music">♪ MUSIC</button><button data-a="ear">👂</button><input id="fi" type="file" accept="audio/*" style="display:none"><button data-a="play">▶ PLAY</button><button data-a="upload" style="border-color:#00e5ff;color:#00e5ff">↑ UPLOAD</button><button data-a="admsave" style="display:none;border-color:#ffd400;color:#ffd400">💾 SAVE ONLINE</button><button data-a="admapprove" style="display:none;border-color:#2ee66b;color:#2ee66b">✓ ACCEPT</button><button data-a="tips">TIPS</button><button data-a="clear">CLEAR</button></div>
+<div id="tb" class="hide"><button data-t="b">SPIKE</button><button data-t="s">SOLID</button><button data-t="e">ERASE</button><button data-t="1">1×</button><button data-t="1.25">1.25×</button><button data-t="1.5">1.5×</button><button data-t="2">2×</button><button data-t="3">3×</button><button data-t="4">4×</button><button data-t="5">5×</button><button data-t="6">6×</button><button data-t="7">7×</button><button data-t="8">8×</button><button data-t="9">9×</button><button data-t="10">10×</button><button data-t="m">MOVE</button><button data-t="t">TEXT</button><input id="ni" maxlength="24" placeholder="level name"><input id="ti" maxlength="60" placeholder="words to show on screen (then pick TEXT and tap a row)"><button data-a="up">▲</button><button data-a="down">▼</button><button data-a="base" style="display:none">BASE 4</button><button data-a="music">♪ MUSIC</button><button data-a="ear">👂</button><input id="fi" type="file" accept="audio/*,video/*" style="display:none"><button data-a="play">▶ PLAY</button><button data-a="upload" style="border-color:#00e5ff;color:#00e5ff">↑ UPLOAD</button><button data-a="admsave" style="display:none;border-color:#ffd400;color:#ffd400">💾 SAVE ONLINE</button><button data-a="admapprove" style="display:none;border-color:#2ee66b;color:#2ee66b">✓ ACCEPT</button><button data-a="tips">TIPS</button><button data-a="clear">CLEAR</button></div>
 <div id="menu" class="ov"></div><div id="over" class="ov hide"></div><div id="mlib" class="ov hide"></div><div id="specbar" class="hide"></div></div>
 <script>
 const W=500,H=750,C=50,COLS=10,NP=92,GX=.1,DT=.1/4.2,RV=.42,RP=.33;
@@ -398,8 +398,8 @@ function tick(){const S=G.lv.s||DS,m=mAt(G.por,py),sd=60/(S.bpm*(1+(m-1)*.4))/4;
 function musicStop(){clearInterval(mT);mT=0;if(mS){try{mS.stop()}catch(e){}mS=null}if(mEl){try{mEl.pause();mEl.currentTime=0}catch(e){}}}
 function stopPreviewSong(){if(pvSong){pvSong=null;musicStop()}}
 function realSongUrl(id){
- if(id==='main_5')return './audio/beatbash/lv6_verity.mp3?v=20261229j';
- if(id==='main_8')return './audio/beatbash/gr_echoes.mp3?v=20261229j';
+ if(id==='main_5')return './audio/beatbash/lv6_verity.mp3?v=20261230a';
+ if(id==='main_8')return './audio/beatbash/gr_echoes.mp3?v=20261230a';
  return '';
 }
 function previewSong(s){
@@ -432,7 +432,7 @@ function musicStart(off){
 }
 function pause(){if(st!='play')return;st='pause';if(ac)ac.suspend();if(mEl)try{mEl.pause()}catch(_){}if(document.activeElement)document.activeElement.blur();showOver('<h2>PAUSED</h2><p>press SPACE to resume</p><button data-a="resume" style="--c:#2ee66b">RESUME</button><button data-a="retry" style="--c:'+G.lv.col+'">RETRY</button><button data-a="menu">MENU</button>')}
 function resume(){if(st!='pause')return;st='play';over.classList.add('hide');if(ac)ac.resume();const src=(G&&G.songSrc)||realSongUrl(G&&G.songSpec&&G.songSpec.id);if(src&&mEl)mEl.play().catch(()=>{})}
-fi.onchange=async()=>{const f=fi.files[0];if(!f)return;if(vl){vl=0;try{AC();const ab=await f.arrayBuffer();idbK('v',{n:f.name,d:ab.slice(0)});VB=await ac.decodeAudioData(ab);GC[5]=null}catch(e){}fi.value='';return}const bt=tb.querySelector('[data-a=music]');bt.textContent='LOADING...';try{AC();const ab=await f.arrayBuffer();idb({n:f.name,d:ab.slice(0)});CL.buf=await ac.decodeAudioData(ab);CL.fn=f.name;CL.songId='';if(!adminEditDoc)saveCL();updateMusicBtn()}catch(e){CL.buf=null;bt.textContent='♪ BAD FILE'}fi.value=''};
+fi.onchange=async()=>{const f=fi.files[0];if(!f)return;if(vl){vl=0;try{AC();const ab=await f.arrayBuffer();idbK('v',{n:f.name,d:ab.slice(0)});VB=await ac.decodeAudioData(ab);GC[5]=null}catch(e){}fi.value='';return}const bt=tb.querySelector('[data-a=music]');bt.textContent='COMPRESSING...';try{AC();if(window.UGAccount&&UGAccount.extractAndCompressAudio){const res=await UGAccount.extractAndCompressAudio(f,6);const aid='lvl_gr_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,5);await UGAccount.saveLevelAudio(aid,res.dataUrl);const ab=await (await fetch(res.dataUrl)).arrayBuffer();idb({n:res.name,d:ab.slice(0)});CL.buf=await ac.decodeAudioData(ab);CL.fn=res.name;CL.audioId=aid;CL.audioSize=res.sizeBytes;CL.inlineAudio=res.dataUrl.length<=160000?res.dataUrl:'';CL.songId='';}else{const ab=await f.arrayBuffer();idb({n:f.name,d:ab.slice(0)});CL.buf=await ac.decodeAudioData(ab);CL.fn=f.name;CL.songId='';}if(!adminEditDoc)saveCL();updateMusicBtn()}catch(e){CL.buf=null;bt.textContent='♪ BAD FILE'}fi.value=''};
 let pv=null;
 function pvStop(){pv=null;musicStop();const b=tb.querySelector('[data-a=ear]');if(b)b.classList.remove('on')}
 function pvUpd(dt){pv.y+=G.v*mAt(G.por,pv.y)*dt;py=pv.y;if(pv.y>ec+13)ec=Math.min(NR-12,pv.y-13);if(pv.y>=G.ye||st!='edit')pvStop()}
@@ -532,7 +532,7 @@ function botD5(s,mm){const P=G.plan,n=cl(Math.floor((py-.5)/P.dy),0,P.N-1),at=(m
 let vl=0,VB=null,vbRawP=null,vbDecP=null;
 async function idbK(k,v){try{const d=await idbo();if(d)d.transaction('f','readwrite').objectStore('f').put(v,k)}catch(e){}}
 async function idbGK(k){try{const d=await idbo();return await new Promise(r=>{const q=d.transaction('f').objectStore('f').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r()})}catch(e){}}
-vbRawP=fetch('./audio/beatbash/lv6_verity.mp3?v=20261229j',{cache:'no-store'}).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null);
+vbRawP=fetch('./audio/beatbash/lv6_verity.mp3?v=20261230a',{cache:'no-store'}).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null);
 function loadVerityBuf(){
  if(VB)return Promise.resolve(VB);
  if(vbDecP)return vbDecP;
@@ -711,7 +711,7 @@ function buildVerity(){
  {const r=beatR(250);blk(r,0,2);blk(r,7,9);blk(r+2,0,3);spk(r+2,3);blk(r+2,6,9);spk(r+2,6);dec('ring',r+2,5,4.4,'#00e5ff');dec('chev',r+3,5,1.6,'#ff2bd6')}
 
  const ph=[{row:0,label:'VERITY',m:1.25,t:0}];
- return{rows,mv,deco,special:'verity',v:V,ph,por,ye,T:120.8,txt:[],lv:LV[5],buf:VB,songSrc:'./audio/beatbash/lv6_verity.mp3?v=20261229j'};
+ return{rows,mv,deco,special:'verity',v:V,ph,por,ye,T:120.8,txt:[],lv:LV[5],buf:VB,songSrc:'./audio/beatbash/lv6_verity.mp3?v=20261230a'};
 }
 function buildFinalChallenge(){const V=4.2,rows=[],mv=[],por=[{y:0,m:5}],ph=[],txt=[];let T=0,pm=5;const add=n=>{for(let i=0;i<n;i++)rows.push(E())};add(16);
  const SC=[
@@ -877,7 +877,7 @@ function buildKinetic(){const V=4.2,rows=[],mv=[],por=[{y:0,m:1.25}],ph=[],txt=[
  }
  const ye=rows.length;add(18);return{rows,mv,v:V,ph,por,ye,T,txt,lv:LV[7]}}
 let EB=null,ebRawP=null,ebDecP=null;
-ebRawP=fetch('./audio/beatbash/gr_echoes.mp3?v=20261229j',{cache:'no-store'}).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null);
+ebRawP=fetch('./audio/beatbash/gr_echoes.mp3?v=20261230a',{cache:'no-store'}).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null);
 function loadEchoesBuf(){
  if(EB)return Promise.resolve(EB);
  if(ebDecP)return ebDecP;
@@ -1035,7 +1035,7 @@ function buildEchoes(){
  {const r=rowAt(142.2);blk(r,0,2);blk(r,7,9)}
 
  const ph=[{row:0,label:'ECHOES',m:1,t:0}];
- return{rows,mv,noParts:true,v:V,ph,por,ye,T:144.3,txt:[],lv:LV[8],buf:EB,songSrc:'./audio/beatbash/gr_echoes.mp3?v=20261229j'};
+ return{rows,mv,noParts:true,v:V,ph,por,ye,T:144.3,txt:[],lv:LV[8],buf:EB,songSrc:'./audio/beatbash/gr_echoes.mp3?v=20261230a'};
 }
 let menuTab='levels',onlineLevels=[],curOnlineDoc=null,adminEditDoc=null,grNetReady=false;
 const grEsc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1044,11 +1044,11 @@ function packCL(){
  for(let r=NR-1;r>=0;r--)if(CL.rows[r].some(v=>v)){lastR=r;break}
  for(const m of CL.mv)lastR=Math.max(lastR,m.r,m.tr);
  const rows=[];for(let r=0;r<=Math.max(lastR,0);r++)rows.push(Array.from(CL.rows[r]).join(''));
- return{v:CL.v||3,songId:CL.songId||'',por:(CL.por||[]).slice(),txt:(CL.txt||[]).slice(),mv:(CL.mv||[]).slice(),rows:rows.join('|')};
+ return{v:CL.v||3,songId:CL.songId||'',audioId:CL.audioId||'',audioSize:CL.audioSize||0,audioName:CL.fn||'',inlineAudio:CL.inlineAudio||'',por:(CL.por||[]).slice(),txt:(CL.txt||[]).slice(),mv:(CL.mv||[]).slice(),rows:rows.join('|')};
 }
 function loadDataIntoCL(d){
  newCL();if(!d)return;
- CL.v=d.v||3;CL.songId=d.songId||'';CL.por=(d.por||[]).map(p=>({...p}));CL.txt=(d.txt||[]).map(p=>({...p}));CL.mv=(d.mv||[]).map(m=>({...m}));
+ CL.v=d.v||3;CL.songId=d.songId||'';CL.audioId=d.audioId||'';CL.audioSize=d.audioSize||0;CL.fn=d.audioName||'';CL.inlineAudio=d.inlineAudio||'';CL.por=(d.por||[]).map(p=>({...p}));CL.txt=(d.txt||[]).map(p=>({...p}));CL.mv=(d.mv||[]).map(m=>({...m}));
  if(typeof d.rows==='string'&&d.rows.length){
   d.rows.split('|').forEach((s,i)=>{if(i<NR)for(let c=0;c<10;c++)CL.rows[i][c]=+s[c]||0});
  }
@@ -1066,7 +1066,9 @@ function buildFromOnlineDoc(doc){
  const ye=Math.max(L+3,10),v=d.v||3;
  let y=.5,T=0;while(y<ye){y+=v*mAt(por,y)*.02;T+=.02}
  const sp=getSongById(d.songId);
- return{mv:rawMv,rows:rw,v,ph:[{row:0,label:(doc.name||'ONLINE').toUpperCase().slice(0,18),m:1}],lv:{n:doc.name||'ONLINE LEVEL',col:'#00e5ff',song:sp?(sp.name+' - '+sp.artist):''},por,ye,T,txt:(d.txt||[]).slice().sort((a,b)=>a.row-b.row),buf:null,songSpec:sp};
+ const customSrc=doc._customSongSrc||d.inlineAudio||'';
+ const songLbl=d.audioName||(sp?(sp.name+' - '+sp.artist):'');
+ return{mv:rawMv,rows:rw,v,ph:[{row:0,label:(doc.name||'ONLINE').toUpperCase().slice(0,18),m:1}],lv:{n:doc.name||'ONLINE LEVEL',col:'#00e5ff',song:songLbl},por,ye,T,txt:(d.txt||[]).slice().sort((a,b)=>a.row-b.row),buf:null,songSpec:sp,songSrc:customSrc};
 }
 let mlMode='browse',mlLi=0,mlCat='all',mlQ='';
 function openMusicLib(mode,li){
@@ -1790,8 +1792,19 @@ async function uploadCurrentLevel(confirmed){
   showOver('<h2 style="color:#ff4455">UPLOAD FAILED</h2><p>Could not upload right now. Try again.</p><button data-a="close">CLOSE</button>');
  }
 }
-function playOnlineById(id){
+async function playOnlineById(id){
  const doc=onlineLevels.find(x=>x.id===id);if(!doc)return;
+ const d=doc.data||{};
+ if((d.audioId||d.inlineAudio)&&window.UGAccount&&UGAccount.promptLevelAudioDownload){
+  const res=await UGAccount.promptLevelAudioDownload({
+   levelName:doc.name||'Online Level',
+   songName:d.audioName||'Custom Audio',
+   sizeBytes:d.audioSize||0,
+   audioId:d.audioId||'',
+   inlineAudio:d.inlineAudio||''
+  });
+  doc._customSongSrc=(res&&res.ok&&res.dataUrl)?res.dataUrl:'';
+ }
  curOnlineDoc=doc;
  if(doc.status==='approved'&&window.UGAccount&&UGAccount.getDb()){
   const nextPlays=(doc.plays||0)+1;
