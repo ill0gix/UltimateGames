@@ -1026,8 +1026,8 @@
   }
 </style>
 <script src="./vendor/peerjs.min.js"></script>
-<script src="./orb-wars-net.js?v=20261230c"></script>
-<script src="./ug-account.js?v=20261230c"></script>
+<script src="./orb-wars-net.js?v=20261230d"></script>
+<script src="./ug-account.js?v=20261230d"></script>
 </head>
 <body>
 <div class="bg-stage" aria-hidden="true">
@@ -1072,7 +1072,7 @@
       <div class="header-actions">
         <span class="pill-stat" id="count-pill">8 Playable Games</span>
         <span class="rgb-btn-shell" id="ug-admin-shell" style="display:none">
-          <a class="icon-btn" id="ug-admin-btn" href="./admin.html?v=20261230c" style="text-decoration:none;color:#fca5a5;border-color:rgba(248,113,113,.55)">Admin</a>
+          <a class="icon-btn" id="ug-admin-btn" href="./admin.html?v=20261230d" style="text-decoration:none;color:#fca5a5;border-color:rgba(248,113,113,.55)">Admin</a>
         </span>
         <span class="rgb-btn-shell">
           <button class="ug-acc-btn" id="ug-acc-btn" type="button">Account / Sign In</button>
@@ -1161,7 +1161,7 @@
         <span class="ug-div-line" aria-hidden="true"></span>
         <span class="ug-div-title">✨ User Made Games</span>
         <a class="ug-div-btn" href="./studio.html?new=1&v=20261227e">+ Create Game</a>
-        <a class="ug-div-btn sec" href="./studio.html?v=20261230c">🛠 My Studio</a>
+        <a class="ug-div-btn sec" href="./studio.html?v=20261230d">🛠 My Studio</a>
         <span class="ug-div-line" aria-hidden="true"></span>
       </div>
       <div class="grid" id="user-games-grid"></div>
@@ -1527,7 +1527,7 @@ function renderGameGraph() {
   }
   const gTitle = officialG ? officialG.title : ugObj.name;
   const gGenre = officialG ? officialG.genre : ('User Game · by @' + (ugObj.authorUser || 'creator'));
-  const gUrl = officialG ? ('./' + officialG.file + '?v=20261230c') : ('./play-user-game.html?id=' + encodeURIComponent(ugObj.id) + '&v=20261227e');
+  const gUrl = officialG ? ('./' + officialG.file + '?v=20261230d') : ('./play-user-game.html?id=' + encodeURIComponent(ugObj.id) + '&v=20261227e');
   const gCover = officialG
     ? officialG.cover
     : (ugObj.icon && ugObj.icon.startsWith('data:image/')
@@ -1988,7 +1988,7 @@ function renderTrending() {
     .map(g => {
       const ps = getGamePlays(g.id);
       const live = (window.UGAccount && UGAccount.getLiveGamePlayers) ? UGAccount.getLiveGamePlayers(g.id) : (ps.live || 0);
-      return { id: g.id, title: g.title, genre: g.genre, cover: g.cover, url: './' + g.file + '?v=20261230c', winCount: ps[trendWin] || 0, total: ps.total || 0, live, isUser: false, rating: '' };
+      return { id: g.id, title: g.title, genre: g.genre, cover: g.cover, url: './' + g.file + '?v=20261230d', winCount: ps[trendWin] || 0, total: ps.total || 0, live, isUser: false, rating: '' };
     });
   const userGames = (window.UGAccount && UGAccount.getUserGames) ? UGAccount.getUserGames() : [];
   const userItems = userGames
@@ -2058,6 +2058,11 @@ function renderUserGamesGrid() {
     const catOk = activeCat === 'all' || (g.genre || 'User Game') === activeCat;
     const qOk = !q || (g.name + ' ' + (g.desc || '') + ' ' + (g.genre || '') + ' ' + (g.authorUser || '') + ' ' + (g.authorDisp || '')).toLowerCase().includes(q);
     return catOk && qOk;
+  }).sort((a, b) => {
+    const pa = getGamePlays('ug_' + a.id).total || 0;
+    const pb = getGamePlays('ug_' + b.id).total || 0;
+    if (pb !== pa) return pb - pa;
+    return (b.createdAt || b.t || 0) - (a.createdAt || a.t || 0);
   });
   const sig = [
     activeCat, q, st.signedIn ? st.uid : '', isAdm ? 1 : 0,
@@ -2185,12 +2190,18 @@ function render() {
     const catOk = activeCat === 'all' || g.genre === activeCat;
     const qOk = !q || (g.title + ' ' + g.desc + ' ' + g.tags.join(' ') + ' ' + g.genre).toLowerCase().includes(q);
     return catOk && qOk;
+  }).sort((a, b) => {
+    if (!!a.isApp !== !!b.isApp) return a.isApp ? 1 : -1;
+    const pa = getGamePlays(a.id).total || 0;
+    const pb = getGamePlays(b.id).total || 0;
+    if (pb !== pa) return pb - pa;
+    return GAMES.indexOf(a) - GAMES.indexOf(b);
   });
   const ugCnt = (window.UGAccount && UGAccount.getUserGames) ? UGAccount.getUserGames().length : 0;
   const gameCount = list.filter(g => !g.isApp).length;
   countPill.textContent = gameCount ? `${gameCount} Official + ${ugCnt} User Games` : 'Chat App';
 
-  const officialKey = activeCat + '|' + q;
+  const officialKey = activeCat + '|' + q + '|' + list.map(g => g.id).join(',');
   if (officialKey === lastOfficialKey && grid.children.length === list.length && list.length > 0) {
     // Only update play-count badges in-place — NEVER wipe & re-animate the game cards!
     list.forEach(g => {
@@ -2215,7 +2226,7 @@ function render() {
 
   grid.innerHTML = '';
   list.forEach((g, idx) => {
-    const soloUrl = './' + g.file + '?v=20261230c';
+    const soloUrl = './' + g.file + '?v=20261230d';
     const ps = getGamePlays(g.id);
     const card = document.createElement('article');
     card.className = useIntro ? 'card card-intro' : 'card';
@@ -2983,7 +2994,7 @@ render();
       const iframe = document.createElement('iframe');
       iframe.className = 'ug-live-frame';
       iframe.allow = 'fullscreen; pointer-lock; autoplay';
-      iframe.src = './play-user-game.html?id=' + encodeURIComponent(gid) + '&embed=1&v=20261230c';
+      iframe.src = './play-user-game.html?id=' + encodeURIComponent(gid) + '&embed=1&v=20261230d';
       overlay.appendChild(iframe);
       entry = { iframe, gid, name: resolveName(gid, fallbackName), paused: false };
       openFrames.set(gid, entry);
