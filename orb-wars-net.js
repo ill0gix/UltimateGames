@@ -494,7 +494,7 @@
     const prio = [], rest = [];
     for (const e of entries) {
       const k = e[0];
-      if (k.startsWith('admin_events/') || k.startsWith('admin_sfx/') || k.startsWith('online/') || k.startsWith('ug_chat_global/') || k.startsWith('dms/') || k.startsWith('names/') || k.startsWith('profiles/')) {
+      if (k.startsWith('admin_events/') || k.startsWith('admin_sfx/') || k.startsWith('online/') || k.startsWith('ug_chat_global/') || k.startsWith('dms/') || k.startsWith('names/') || k.startsWith('profiles/') || k.startsWith('ug_mp_')) {
         prio.push(e);
       } else {
         rest.push(e);

@@ -3309,13 +3309,53 @@
     userGameListeners.forEach(fn => { try { fn(getUserGames()); } catch (_) {} });
   }
 
+  let builtinCheckersSeeded = false;
+  function maybeSeedBuiltinUserGames(allDocs) {
+    if (builtinCheckersSeeded || !db) return;
+    const hasCheckers = allDocs.some(x => x && x.id === 'ug_checkers_v1');
+    if (hasCheckers) { builtinCheckersSeeded = true; return; }
+    builtinCheckersSeeded = true;
+    fetch('./checkers-user-game.html?v=20261231a')
+      .then(r => r.ok ? r.text() : '')
+      .then(html => {
+        if (!html || html.length < 200 || !db) return;
+        const SEED_T = 1798735000000;
+        const doc = {
+          id: 'ug_checkers_v1',
+          name: 'Checkers',
+          desc: 'Choose both team colors and battle AI (Easy, Normal, Hard, Expert, Extreme) — or jump into live Online Battles with UltimateGames players using your own custom checkers color!',
+          genre: 'Strategy',
+          icon: '♟️',
+          html,
+          authorUid: 'u_antigravity',
+          authorUser: 'Antigravity',
+          authorDisp: 'Antigravity',
+          authorAvatar: '',
+          authorVer: true,
+          authorVip: true,
+          authorAdm: false,
+          authorColor: '#00e5ff',
+          rating: '',
+          ratedBy: '',
+          addedLikes: 0,
+          addedDislikes: 0,
+          createdAt: SEED_T,
+          updatedAt: SEED_T,
+          t: SEED_T
+        };
+        db.doc('user_games/ug_checkers_v1').set(doc).catch(() => {});
+      })
+      .catch(() => { builtinCheckersSeeded = false; });
+  }
+
   function watchUserGames() {
     if (!db || userGamesWatched) return;
     userGamesWatched = true;
     try {
       db.collection('user_games').onSnapshot(snap => {
-        userGameDocs = snap.docs
-          .map(d => d.data())
+        const rawDocs = snap.docs.map(d => d.data()).filter(Boolean);
+        maybeSeedBuiltinUserGames(rawDocs);
+        userGameDocs = rawDocs
           .filter(x => x && x.id && !x._deleted && x.status !== 'deleted')
           .sort((a, b) => (b.createdAt || b.t || 0) - (a.createdAt || a.t || 0));
         notifyUserGames();

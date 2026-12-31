@@ -74,13 +74,13 @@
   }
 </style>
 <script src="./vendor/peerjs.min.js"></script>
-<script src="./orb-wars-net.js?v=20261230d"></script>
-<script src="./ug-account.js?v=20261230d"></script>
+<script src="./orb-wars-net.js?v=20261231a"></script>
+<script src="./ug-account.js?v=20261231a"></script>
 </head>
 <body>
 <header class="bar">
   <div class="bar-l">
-    <a class="btn" id="btn-back-ug" href="./index.html?v=20261230d">&larr; UltimateGames</a>
+    <a class="btn" id="btn-back-ug" href="./index.html?v=20261231a">&larr; UltimateGames</a>
     <span class="gtitle" id="g-title">Loading User Game...</span>
     <span class="creator" id="g-creator"></span>
     <button class="btn fol" id="btn-follow" type="button" style="display:none">+ Follow</button>
@@ -115,7 +115,7 @@
     <div>
       <h2 style="color:#fff;margin:0 0 8px">Game Not Found</h2>
       <p>This user-made game may still be syncing or was deleted.</p>
-      <a class="btn" id="btn-empty-back" href="./index.html?v=20261230d">&larr; Back to UltimateGames</a>
+      <a class="btn" id="btn-empty-back" href="./index.html?v=20261231a">&larr; Back to UltimateGames</a>
     </div>
   </div>
 </div>
@@ -430,11 +430,51 @@
         }
       }
 
+      // ---- UltimateGames Online Multiplayer & Identity Bridge (window.UGOnline) ----
+      const mpWatchers = Object.create(null);
+      const mpMeListeners = new Set();
+      let mpMe = { uid: '', user: '', disp: 'Guest', avatar: '', verified: false, vip: false, admin: false, signedIn: false };
+      window.UGOnline = {
+        getMe: function(){ return Object.assign({}, mpMe); },
+        onMe: function(cb){
+          if (typeof cb === 'function') { mpMeListeners.add(cb); try { cb(Object.assign({}, mpMe)); } catch(_) {} }
+          return function(){ mpMeListeners.delete(cb); };
+        },
+        watch: function(col, cb){
+          const c = String(col || 'rooms').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24) || 'rooms';
+          if (!mpWatchers[c]) mpWatchers[c] = new Set();
+          if (typeof cb === 'function') mpWatchers[c].add(cb);
+          try { window.parent.postMessage({ __ugMp: 'watch', gid: ${safeId}, col: c }, '*'); } catch(_) {}
+          return function(){ if (mpWatchers[c]) mpWatchers[c].delete(cb); };
+        },
+        set: function(col, docId, data){
+          const c = String(col || 'rooms').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24) || 'rooms';
+          const id = String(docId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+          if (!id) return;
+          try { window.parent.postMessage({ __ugMp: 'set', gid: ${safeId}, col: c, docId: id, data: data }, '*'); } catch(_) {}
+        },
+        del: function(col, docId){
+          const c = String(col || 'rooms').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24) || 'rooms';
+          const id = String(docId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+          if (!id) return;
+          try { window.parent.postMessage({ __ugMp: 'del', gid: ${safeId}, col: c, docId: id }, '*'); } catch(_) {}
+        }
+      };
+      try { window.parent.postMessage({ __ugMp: 'init', gid: ${safeId} }, '*'); } catch(_) {}
+
       window.addEventListener('message', e => {
         const d = e && e.data;
         if (!d) return;
         if (d.__ugFlushSave) postSave(true);
         if (typeof d.__ugPause === 'boolean') applyPause(d.__ugPause);
+        if (d.__ugMpMe && typeof d.__ugMpMe === 'object') {
+          mpMe = Object.assign({}, mpMe, d.__ugMpMe);
+          mpMeListeners.forEach(fn => { try { fn(Object.assign({}, mpMe)); } catch(_) {} });
+        }
+        if (d.__ugMpSnap && d.col && mpWatchers[d.col]) {
+          const docs = Array.isArray(d.docs) ? d.docs : [];
+          mpWatchers[d.col].forEach(fn => { try { fn(docs); } catch(_) {} });
+        }
       });
     })();<\/script>`;
   }
@@ -456,9 +496,103 @@
     return shim + html;
   }
 
+  // ---- Host-side UGOnline Multiplayer Bridge (strictly namespaced to ug_mp_<gid>_<col>) ----
+  const mpUnsubs = new Map();
+  function getMpGuestId() {
+    try {
+      let g = localStorage.getItem('ug_mp_guest_uid');
+      if (!g) {
+        g = 'guest_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+        localStorage.setItem('ug_mp_guest_uid', g);
+      }
+      return g;
+    } catch (_) { return 'guest_' + Math.random().toString(36).slice(2, 8); }
+  }
+  function pushMpMe() {
+    if (!frame || !frame.contentWindow) return;
+    const st = (window.UGAccount && UGAccount.getState) ? UGAccount.getState() : null;
+    const gUid = getMpGuestId();
+    const me = (st && st.signedIn && st.user)
+      ? {
+          uid: st.uid || ('u_' + st.user.toLowerCase()),
+          user: st.user,
+          disp: st.disp || st.user,
+          avatar: st.avatar || '',
+          verified: !!st.verified,
+          vip: !!st.vip,
+          admin: !!st.admin,
+          signedIn: true
+        }
+      : {
+          uid: gUid,
+          user: 'Guest-' + gUid.slice(-4),
+          disp: 'Guest-' + gUid.slice(-4),
+          avatar: '',
+          verified: false,
+          vip: false,
+          admin: false,
+          signedIn: false
+        };
+    try { frame.contentWindow.postMessage({ __ugMpMe: me }, '*'); } catch (_) {}
+  }
+  function mpColKey(safeCol) {
+    const safeGid = String(gid || 'game').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 36);
+    const c = String(safeCol || 'rooms').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24) || 'rooms';
+    return 'ug_mp_' + safeGid + '_' + c;
+  }
+
   window.addEventListener('message', e => {
     const m = e && e.data;
     if (!m || m.gid !== gid) return;
+    if (m.__ugMp) {
+      const db = window.UGAccount && UGAccount.getDb ? UGAccount.getDb() : null;
+      if (m.__ugMp === 'init') {
+        pushMpMe();
+        return;
+      }
+      const safeCol = String(m.col || 'rooms').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24) || 'rooms';
+      const fullCol = mpColKey(safeCol);
+      if (m.__ugMp === 'watch') {
+        pushMpMe();
+        if (!db) return;
+        const pushSnap = (snap) => {
+          if (!frame || !frame.contentWindow) return;
+          const docs = snap.docs
+            .map(d => d.data())
+            .filter(x => x && !x._deleted);
+          try { frame.contentWindow.postMessage({ __ugMpSnap: true, col: safeCol, docs }, '*'); } catch (_) {}
+        };
+        if (!mpUnsubs.has(safeCol)) {
+          try {
+            const unsub = db.collection(fullCol).onSnapshot(pushSnap, () => {});
+            mpUnsubs.set(safeCol, unsub);
+          } catch (_) {}
+        } else {
+          try { db.collection(fullCol).get().then(pushSnap).catch(() => {}); } catch (_) {}
+        }
+        return;
+      }
+      if (m.__ugMp === 'set' && db && m.docId && m.data && typeof m.data === 'object') {
+        const docId = String(m.docId).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+        if (!docId) return;
+        try {
+          const payload = Object.assign({}, m.data, { id: docId, t: Date.now() });
+          if (JSON.stringify(payload).length <= 40000) {
+            db.doc(fullCol + '/' + docId).set(payload).catch(() => {});
+          }
+        } catch (_) {}
+        return;
+      }
+      if (m.__ugMp === 'del' && db && m.docId) {
+        const docId = String(m.docId).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+        if (!docId) return;
+        try {
+          db.doc(fullCol + '/' + docId).set({ id: docId, _deleted: true, t: Date.now() }).catch(() => {});
+        } catch (_) {}
+        return;
+      }
+      return;
+    }
     if (m.__ugGameSave) {
       hasLocalWrite = true;
       const payload = { ls: m.ls || {}, ss: m.ss || {}, ck: m.ck || {}, hash: m.hash || '', wname: m.wname || '' };
@@ -519,6 +653,7 @@
 
   frame.addEventListener('load', () => {
     try { frame.focus(); } catch (_) {}
+    pushMpMe();
   });
 
   function renderMeta() {
@@ -554,7 +689,7 @@
     const editBtn = document.getElementById('btn-edit');
     if (st.signedIn && (isSelf || st.admin)) {
       editBtn.style.display = 'inline-flex';
-      editBtn.href = './studio.html?edit=' + encodeURIComponent(g.id) + '&v=20261230d';
+      editBtn.href = './studio.html?edit=' + encodeURIComponent(g.id) + '&v=20261231a';
       if (isEmbed) editBtn.target = '_top';
     } else {
       editBtn.style.display = 'none';
@@ -628,7 +763,7 @@
     } else {
       markReady();
     }
-    UGAccount.onChange(renderMeta);
+    UGAccount.onChange(() => { renderMeta(); pushMpMe(); });
     UGAccount.onPlaysChange(renderMeta);
     UGAccount.onFollowsChange(renderMeta);
     UGAccount.onUserGamesChange(renderMeta);

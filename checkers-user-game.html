@@ -1,0 +1,1399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Checkers — UltimateGames</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    background: radial-gradient(circle at 50% 0%, #101b38 0%, #060a18 70%, #040712 100%);
+    color: #e2e8f0;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    user-select: none; -webkit-user-select: none;
+  }
+  #app {
+    width: 100%; height: 100%; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; padding: 10px; overflow-y: auto;
+  }
+  .hide { display: none !important; }
+
+  /* ---- Menu / Lobby ---- */
+  #menu {
+    width: 100%; max-width: 560px;
+    background: rgba(10, 16, 34, 0.92);
+    border: 1.5px solid rgba(0, 229, 255, 0.36);
+    border-radius: 22px; padding: 20px 22px;
+    box-shadow: 0 24px 64px rgba(0,0,0,0.65), 0 0 36px rgba(0, 229, 255, 0.12);
+  }
+  .brand {
+    display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 14px;
+  }
+  .brand h1 {
+    margin: 0; font-size: 28px; font-weight: 900; letter-spacing: 0.06em;
+    background: linear-gradient(90deg, #00e5ff, #39ff14);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .tabs {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px;
+  }
+  .tab {
+    cursor: pointer; border: 1.5px solid rgba(255,255,255,0.14);
+    background: rgba(255,255,255,0.05); color: #94a3b8;
+    font: 900 13.5px system-ui, sans-serif; padding: 10px 12px; border-radius: 13px;
+    transition: all 0.14s;
+  }
+  .tab.on {
+    border-color: #00e5ff; color: #fff;
+    background: linear-gradient(135deg, rgba(0,229,255,0.22), rgba(57,255,20,0.14));
+    box-shadow: 0 0 18px rgba(0,229,255,0.22);
+  }
+  .sec-lbl {
+    font-size: 11.5px; font-weight: 900; letter-spacing: 0.08em;
+    color: #94a3b8; text-transform: uppercase; margin: 12px 0 7px;
+  }
+  .col-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+  }
+  .col-card {
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 14px; padding: 11px 12px;
+  }
+  .col-head {
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;
+    font-size: 12.5px; font-weight: 800; color: #e2e8f0;
+  }
+  .swatches {
+    display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+  }
+  .sw {
+    width: 24px; height: 24px; border-radius: 50%; cursor: pointer;
+    border: 2px solid rgba(255,255,255,0.25); padding: 0;
+    transition: transform 0.12s, box-shadow 0.12s;
+  }
+  .sw:hover { transform: scale(1.14); }
+  .sw.on { border-color: #fff; box-shadow: 0 0 0 2px #00e5ff, 0 0 12px currentColor; transform: scale(1.12); }
+  .col-pick {
+    width: 26px; height: 26px; border: 2px solid rgba(255,255,255,0.35);
+    border-radius: 50%; padding: 0; background: transparent; cursor: pointer; overflow: hidden;
+  }
+  .mini-piece {
+    width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center;
+    border: 2px solid rgba(255,255,255,0.65); box-shadow: inset 0 -3px 5px rgba(0,0,0,0.45);
+    font-size: 11px; flex-shrink: 0;
+  }
+  .diff-row {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px;
+  }
+  .diff-btn {
+    cursor: pointer; border: 1.5px solid rgba(255,255,255,0.14);
+    background: rgba(255,255,255,0.05); color: #cbd5e1;
+    font: 900 11.5px system-ui, sans-serif; padding: 9px 4px; border-radius: 11px;
+    transition: all 0.12s;
+  }
+  .diff-btn:hover { border-color: rgba(0,229,255,0.5); color: #fff; }
+  .diff-btn.on {
+    border-color: var(--dc, #00e5ff); color: #050814;
+    background: var(--dc, #00e5ff);
+    box-shadow: 0 0 14px color-mix(in srgb, var(--dc, #00e5ff) 55%, transparent);
+  }
+  .go-btn {
+    width: 100%; margin-top: 16px; cursor: pointer; border: 0;
+    padding: 13px 18px; border-radius: 14px;
+    font: 900 15px system-ui, sans-serif; letter-spacing: 0.05em; color: #041019;
+    background: linear-gradient(135deg, #00e5ff, #39ff14);
+    box-shadow: 0 10px 28px rgba(0, 229, 255, 0.28);
+    transition: transform 0.12s;
+  }
+  .go-btn:hover { transform: translateY(-1px); }
+
+  /* Online Lobby */
+  .me-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 9px 12px; border-radius: 12px;
+    background: rgba(0, 229, 255, 0.08); border: 1px solid rgba(0, 229, 255, 0.25);
+    font-size: 12.5px; margin-bottom: 10px;
+  }
+  .rooms-list {
+    max-height: 210px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;
+    margin-top: 8px;
+  }
+  .room-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 10px 12px; border-radius: 13px;
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12);
+  }
+  .room-info { display: flex; align-items: center; gap: 9px; min-width: 0; font-size: 13px; font-weight: 800; }
+  .room-sub { font-size: 11px; color: #94a3b8; font-weight: 600; }
+  .sm-btn {
+    cursor: pointer; border: 1.5px solid #00e5ff; background: rgba(0,229,255,0.16);
+    color: #fff; font: 900 12px system-ui, sans-serif; padding: 6px 12px; border-radius: 10px;
+    white-space: nowrap;
+  }
+  .sm-btn:hover { background: #00e5ff; color: #050814; }
+  .sm-btn.warn { border-color: #ff3b5c; background: rgba(255,59,92,0.18); color: #fda4af; }
+  .sm-btn.warn:hover { background: #ff3b5c; color: #fff; }
+  .sm-btn.go { border-color: #39ff14; background: rgba(57,255,20,0.18); color: #86efac; }
+  .sm-btn.go:hover { background: #39ff14; color: #041019; }
+
+  /* ---- Game View ---- */
+  #game {
+    width: 100%; height: 100%; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 8px;
+  }
+  .hud {
+    width: 100%; max-width: 620px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    flex-wrap: wrap; padding: 8px 12px; border-radius: 14px;
+    background: rgba(10, 16, 34, 0.9); border: 1px solid rgba(0, 229, 255, 0.28);
+  }
+  .hud-p {
+    display: flex; align-items: center; gap: 8px; padding: 5px 10px; border-radius: 10px;
+    border: 1.5px solid transparent; transition: all 0.16s; font-size: 13px; font-weight: 800;
+  }
+  .hud-p.turn {
+    border-color: #00e5ff; background: rgba(0, 229, 255, 0.14);
+    box-shadow: 0 0 16px rgba(0, 229, 255, 0.22);
+  }
+  .hud-acts { display: flex; align-items: center; gap: 6px; }
+  .status-line {
+    font-size: 13px; font-weight: 900; letter-spacing: 0.04em;
+    color: #00e5ff; text-align: center; min-height: 20px;
+  }
+  .board-wrap {
+    position: relative; width: min(86vw, 72vh, 580px); height: min(86vw, 72vh, 580px);
+    border-radius: 16px; overflow: hidden;
+    border: 3px solid rgba(0, 229, 255, 0.45);
+    box-shadow: 0 18px 52px rgba(0,0,0,0.7), 0 0 32px rgba(0, 229, 255, 0.16);
+    background: #0b1124;
+  }
+  canvas#board {
+    width: 100%; height: 100%; display: block; touch-action: none; cursor: pointer;
+  }
+  #banner {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 12px;
+    background: rgba(5, 9, 22, 0.8); backdrop-filter: blur(6px);
+    text-align: center; padding: 20px;
+  }
+  #banner h2 { margin: 0; font-size: 30px; font-weight: 900; color: #fff; }
+  #banner p { margin: 0; font-size: 14px; color: #cbd5e1; }
+  .banner-btns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+
+  @media (max-width: 520px) {
+    .col-grid { grid-template-columns: 1fr; }
+    .diff-row { grid-template-columns: repeat(3, 1fr); }
+    #menu { padding: 14px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- MENU / LOBBY -->
+  <div id="menu">
+    <div class="brand">
+      <span style="font-size:28px">♟️</span>
+      <h1>CHECKERS</h1>
+    </div>
+
+    <div class="tabs">
+      <button class="tab on" id="tab-ai" type="button">🤖 VS AI</button>
+      <button class="tab" id="tab-online" type="button">🌐 ONLINE BATTLE</button>
+    </div>
+
+    <!-- VS AI PANEL -->
+    <div id="panel-ai">
+      <div class="sec-lbl">Choose Both Team Colors</div>
+      <div class="col-grid">
+        <div class="col-card">
+          <div class="col-head">
+            <span>YOUR TEAM (BOTTOM)</span>
+            <span class="mini-piece" id="prev-p1">👑</span>
+          </div>
+          <div class="swatches" id="sw-p1"></div>
+        </div>
+        <div class="col-card">
+          <div class="col-head">
+            <span>AI TEAM (TOP)</span>
+            <span class="mini-piece" id="prev-p2">👑</span>
+          </div>
+          <div class="swatches" id="sw-p2"></div>
+        </div>
+      </div>
+
+      <div class="sec-lbl">AI Difficulty</div>
+      <div class="diff-row" id="diff-row">
+        <button class="diff-btn" data-d="easy" style="--dc:#2ee66b" type="button">EASY</button>
+        <button class="diff-btn on" data-d="normal" style="--dc:#00e5ff" type="button">NORMAL</button>
+        <button class="diff-btn" data-d="hard" style="--dc:#ffd400" type="button">HARD</button>
+        <button class="diff-btn" data-d="expert" style="--dc:#ff6b35" type="button">EXPERT</button>
+        <button class="diff-btn" data-d="extreme" style="--dc:#ff2bd6" type="button">EXTREME</button>
+      </div>
+
+      <button class="go-btn" id="btn-start-ai" type="button">▶ START AI BATTLE</button>
+    </div>
+
+    <!-- ONLINE PANEL -->
+    <div id="panel-online" class="hide">
+      <div class="me-bar">
+        <span>Playing as: <b id="on-me-name" style="color:#00e5ff">Guest</b></span>
+        <span id="on-status" style="color:#4ade80;font-weight:800">● Online Ready</span>
+      </div>
+
+      <div class="col-card" style="margin-bottom:10px">
+        <div class="col-head">
+          <span>YOUR ONLINE CHECKERS COLOR</span>
+          <span class="mini-piece" id="prev-on">👑</span>
+        </div>
+        <div class="swatches" id="sw-on"></div>
+      </div>
+
+      <button class="go-btn" id="btn-create-room" type="button" style="margin-top:4px">+ CREATE ONLINE BATTLE</button>
+
+      <div class="sec-lbl" style="display:flex;justify-content:space-between;align-items:center">
+        <span>LIVE ULTIMATEGAMES MATCHES</span>
+        <span id="rooms-cnt" style="color:#00e5ff">0 live</span>
+      </div>
+      <div class="rooms-list" id="rooms-list">
+        <div style="text-align:center;color:#64748b;font-size:12.5px;padding:16px">No open matches yet — click <b>+ Create Online Battle</b> to start one!</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAMEPLAY SCREEN -->
+  <div id="game" class="hide">
+    <div class="hud">
+      <div class="hud-p" id="hud-p1">
+        <span class="mini-piece" id="hud-c1"></span>
+        <div>
+          <div id="hud-n1">You</div>
+          <div style="font-size:10.5px;color:#94a3b8" id="hud-s1">12 left</div>
+        </div>
+      </div>
+      <div class="hud-acts">
+        <button class="sm-btn" id="btn-undo" type="button" title="Undo last turn">↶ Undo</button>
+        <button class="sm-btn" id="btn-mute" type="button" title="Toggle sound">🔊</button>
+        <button class="sm-btn warn hide" id="btn-resign" type="button">🏳 Resign</button>
+        <button class="sm-btn" id="btn-restart" type="button">↺ New</button>
+        <button class="sm-btn" id="btn-menu" type="button">← Menu</button>
+      </div>
+      <div class="hud-p" id="hud-p2">
+        <div style="text-align:right">
+          <div id="hud-n2">AI (Normal)</div>
+          <div style="font-size:10.5px;color:#94a3b8" id="hud-s2">12 left</div>
+        </div>
+        <span class="mini-piece" id="hud-c2"></span>
+      </div>
+    </div>
+
+    <div class="status-line" id="status-line">Your turn!</div>
+
+    <div class="board-wrap">
+      <canvas id="board" width="640" height="640"></canvas>
+      <div id="banner" class="hide">
+        <h2 id="ban-title">YOU WIN!</h2>
+        <p id="ban-sub">Great match!</p>
+        <div class="banner-btns">
+          <button class="sm-btn go" id="ban-again" type="button">▶ Play Again</button>
+          <button class="sm-btn" id="ban-menu" type="button">← Back to Menu</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  // =========================================================================
+  // CHECKERS — 5 AI DIFFICULTIES + CUSTOM TEAM COLORS + ULTIMATEGAMES ONLINE
+  // =========================================================================
+  const PRESETS = [
+    '#ff3b5c', '#00e5ff', '#39ff14', '#ffd400',
+    '#a855f7', '#ff2bd6', '#f1f5f9', '#1e293b'
+  ];
+  const DIFF_LABELS = { easy: 'Easy', normal: 'Normal', hard: 'Hard', expert: 'Expert', extreme: 'Extreme' };
+
+  // State
+  let mode = 'ai'; // 'ai' | 'online'
+  let aiDiff = 'normal';
+  let colP1 = '#ff3b5c';
+  let colP2 = '#00e5ff';
+  let colOnline = '#39ff14';
+  let muted = false;
+
+  // Board: 8x8 array; 0=empty, 1=P1 man (moves up -1), 2=P1 king, -1=P2 man (moves down +1), -2=P2 king
+  let board = [];
+  let turn = 1; // 1 = P1, -1 = P2
+  let sel = null; // { r, c }
+  let legalMoves = []; // moves for current turn
+  let chainPos = null; // { r, c } if mid multi-jump
+  let lastMove = null; // { fr, fc, tr, tc }
+  let history = []; // undo stack for AI mode
+  let gameOver = false;
+  let winner = 0; // 1, -1, or 2 (draw)
+  let aiThinking = false;
+  let aiTimer = 0;
+
+  // Online state
+  let me = { uid: 'local_' + Math.random().toString(36).slice(2, 7), user: 'Guest', disp: 'Guest', signedIn: false };
+  let onlineRooms = [];
+  let activeRoomId = '';
+  let myOnlineSide = 0; // 1 (host/P1), -1 (guest/P2), 0 (spectator)
+  let isSpectating = false;
+
+  // Particles for crisp capture & crown pops
+  const fx = [];
+
+  // ---- Sound Engine (Web Audio) ----
+  let actx = null;
+  function tone(freq, dur, type, vol, slide) {
+    if (muted) return;
+    try {
+      if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = type || 'triangle';
+      o.frequency.setValueAtTime(freq, actx.currentTime);
+      if (slide) o.frequency.exponentialRampToValueAtTime(slide, actx.currentTime + dur);
+      g.gain.setValueAtTime(vol || 0.12, actx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + dur);
+      o.connect(g); g.connect(actx.destination);
+      o.start(); o.stop(actx.currentTime + dur);
+    } catch (_) {}
+  }
+  function sfxMove() { tone(240, 0.08, 'triangle', 0.14, 150); }
+  function sfxCapture() { tone(420, 0.11, 'sawtooth', 0.13, 180); setTimeout(() => tone(580, 0.09, 'triangle', 0.12, 320), 45); }
+  function sfxKing() { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.14, 'triangle', 0.13), i * 65)); }
+  function sfxWin() { [523, 659, 784, 1046, 1318].forEach((f, i) => setTimeout(() => tone(f, 0.18, 'triangle', 0.14), i * 80)); }
+
+  // ---- Color Helpers ----
+  function hexToRgb(h) {
+    const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(h || '#888888');
+    return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : [136, 136, 136];
+  }
+  function colorDist(a, b) {
+    const ra = hexToRgb(a), rb = hexToRgb(b);
+    return Math.hypot(ra[0] - rb[0], ra[1] - rb[1], ra[2] - rb[2]);
+  }
+  function isLightColor(h) {
+    const [r, g, b] = hexToRgb(h);
+    return (r * 0.299 + g * 0.587 + b * 0.114) > 165;
+  }
+
+  // ---- Preferences Persistence ----
+  function loadPrefs() {
+    try {
+      const s = JSON.parse(localStorage.getItem('ug_checkers_prefs_v1') || '{}');
+      if (s.colP1) colP1 = s.colP1;
+      if (s.colP2) colP2 = s.colP2;
+      if (s.colOnline) colOnline = s.colOnline;
+      if (s.aiDiff && DIFF_LABELS[s.aiDiff]) aiDiff = s.aiDiff;
+    } catch (_) {}
+  }
+  function savePrefs() {
+    try {
+      localStorage.setItem('ug_checkers_prefs_v1', JSON.stringify({ colP1, colP2, colOnline, aiDiff }));
+    } catch (_) {}
+  }
+  function saveAiGame() {
+    if (mode !== 'ai') return;
+    try {
+      localStorage.setItem('ug_checkers_ai_save_v1', JSON.stringify({
+        board, turn, aiDiff, colP1, colP2, lastMove, gameOver, winner
+      }));
+    } catch (_) {}
+  }
+  function clearAiSave() {
+    try { localStorage.removeItem('ug_checkers_ai_save_v1'); } catch (_) {}
+  }
+
+  // ---- Checkers Rules Engine ----
+  function makeInitialBoard() {
+    const b = Array.from({ length: 8 }, () => Array(8).fill(0));
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 8; c++) if ((r + c) % 2 === 1) b[r][c] = -1;
+    }
+    for (let r = 5; r < 8; r++) {
+      for (let c = 0; c < 8; c++) if ((r + c) % 2 === 1) b[r][c] = 1;
+    }
+    return b;
+  }
+  function cloneBoard(b) { return b.map(row => row.slice()); }
+  function inBounds(r, c) { return r >= 0 && r < 8 && c >= 0 && c < 8; }
+  function pieceSide(v) { return v > 0 ? 1 : (v < 0 ? -1 : 0); }
+  function isKing(v) { return Math.abs(v) === 2; }
+  function moveDirs(v) {
+    if (Math.abs(v) === 2) return [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+    return v > 0 ? [[-1, -1], [-1, 1]] : [[1, -1], [1, 1]];
+  }
+
+  // Returns single-step jumps from (r, c) on board b
+  function getStepJumps(b, r, c) {
+    const v = b[r][c];
+    const side = pieceSide(v);
+    if (!side) return [];
+    const out = [];
+    for (const [dr, dc] of moveDirs(v)) {
+      const mr = r + dr, mc = c + dc;
+      const tr = r + dr * 2, tc = c + dc * 2;
+      if (inBounds(tr, tc) && pieceSide(b[mr][mc]) === -side && b[tr][tc] === 0) {
+        out.push({ fr: r, fc: c, tr, tc, capR: mr, capC: mc, isJump: true });
+      }
+    }
+    return out;
+  }
+
+  // Returns single-step normal moves from (r, c)
+  function getStepNormals(b, r, c) {
+    const v = b[r][c];
+    if (!v) return [];
+    const out = [];
+    for (const [dr, dc] of moveDirs(v)) {
+      const tr = r + dr, tc = c + dc;
+      if (inBounds(tr, tc) && b[tr][tc] === 0) {
+        out.push({ fr: r, fc: c, tr, tc, isJump: false });
+      }
+    }
+    return out;
+  }
+
+  // Interactive step-by-step legal moves (respects forced jumps & active multi-jump chain!)
+  function getInteractiveMoves(b, side, lockedPos) {
+    if (lockedPos) return getStepJumps(b, lockedPos.r, lockedPos.c);
+    const jumps = [];
+    const normals = [];
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        if (pieceSide(b[r][c]) !== side) continue;
+        jumps.push(...getStepJumps(b, r, c));
+        if (!jumps.length) normals.push(...getStepNormals(b, r, c));
+      }
+    }
+    return jumps.length ? jumps : normals;
+  }
+
+  // Full-turn move generator for AI (expands multi-jump chains completely)
+  function genFullJumpChains(b, r, c, path, caps) {
+    const jumps = getStepJumps(b, r, c);
+    if (!jumps.length) {
+      return caps.length ? [{ path, caps }] : [];
+    }
+    const results = [];
+    for (const j of jumps) {
+      const nb = cloneBoard(b);
+      let v = nb[r][c];
+      nb[r][c] = 0;
+      nb[j.capR][j.capC] = 0;
+      const promoted = (v === 1 && j.tr === 0) || (v === -1 && j.tr === 7);
+      if (promoted) v = v > 0 ? 2 : -2;
+      nb[j.tr][j.tc] = v;
+      const nextPath = path.concat([[j.tr, j.tc]]);
+      const nextCaps = caps.concat([[j.capR, j.capC]]);
+      if (promoted) {
+        // Promotion ends the jump turn in standard checkers
+        results.push({ path: nextPath, caps: nextCaps });
+      } else {
+        const deeper = genFullJumpChains(nb, j.tr, j.tc, nextPath, nextCaps);
+        results.push(...deeper);
+      }
+    }
+    return results;
+  }
+
+  function getAllFullMoves(b, side) {
+    const jumps = [];
+    const normals = [];
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        if (pieceSide(b[r][c]) !== side) continue;
+        const jc = genFullJumpChains(b, r, c, [[r, c]], []);
+        if (jc.length) {
+          jumps.push(...jc);
+        } else if (!jumps.length) {
+          for (const m of getStepNormals(b, r, c)) {
+            normals.push({ path: [[r, c], [m.tr, m.tc]], caps: [] });
+          }
+        }
+      }
+    }
+    return jumps.length ? jumps : normals;
+  }
+
+  function applyFullMove(b, mv) {
+    const nb = cloneBoard(b);
+    const [sr, sc] = mv.path[0];
+    const [er, ec] = mv.path[mv.path.length - 1];
+    let v = nb[sr][sc];
+    nb[sr][sc] = 0;
+    for (const [cr, cc] of mv.caps) nb[cr][cc] = 0;
+    if (v === 1 && er === 0) v = 2;
+    if (v === -1 && er === 7) v = -2;
+    nb[er][ec] = v;
+    return nb;
+  }
+
+  function countPieces(b) {
+    let p1 = 0, p2 = 0;
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        if (b[r][c] > 0) p1++;
+        else if (b[r][c] < 0) p2++;
+      }
+    }
+    return { p1, p2 };
+  }
+
+  // =========================================================================
+  // 5-TIER AI ENGINE (Easy / Normal / Hard / Expert / Extreme)
+  // =========================================================================
+  function evaluateBoard(b, advanced) {
+    let score = 0; // Positive = good for AI (-1), Negative = good for Human (+1)
+    let aiCnt = 0, huCnt = 0;
+    let aiKings = [], huKings = [];
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const v = b[r][c];
+        if (!v) continue;
+        const centerBonus = (c >= 2 && c <= 5 && r >= 2 && r <= 5) ? 14 : ((c === 0 || c === 7) ? 6 : 2);
+        if (v < 0) {
+          aiCnt++;
+          if (v === -2) {
+            score += 340 + (advanced ? centerBonus * 1.4 : 0);
+            aiKings.push([r, c]);
+          } else {
+            score += 100 + r * (advanced ? 12 : 6) + (advanced ? centerBonus : 0);
+            if (advanced && r === 0) score += 22; // Back rank defense!
+          }
+        } else {
+          huCnt++;
+          if (v === 2) {
+            score -= 340 + (advanced ? centerBonus * 1.4 : 0);
+            huKings.push([r, c]);
+          } else {
+            score -= 100 + (7 - r) * (advanced ? 12 : 6) + (advanced ? centerBonus : 0);
+            if (advanced && r === 7) score -= 22;
+          }
+        }
+      }
+    }
+    if (huCnt === 0) return 100000;
+    if (aiCnt === 0) return -100000;
+    // Endgame king chase bonus (Extreme / Expert)
+    if (advanced && aiCnt + huCnt <= 8 && aiCnt > huCnt) {
+      for (const [ar, ac] of aiKings) {
+        let minD = 99;
+        for (const [hr, hc] of huKings) minD = Math.min(minD, Math.abs(ar - hr) + Math.abs(ac - hc));
+        if (minD < 99) score += (14 - minD) * 6;
+      }
+    }
+    return score;
+  }
+
+  function orderMoves(moves) {
+    return moves.slice().sort((a, b) => {
+      const ca = a.caps.length, cb = b.caps.length;
+      if (cb !== ca) return cb - ca;
+      const ea = a.path[a.path.length - 1][0], eb = b.path[b.path.length - 1][0];
+      const pa = (ea === 0 || ea === 7) ? 1 : 0;
+      const pb = (eb === 0 || eb === 7) ? 1 : 0;
+      return pb - pa;
+    });
+  }
+
+  function chooseAiMove(b, diff) {
+    const moves = getAllFullMoves(b, -1);
+    if (!moves.length) return null;
+    if (moves.length === 1) return moves[0];
+
+    if (diff === 'easy') {
+      if (Math.random() < 0.55) return moves[Math.floor(Math.random() * moves.length)];
+      let best = moves[0], bestS = -1e9;
+      for (const m of moves) {
+        const s = evaluateBoard(applyFullMove(b, m), false) + (Math.random() * 25 - 12);
+        if (s > bestS) { bestS = s; best = m; }
+      }
+      return best;
+    }
+
+    const advanced = (diff === 'hard' || diff === 'expert' || diff === 'extreme');
+    const maxDepth = diff === 'normal' ? 2 : (diff === 'hard' ? 4 : (diff === 'expert' ? 6 : 8));
+    const deadline = performance.now() + (diff === 'extreme' ? 620 : (diff === 'expert' ? 420 : 250));
+    let aborted = false;
+
+    function alphabeta(st, depth, alpha, beta, side) {
+      if (performance.now() > deadline) { aborted = true; return evaluateBoard(st, advanced); }
+      const mvs = getAllFullMoves(st, side);
+      if (!mvs.length) return side === -1 ? (-90000 - depth * 100) : (90000 + depth * 100);
+      if (depth <= 0) return evaluateBoard(st, advanced);
+      const ordered = advanced ? orderMoves(mvs) : mvs;
+      if (side === -1) {
+        let best = -1e9;
+        for (const m of ordered) {
+          const val = alphabeta(applyFullMove(st, m), depth - 1, alpha, beta, 1);
+          if (val > best) best = val;
+          if (best > alpha) alpha = best;
+          if (beta <= alpha || aborted) break;
+        }
+        return best;
+      } else {
+        let best = 1e9;
+        for (const m of ordered) {
+          const val = alphabeta(applyFullMove(st, m), depth - 1, alpha, beta, -1);
+          if (val < best) best = val;
+          if (best < beta) beta = best;
+          if (beta <= alpha || aborted) break;
+        }
+        return best;
+      }
+    }
+
+    let bestMove = moves[0];
+    const startDepth = diff === 'extreme' ? 2 : maxDepth;
+    const orderedRoot = orderMoves(moves);
+    for (let d = startDepth; d <= maxDepth; d++) {
+      aborted = false;
+      let curBest = orderedRoot[0], curScore = -1e9;
+      for (const m of orderedRoot) {
+        const sc = alphabeta(applyFullMove(b, m), d - 1, -1e9, 1e9, 1) + (diff === 'normal' ? (Math.random() * 8 - 4) : 0);
+        if (aborted) break;
+        if (sc > curScore) { curScore = sc; curBest = m; }
+      }
+      if (!aborted) bestMove = curBest;
+      if (performance.now() > deadline) break;
+    }
+    return bestMove;
+  }
+
+  // =========================================================================
+  // INTERACTIVE GAME FLOW (VS AI & ONLINE)
+  // =========================================================================
+  function spawnFx(r, c, color, count) {
+    const flipped = (mode === 'online' && myOnlineSide === -1);
+    const vr = flipped ? 7 - r : r;
+    const vc = flipped ? 7 - c : c;
+    const x = (vc + 0.5) * 80, y = (vr + 0.5) * 80;
+    for (let i = 0; i < (count || 14); i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 50 + Math.random() * 140;
+      fx.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 3 + Math.random() * 4, col: color, life: 1 });
+    }
+  }
+
+  function startAiGame(resumeObj) {
+    mode = 'ai';
+    activeRoomId = '';
+    myOnlineSide = 1;
+    isSpectating = false;
+    clearTimeout(aiTimer);
+    aiThinking = false;
+    if (resumeObj && Array.isArray(resumeObj.board) && resumeObj.board.length === 8) {
+      board = resumeObj.board;
+      turn = resumeObj.turn || 1;
+      lastMove = resumeObj.lastMove || null;
+      gameOver = !!resumeObj.gameOver;
+      winner = resumeObj.winner || 0;
+    } else {
+      board = makeInitialBoard();
+      turn = 1;
+      lastMove = null;
+      gameOver = false;
+      winner = 0;
+    }
+    sel = null;
+    chainPos = null;
+    history = [];
+    legalMoves = gameOver ? [] : getInteractiveMoves(board, turn, null);
+    showScreen('game');
+    updateHud();
+    if (!gameOver && turn === -1) scheduleAiTurn();
+    saveAiGame();
+  }
+
+  function checkGameOver() {
+    const cnt = countPieces(board);
+    if (cnt.p1 === 0) { finishGame(-1); return true; }
+    if (cnt.p2 === 0) { finishGame(1); return true; }
+    const nextMvs = getInteractiveMoves(board, turn, null);
+    if (!nextMvs.length) { finishGame(-turn); return true; }
+    return false;
+  }
+
+  function finishGame(winSide, customReason) {
+    gameOver = true;
+    winner = winSide;
+    legalMoves = [];
+    sel = null;
+    chainPos = null;
+    sfxWin();
+    updateHud();
+    const ban = document.getElementById('banner');
+    const tEl = document.getElementById('ban-title');
+    const sEl = document.getElementById('ban-sub');
+    if (mode === 'ai') {
+      tEl.textContent = winSide === 1 ? '🏆 YOU WIN!' : '🤖 AI WINS!';
+      tEl.style.color = winSide === 1 ? '#39ff14' : '#ff3b5c';
+      sEl.textContent = winSide === 1
+        ? `You defeated ${DIFF_LABELS[aiDiff]} AI!`
+        : `${DIFF_LABELS[aiDiff]} AI took the board. Try again!`;
+      saveAiGame();
+    } else {
+      const rm = onlineRooms.find(x => x.id === activeRoomId);
+      const wName = winSide === 1 ? (rm ? rm.p1Name : 'Player 1') : (rm ? rm.p2Name : 'Player 2');
+      if (isSpectating) {
+        tEl.textContent = `🏆 ${wName} WINS!`;
+        tEl.style.color = '#ffd400';
+      } else {
+        const iWon = (winSide === myOnlineSide);
+        tEl.textContent = iWon ? '🏆 VICTORY!' : 'DEFEAT';
+        tEl.style.color = iWon ? '#39ff14' : '#ff3b5c';
+      }
+      sEl.textContent = customReason || `${wName} won the online match!`;
+    }
+    ban.classList.remove('hide');
+  }
+
+  function executeStepMove(mv) {
+    if (mode === 'ai' && !chainPos && turn === 1) {
+      history.push({ board: cloneBoard(board), turn, lastMove });
+      if (history.length > 30) history.shift();
+    }
+    let v = board[mv.fr][mv.fc];
+    board[mv.fr][mv.fc] = 0;
+    let captured = false;
+    if (mv.isJump) {
+      const capCol = board[mv.capR][mv.capC] > 0 ? getP1Color() : getP2Color();
+      board[mv.capR][mv.capC] = 0;
+      captured = true;
+      spawnFx(mv.capR, mv.capC, capCol, 18);
+    }
+    const promoted = (v === 1 && mv.tr === 0) || (v === -1 && mv.tr === 7);
+    if (promoted) {
+      v = v > 0 ? 2 : -2;
+      spawnFx(mv.tr, mv.tc, '#ffd400', 22);
+    }
+    board[mv.tr][mv.tc] = v;
+    lastMove = { fr: mv.fr, fc: mv.fc, tr: mv.tr, tc: mv.tc };
+
+    if (promoted) sfxKing();
+    else if (captured) sfxCapture();
+    else sfxMove();
+
+    // Multi-jump check (unless just promoted)
+    if (captured && !promoted) {
+      const more = getStepJumps(board, mv.tr, mv.tc);
+      if (more.length) {
+        chainPos = { r: mv.tr, c: mv.tc };
+        sel = { r: mv.tr, c: mv.tc };
+        legalMoves = more;
+        if (mode === 'online') pushOnlineRoomState();
+        updateHud();
+        return;
+      }
+    }
+
+    // End turn
+    chainPos = null;
+    sel = null;
+    turn = -turn;
+    const ended = checkGameOver();
+    if (!ended) {
+      legalMoves = getInteractiveMoves(board, turn, null);
+    }
+    if (mode === 'online') pushOnlineRoomState();
+    else saveAiGame();
+    updateHud();
+
+    if (!ended && mode === 'ai' && turn === -1) {
+      scheduleAiTurn();
+    }
+  }
+
+  function scheduleAiTurn() {
+    aiThinking = true;
+    updateHud();
+    clearTimeout(aiTimer);
+    aiTimer = setTimeout(() => {
+      aiThinking = false;
+      if (mode !== 'ai' || gameOver || turn !== -1) return;
+      const mv = chooseAiMove(board, aiDiff);
+      if (!mv) { checkGameOver(); return; }
+      // Animate multi-jump chain step by step!
+      let stepIdx = 0;
+      function runStep() {
+        if (mode !== 'ai' || gameOver) return;
+        const [fr, fc] = mv.path[stepIdx];
+        const [tr, tc] = mv.path[stepIdx + 1];
+        const isJump = mv.caps.length > stepIdx;
+        const cap = isJump ? mv.caps[stepIdx] : null;
+        let v = board[fr][fc];
+        board[fr][fc] = 0;
+        if (cap) {
+          spawnFx(cap[0], cap[1], getP1Color(), 18);
+          board[cap[0]][cap[1]] = 0;
+        }
+        const promoted = (v === -1 && tr === 7);
+        if (promoted) { v = -2; spawnFx(tr, tc, '#ffd400', 22); }
+        board[tr][tc] = v;
+        lastMove = { fr, fc, tr, tc };
+        if (promoted) sfxKing();
+        else if (cap) sfxCapture();
+        else sfxMove();
+        stepIdx++;
+        if (stepIdx < mv.path.length - 1) {
+          updateHud();
+          aiTimer = setTimeout(runStep, 260);
+        } else {
+          turn = 1;
+          const ended = checkGameOver();
+          if (!ended) legalMoves = getInteractiveMoves(board, 1, null);
+          saveAiGame();
+          updateHud();
+        }
+      }
+      runStep();
+    }, 220);
+  }
+
+  // =========================================================================
+  // ONLINE MULTIPLAYER VIA window.UGOnline (UltimateGames Bridge!)
+  // =========================================================================
+  function getP1Color() {
+    if (mode === 'online') {
+      const rm = onlineRooms.find(x => x.id === activeRoomId);
+      return (rm && rm.p1Col) || colOnline;
+    }
+    return colP1;
+  }
+  function getP2Color() {
+    if (mode === 'online') {
+      const rm = onlineRooms.find(x => x.id === activeRoomId);
+      return (rm && rm.p2Col) || '#00e5ff';
+    }
+    return colP2;
+  }
+
+  function pushOnlineRoomState(extra) {
+    if (!window.UGOnline || !activeRoomId) return;
+    const rm = onlineRooms.find(x => x.id === activeRoomId);
+    if (!rm) return;
+    const next = Object.assign({}, rm, {
+      board: cloneBoard(board),
+      turn,
+      lastMove,
+      chainPos,
+      status: gameOver ? 'finished' : (rm.p2Uid ? 'playing' : 'waiting'),
+      winner: gameOver ? winner : 0,
+      updatedAt: Date.now()
+    }, extra || {});
+    window.UGOnline.set('rooms', activeRoomId, next);
+  }
+
+  function createOnlineRoom() {
+    if (!window.UGOnline) {
+      alert('Online Battle requires playing inside UltimateGames!');
+      return;
+    }
+    const id = 'chk_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
+    const room = {
+      id,
+      p1Uid: me.uid,
+      p1Name: me.disp || me.user || 'Player',
+      p1Col: colOnline,
+      p2Uid: '',
+      p2Name: '',
+      p2Col: '',
+      board: makeInitialBoard(),
+      turn: 1,
+      lastMove: null,
+      chainPos: null,
+      status: 'waiting',
+      winner: 0,
+      resignMsg: '',
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    };
+    activeRoomId = id;
+    myOnlineSide = 1;
+    isSpectating = false;
+    mode = 'online';
+    board = cloneBoard(room.board);
+    turn = 1;
+    lastMove = null;
+    chainPos = null;
+    sel = null;
+    gameOver = false;
+    winner = 0;
+    legalMoves = [];
+    window.UGOnline.set('rooms', id, room);
+    showScreen('game');
+    updateHud();
+  }
+
+  function joinOnlineRoom(id) {
+    const rm = onlineRooms.find(x => x.id === id);
+    if (!rm || !window.UGOnline) return;
+    if (rm.p1Uid === me.uid) {
+      activeRoomId = rm.id;
+      myOnlineSide = 1;
+      isSpectating = false;
+      mode = 'online';
+      syncFromRoom(rm);
+      showScreen('game');
+      return;
+    }
+    if (rm.status === 'waiting' && !rm.p2Uid) {
+      activeRoomId = rm.id;
+      myOnlineSide = -1;
+      isSpectating = false;
+      mode = 'online';
+      const joined = Object.assign({}, rm, {
+        p2Uid: me.uid,
+        p2Name: me.disp || me.user || 'Opponent',
+        p2Col: colOnline,
+        status: 'playing',
+        updatedAt: Date.now()
+      });
+      window.UGOnline.set('rooms', rm.id, joined);
+      syncFromRoom(joined);
+      showScreen('game');
+    } else {
+      // Spectate active room
+      activeRoomId = rm.id;
+      myOnlineSide = (rm.p2Uid === me.uid) ? -1 : 0;
+      isSpectating = (myOnlineSide === 0);
+      mode = 'online';
+      syncFromRoom(rm);
+      showScreen('game');
+    }
+  }
+
+  function syncFromRoom(rm) {
+    if (!rm) return;
+    board = Array.isArray(rm.board) && rm.board.length === 8 ? cloneBoard(rm.board) : makeInitialBoard();
+    turn = rm.turn || 1;
+    lastMove = rm.lastMove || null;
+    chainPos = rm.chainPos || null;
+    if (rm.status === 'finished' && rm.winner) {
+      if (!gameOver) finishGame(rm.winner, rm.resignMsg || '');
+    } else {
+      gameOver = false;
+      winner = 0;
+      document.getElementById('banner').classList.add('hide');
+      if (rm.status === 'playing' && !isSpectating && turn === myOnlineSide) {
+        legalMoves = getInteractiveMoves(board, turn, chainPos);
+      } else {
+        legalMoves = [];
+        sel = null;
+      }
+    }
+    updateHud();
+  }
+
+  function renderRoomsList() {
+    const el = document.getElementById('rooms-list');
+    const cntEl = document.getElementById('rooms-cnt');
+    const now = Date.now();
+    const live = onlineRooms
+      .filter(r => r && r.id && r.status !== 'finished' && (now - (r.updatedAt || r.createdAt || 0)) < 15 * 60 * 1000)
+      .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    cntEl.textContent = live.length + ' live';
+    if (!live.length) {
+      el.innerHTML = `<div style="text-align:center;color:#64748b;font-size:12.5px;padding:16px">No open matches yet — click <b>+ Create Online Battle</b> to start one!</div>`;
+      return;
+    }
+    el.innerHTML = live.map(r => {
+      const waiting = r.status === 'waiting' && !r.p2Uid;
+      const isMine = r.p1Uid === me.uid || r.p2Uid === me.uid;
+      const btnLbl = isMine ? '▶ REJOIN' : (waiting ? '⚔ JOIN' : '👁 SPECTATE');
+      const btnCls = waiting ? 'sm-btn go' : 'sm-btn';
+      const sub = waiting
+        ? 'Waiting for an opponent...'
+        : `${esc(r.p1Name)} vs ${esc(r.p2Name)}`;
+      return `
+        <div class="room-row">
+          <div class="room-info">
+            <span class="mini-piece" style="background:${esc(r.p1Col || '#ff3b5c')}"></span>
+            <div>
+              <div>${esc(r.p1Name || 'Player')}'s Match</div>
+              <div class="room-sub">${sub}</div>
+            </div>
+          </div>
+          <button class="${btnCls}" data-join="${esc(r.id)}" type="button">${btnLbl}</button>
+        </div>`;
+    }).join('');
+    el.querySelectorAll('[data-join]').forEach(btn => {
+      btn.onclick = () => joinOnlineRoom(btn.dataset.join);
+    });
+  }
+
+  function esc(s) {
+    return String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+  }
+
+  // =========================================================================
+  // CANVAS RENDERING
+  // =========================================================================
+  const cv = document.getElementById('board');
+  const ctx = cv.getContext('2d');
+
+  function drawPiece(cx, cy, r, col, king, extraRing) {
+    ctx.save();
+    // Drop shadow
+    ctx.beginPath();
+    ctx.arc(cx, cy + 4, r, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.48)';
+    ctx.fill();
+
+    // Base disc
+    const grad = ctx.createRadialGradient(cx - r * 0.3, cy - r * 0.35, r * 0.1, cx, cy, r);
+    grad.addColorStop(0, '#ffffff66');
+    grad.addColorStop(0.28, col);
+    grad.addColorStop(1, col);
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Rim & ridges
+    ctx.lineWidth = extraRing ? 4.5 : 2.5;
+    ctx.strokeStyle = extraRing || (isLightColor(col) ? 'rgba(15,23,42,0.75)' : 'rgba(255,255,255,0.78)');
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 0.72, 0, Math.PI * 2);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = isLightColor(col) ? 'rgba(0,0,0,0.22)' : 'rgba(255,255,255,0.32)';
+    ctx.stroke();
+
+    if (king) {
+      ctx.font = `900 ${Math.round(r * 0.92)}px system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = isLightColor(col) ? '#b45309' : '#ffd400';
+      ctx.shadowColor = 'rgba(0,0,0,0.65)';
+      ctx.shadowBlur = 4;
+      ctx.fillText('👑', cx, cy + 1);
+    }
+    ctx.restore();
+  }
+
+  let lastTs = performance.now();
+  function renderLoop(ts) {
+    const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
+    lastTs = ts;
+    const S = 80; // 640 / 8
+    const flipped = (mode === 'online' && myOnlineSide === -1);
+    const c1 = getP1Color(), c2 = getP2Color();
+    const similarCols = colorDist(c1, c2) < 75;
+    const oppRing = similarCols ? (isLightColor(c2) ? '#000000' : '#ffffff') : null;
+
+    ctx.clearRect(0, 0, 640, 640);
+
+    // Draw 8x8 board
+    for (let vr = 0; vr < 8; vr++) {
+      for (let vc = 0; vc < 8; vc++) {
+        const r = flipped ? 7 - vr : vr;
+        const c = flipped ? 7 - vc : vc;
+        const dark = (r + c) % 2 === 1;
+        ctx.fillStyle = dark ? '#111c3a' : '#1e2c52';
+        ctx.fillRect(vc * S, vr * S, S, S);
+        if (lastMove && ((lastMove.fr === r && lastMove.fc === c) || (lastMove.tr === r && lastMove.tc === c))) {
+          ctx.fillStyle = 'rgba(0, 229, 255, 0.18)';
+          ctx.fillRect(vc * S, vr * S, S, S);
+        }
+      }
+    }
+
+    // Highlight movable pieces & selected destinations
+    const canAct = !gameOver && !aiThinking && (mode === 'ai' ? turn === 1 : (!isSpectating && turn === myOnlineSide && legalMoves.length > 0));
+    if (canAct) {
+      const pulse = 0.55 + 0.45 * Math.sin(ts * 0.007);
+      const forcedJump = legalMoves.length > 0 && legalMoves[0].isJump;
+      const movableSet = new Set(legalMoves.map(m => m.fr + ',' + m.fc));
+      for (const key of movableSet) {
+        const [r, c] = key.split(',').map(Number);
+        const vr = flipped ? 7 - r : r, vc = flipped ? 7 - c : c;
+        ctx.save();
+        ctx.strokeStyle = forcedJump ? `rgba(255, 212, 0, ${0.45 + pulse * 0.55})` : `rgba(0, 229, 255, ${0.25 + pulse * 0.4})`;
+        ctx.lineWidth = forcedJump ? 4 : 2.5;
+        ctx.strokeRect(vc * S + 3, vr * S + 3, S - 6, S - 6);
+        ctx.restore();
+      }
+      if (sel) {
+        const svr = flipped ? 7 - sel.r : sel.r, svc = flipped ? 7 - sel.c : sel.c;
+        ctx.fillStyle = 'rgba(57, 255, 20, 0.24)';
+        ctx.fillRect(svc * S, svr * S, S, S);
+        for (const m of legalMoves) {
+          if (m.fr !== sel.r || m.fc !== sel.c) continue;
+          const tvr = flipped ? 7 - m.tr : m.tr, tvc = flipped ? 7 - m.tc : m.tc;
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(tvc * S + S / 2, tvr * S + S / 2, m.isJump ? 15 : 12, 0, Math.PI * 2);
+          ctx.fillStyle = m.isJump ? 'rgba(255, 212, 0, 0.88)' : 'rgba(57, 255, 20, 0.85)';
+          ctx.shadowColor = m.isJump ? '#ffd400' : '#39ff14';
+          ctx.shadowBlur = 14;
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+    }
+
+    // Draw pieces
+    if (board.length === 8) {
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const v = board[r][c];
+          if (!v) continue;
+          const vr = flipped ? 7 - r : r, vc = flipped ? 7 - c : c;
+          const col = v > 0 ? c1 : c2;
+          const isOpp = (mode === 'online' && ((myOnlineSide === 1 && v < 0) || (myOnlineSide === -1 && v > 0)));
+          const lift = (sel && sel.r === r && sel.c === c) ? -5 : 0;
+          drawPiece(vc * S + S / 2, vr * S + S / 2 + lift, 30, col, isKing(v), isOpp ? oppRing : null);
+        }
+      }
+    }
+
+    // Particles
+    for (let i = fx.length - 1; i >= 0; i--) {
+      const p = fx[i];
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      p.vx *= Math.pow(0.08, dt); p.vy *= Math.pow(0.08, dt);
+      p.life -= 2.2 * dt;
+      if (p.life <= 0) { fx.splice(i, 1); continue; }
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.col;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r * p.life, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    requestAnimationFrame(renderLoop);
+  }
+  requestAnimationFrame(renderLoop);
+
+  // Canvas click / tap
+  cv.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    if (gameOver || aiThinking) return;
+    if (mode === 'ai' && turn !== 1) return;
+    if (mode === 'online') {
+      const rm = onlineRooms.find(x => x.id === activeRoomId);
+      if (!rm || rm.status !== 'playing' || isSpectating || turn !== myOnlineSide) return;
+    }
+    const rect = cv.getBoundingClientRect();
+    const vc = Math.floor(((e.clientX - rect.left) / rect.width) * 8);
+    const vr = Math.floor(((e.clientY - rect.top) / rect.height) * 8);
+    if (vc < 0 || vc > 7 || vr < 0 || vr > 7) return;
+    const flipped = (mode === 'online' && myOnlineSide === -1);
+    const r = flipped ? 7 - vr : vr;
+    const c = flipped ? 7 - vc : vc;
+
+    // Clicking a destination square for currently selected piece?
+    if (sel) {
+      const mv = legalMoves.find(m => m.fr === sel.r && m.fc === sel.c && m.tr === r && m.tc === c);
+      if (mv) { executeStepMove(mv); return; }
+    }
+    // Selecting one of our movable pieces?
+    if (chainPos) {
+      if (r === chainPos.r && c === chainPos.c) sel = { r, c };
+      return;
+    }
+    const hasMoves = legalMoves.some(m => m.fr === r && m.fc === c);
+    if (hasMoves) {
+      sel = { r, c };
+      tone(340, 0.04, 'sine', 0.07);
+    } else {
+      sel = null;
+    }
+  });
+
+  // =========================================================================
+  // UI WIRING
+  // =========================================================================
+  function showScreen(which) {
+    document.getElementById('menu').classList.toggle('hide', which !== 'menu');
+    document.getElementById('game').classList.toggle('hide', which !== 'game');
+    if (which === 'menu') {
+      document.getElementById('banner').classList.add('hide');
+      renderRoomsList();
+    }
+  }
+
+  function updateHud() {
+    const cnt = board.length === 8 ? countPieces(board) : { p1: 12, p2: 12 };
+    const rm = mode === 'online' ? onlineRooms.find(x => x.id === activeRoomId) : null;
+    const c1 = getP1Color(), c2 = getP2Color();
+    document.getElementById('hud-c1').style.background = c1;
+    document.getElementById('hud-c2').style.background = c2;
+    document.getElementById('hud-n1').textContent = mode === 'online' ? (rm ? rm.p1Name : 'Player 1') : 'You';
+    document.getElementById('hud-n2').textContent = mode === 'online'
+      ? (rm && rm.p2Name ? rm.p2Name : 'Waiting...')
+      : `AI (${DIFF_LABELS[aiDiff]})`;
+    document.getElementById('hud-s1').textContent = `${cnt.p1} left`;
+    document.getElementById('hud-s2').textContent = `${cnt.p2} left`;
+    document.getElementById('hud-p1').classList.toggle('turn', !gameOver && turn === 1);
+    document.getElementById('hud-p2').classList.toggle('turn', !gameOver && turn === -1);
+    document.getElementById('btn-undo').classList.toggle('hide', mode !== 'ai');
+    document.getElementById('btn-restart').classList.toggle('hide', mode !== 'ai');
+    document.getElementById('btn-resign').classList.toggle('hide', mode !== 'online' || isSpectating || gameOver);
+
+    const stEl = document.getElementById('status-line');
+    if (gameOver) {
+      stEl.textContent = 'Match finished!';
+      stEl.style.color = '#ffd400';
+    } else if (mode === 'online') {
+      if (!rm || rm.status === 'waiting') {
+        stEl.textContent = '⏳ Waiting for an UltimateGames player to join your match...';
+        stEl.style.color = '#ffd400';
+      } else if (isSpectating) {
+        stEl.textContent = `👁 Spectating · ${turn === 1 ? rm.p1Name : rm.p2Name}'s turn`;
+        stEl.style.color = '#94a3b8';
+      } else if (turn === myOnlineSide) {
+        const forced = legalMoves.length && legalMoves[0].isJump;
+        stEl.textContent = chainPos ? '🔥 Multi-jump! Keep jumping!' : (forced ? '⚡ Your turn — Jump required!' : '✨ Your turn!');
+        stEl.style.color = '#39ff14';
+      } else {
+        stEl.textContent = `⏳ Waiting for ${myOnlineSide === 1 ? rm.p2Name : rm.p1Name}'s move...`;
+        stEl.style.color = '#00e5ff';
+      }
+    } else {
+      if (aiThinking || turn === -1) {
+        stEl.textContent = `🤖 ${DIFF_LABELS[aiDiff]} AI is thinking...`;
+        stEl.style.color = '#00e5ff';
+      } else {
+        const forced = legalMoves.length && legalMoves[0].isJump;
+        stEl.textContent = chainPos ? '🔥 Multi-jump! Keep jumping!' : (forced ? '⚡ Your turn — Jump required!' : '✨ Your turn!');
+        stEl.style.color = '#39ff14';
+      }
+    }
+  }
+
+  function buildSwatches(containerId, previewId, getVal, setVal) {
+    const wrap = document.getElementById(containerId);
+    const prev = document.getElementById(previewId);
+    function renderSw() {
+      const cur = getVal().toLowerCase();
+      prev.style.background = cur;
+      prev.style.color = isLightColor(cur) ? '#b45309' : '#ffd400';
+      wrap.innerHTML = PRESETS.map(c =>
+        `<button class="sw${c.toLowerCase() === cur ? ' on' : ''}" style="background:${c};color:${c}" data-c="${c}" type="button" title="${c}"></button>`
+      ).join('') + `<input class="col-pick" type="color" value="${cur}" title="Pick any custom color">`;
+      wrap.querySelectorAll('.sw').forEach(b => {
+        b.onclick = () => { setVal(b.dataset.c); savePrefs(); renderSw(); };
+      });
+      const inp = wrap.querySelector('.col-pick');
+      inp.oninput = () => { setVal(inp.value); savePrefs(); renderSw(); };
+    }
+    renderSw();
+  }
+
+  loadPrefs();
+  buildSwatches('sw-p1', 'prev-p1', () => colP1, v => { colP1 = v; });
+  buildSwatches('sw-p2', 'prev-p2', () => colP2, v => { colP2 = v; });
+  buildSwatches('sw-on', 'prev-on', () => colOnline, v => { colOnline = v; });
+
+  document.querySelectorAll('#diff-row .diff-btn').forEach(btn => {
+    btn.classList.toggle('on', btn.dataset.d === aiDiff);
+    btn.onclick = () => {
+      aiDiff = btn.dataset.d;
+      savePrefs();
+      document.querySelectorAll('#diff-row .diff-btn').forEach(x => x.classList.toggle('on', x.dataset.d === aiDiff));
+    };
+  });
+
+  document.getElementById('tab-ai').onclick = () => {
+    document.getElementById('tab-ai').classList.add('on');
+    document.getElementById('tab-online').classList.remove('on');
+    document.getElementById('panel-ai').classList.remove('hide');
+    document.getElementById('panel-online').classList.add('hide');
+  };
+  document.getElementById('tab-online').onclick = () => {
+    document.getElementById('tab-online').classList.add('on');
+    document.getElementById('tab-ai').classList.remove('on');
+    document.getElementById('panel-online').classList.remove('hide');
+    document.getElementById('panel-ai').classList.add('hide');
+    renderRoomsList();
+  };
+
+  document.getElementById('btn-start-ai').onclick = () => {
+    clearAiSave();
+    startAiGame(null);
+  };
+  document.getElementById('btn-create-room').onclick = () => createOnlineRoom();
+  document.getElementById('btn-menu').onclick = () => {
+    clearTimeout(aiTimer);
+    aiThinking = false;
+    if (mode === 'online' && activeRoomId) {
+      const rm = onlineRooms.find(x => x.id === activeRoomId);
+      if (rm && rm.status === 'waiting' && rm.p1Uid === me.uid && window.UGOnline) {
+        window.UGOnline.del('rooms', activeRoomId);
+      }
+      activeRoomId = '';
+    }
+    showScreen('menu');
+  };
+  document.getElementById('btn-restart').onclick = () => { clearAiSave(); startAiGame(null); };
+  document.getElementById('btn-undo').onclick = () => {
+    if (mode !== 'ai' || aiThinking || !history.length) return;
+    const prev = history.pop();
+    board = prev.board;
+    turn = prev.turn;
+    lastMove = prev.lastMove;
+    sel = null; chainPos = null; gameOver = false; winner = 0;
+    document.getElementById('banner').classList.add('hide');
+    legalMoves = getInteractiveMoves(board, turn, null);
+    saveAiGame();
+    updateHud();
+  };
+  document.getElementById('btn-resign').onclick = () => {
+    if (mode !== 'online' || isSpectating || gameOver || !activeRoomId) return;
+    const winSide = -myOnlineSide;
+    finishGame(winSide, `${me.disp || me.user} resigned.`);
+    pushOnlineRoomState({ status: 'finished', winner: winSide, resignMsg: `${me.disp || me.user} resigned.` });
+  };
+  document.getElementById('btn-mute').onclick = () => {
+    muted = !muted;
+    document.getElementById('btn-mute').textContent = muted ? '🔇' : '🔊';
+  };
+  document.getElementById('ban-again').onclick = () => {
+    document.getElementById('banner').classList.add('hide');
+    if (mode === 'ai') { clearAiSave(); startAiGame(null); }
+    else { activeRoomId = ''; showScreen('menu'); document.getElementById('tab-online').click(); }
+  };
+  document.getElementById('ban-menu').onclick = () => {
+    document.getElementById('banner').classList.add('hide');
+    activeRoomId = '';
+    showScreen('menu');
+  };
+
+  // Connect to UltimateGames Online Bridge if running inside play-user-game.html
+  if (window.UGOnline) {
+    window.UGOnline.onMe(info => {
+      if (info && info.uid) me = info;
+      document.getElementById('on-me-name').textContent = me.disp || me.user || 'Guest';
+    });
+    window.UGOnline.watch('rooms', docs => {
+      onlineRooms = Array.isArray(docs) ? docs : [];
+      renderRoomsList();
+      if (mode === 'online' && activeRoomId) {
+        const rm = onlineRooms.find(x => x.id === activeRoomId);
+        if (rm) syncFromRoom(rm);
+      }
+    });
+  } else {
+    document.getElementById('on-status').textContent = '● Local Preview';
+    document.getElementById('on-status').style.color = '#ffd400';
+  }
+
+  // Expose lightweight test/debug hook
+  window.CheckersGame = {
+    getState: () => ({ mode, aiDiff, colP1, colP2, colOnline, turn, gameOver, winner, activeRoomId, rooms: onlineRooms.length, pieces: board.length === 8 ? countPieces(board) : null }),
+    chooseAiMove
+  };
+})();
+</script>
+</body>
+</html>
