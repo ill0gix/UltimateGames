@@ -3310,48 +3310,84 @@
   }
 
   let builtinCheckersSeeded = false;
+  let purgedAntigravityAcct = false;
+  function purgeAntigravityAccount() {
+    if (purgedAntigravityAcct || !db) return;
+    purgedAntigravityAcct = true;
+    const now = Date.now();
+    const delRec = { _deleted: true, deleted: true, status: 'deleted', t: now };
+    (async () => {
+      try {
+        const ns = await db.doc('names/antigravity').get();
+        const nData = ns && ns.exists ? ns.data() : null;
+        if (nData && !nData._deleted) {
+          if (nData.uid) {
+            await db.doc('profiles/' + nData.uid).delete().catch(() => {});
+            await db.doc('online/' + nData.uid).delete().catch(() => {});
+          }
+          await db.doc('names/antigravity').delete().catch(() => {});
+        }
+        const ps = await db.collection('profiles').get();
+        if (ps && ps.docs) {
+          for (const d of ps.docs) {
+            const p = d.data();
+            if (p && (nk(p.user) === 'antigravity' || nk(p.disp) === 'antigravity' || d.id === 'u_antigravity')) {
+              await db.doc('profiles/' + d.id).delete().catch(() => {});
+              await db.doc('online/' + d.id).delete().catch(() => {});
+            }
+          }
+        }
+        await db.doc('profiles/u_antigravity').delete().catch(() => {});
+        await db.doc('online/u_antigravity').delete().catch(() => {});
+      } catch (_) {}
+      void delRec;
+    })();
+  }
+
   function maybeSeedBuiltinUserGames(allDocs) {
+    purgeAntigravityAccount();
     if (builtinCheckersSeeded || !db) return;
-    const SEED_T = 1798736000000;
+    const SEED_T = 1798737000000;
     const existing = allDocs.find(x => x && x.id === 'ug_checkers_v1');
-    if (existing && (existing._deleted || existing.status === 'deleted' || (existing.t || 0) >= SEED_T)) {
+    const isOldAuthor = existing && nk(existing.authorUser) === 'antigravity';
+    if (existing && (existing._deleted || existing.status === 'deleted' || (!isOldAuthor && (existing.t || 0) >= SEED_T))) {
       builtinCheckersSeeded = true;
       return;
     }
     builtinCheckersSeeded = true;
-    fetch('./checkers-user-game.html?v=20261231b')
-      .then(r => r.ok ? r.text() : '')
-      .then(html => {
-        if (!html || html.length < 200 || !db) return;
-        const base = existing ? Object.assign({}, existing) : {
-          id: 'ug_checkers_v1',
-          name: 'Checkers',
-          desc: 'Choose both team colors and battle AI (Easy, Normal, Hard, Expert, Extreme) — or create Public/Private code rooms for live Online Battles with UltimateGames players!',
-          genre: 'Strategy',
-          icon: '♟️',
-          authorUid: 'u_antigravity',
-          authorUser: 'Antigravity',
-          authorDisp: 'Antigravity',
-          authorAvatar: '',
-          authorVer: true,
-          authorVip: true,
-          authorAdm: false,
-          authorColor: '#00e5ff',
-          rating: '',
-          ratedBy: '',
-          addedLikes: 0,
-          addedDislikes: 0,
-          createdAt: 1798735000000
-        };
-        const doc = Object.assign({}, base, {
-          html,
-          desc: 'Choose both team colors and battle AI (Easy, Normal, Hard, Expert, Extreme) — or create Public/Private code rooms for live Online Battles with UltimateGames players!',
-          updatedAt: SEED_T,
-          t: SEED_T
-        });
-        db.doc('user_games/ug_checkers_v1').set(doc).catch(() => {});
-      })
-      .catch(() => { builtinCheckersSeeded = false; });
+    Promise.all([
+      fetch('./checkers-user-game.html?v=20261231c').then(r => r.ok ? r.text() : '').catch(() => ''),
+      db.doc('names/ultimategames').get().then(s => (s && s.exists && s.data() && s.data().uid) || '').catch(() => '')
+    ]).then(([html, ugUid]) => {
+      if (!html || html.length < 200 || !db) return;
+      const authorUid = ugUid || 'u_ultimategames';
+      const base = existing ? Object.assign({}, existing) : {
+        id: 'ug_checkers_v1',
+        name: 'Checkers',
+        genre: 'Strategy',
+        icon: '♟️',
+        rating: '',
+        ratedBy: '',
+        addedLikes: 0,
+        addedDislikes: 0,
+        createdAt: 1798735000000
+      };
+      const doc = Object.assign({}, base, {
+        html,
+        desc: 'Choose both team colors and battle AI (Easy, Normal, Hard, Expert, Extreme) — or create Public/Private code rooms for live Online Battles with UltimateGames players!',
+        authorUid,
+        authorUser: 'UltimateGames',
+        authorDisp: 'UltimateGames',
+        authorAvatar: '',
+        authorVer: true,
+        authorVip: true,
+        authorAdm: true,
+        authorColor: '#00e5ff',
+        updatedAt: SEED_T,
+        t: SEED_T
+      });
+      db.doc('user_games/ug_checkers_v1').set(doc).catch(() => {});
+    }).catch(() => { builtinCheckersSeeded = false; });
   }
 
   function watchUserGames() {
