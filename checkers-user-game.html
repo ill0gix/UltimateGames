@@ -19,10 +19,10 @@
   }
   .hide { display: none !important; }
 
-  /* ---- Menu / Lobby ---- */
-  #menu {
+  /* ---- Menu / Lobby / Room Card ---- */
+  .card-panel {
     width: 100%; max-width: 560px;
-    background: rgba(10, 16, 34, 0.92);
+    background: rgba(10, 16, 34, 0.94);
     border: 1.5px solid rgba(0, 229, 255, 0.36);
     border-radius: 22px; padding: 20px 22px;
     box-shadow: 0 24px 64px rgba(0,0,0,0.65), 0 0 36px rgba(0, 229, 255, 0.12);
@@ -79,8 +79,9 @@
     border-radius: 50%; padding: 0; background: transparent; cursor: pointer; overflow: hidden;
   }
   .mini-piece {
-    width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center;
-    border: 2px solid rgba(255,255,255,0.65); box-shadow: inset 0 -3px 5px rgba(0,0,0,0.45);
+    width: 24px; height: 24px; border-radius: 50%; display: inline-grid; place-items: center;
+    border: 2.5px solid rgba(255,255,255,0.45);
+    box-shadow: inset 0 -3px 0 rgba(0,0,0,0.35), 0 2px 5px rgba(0,0,0,0.45);
     font-size: 11px; flex-shrink: 0;
   }
   .diff-row {
@@ -99,25 +100,47 @@
     box-shadow: 0 0 14px color-mix(in srgb, var(--dc, #00e5ff) 55%, transparent);
   }
   .go-btn {
-    width: 100%; margin-top: 16px; cursor: pointer; border: 0;
-    padding: 13px 18px; border-radius: 14px;
+    width: 100%; margin-top: 14px; cursor: pointer; border: 0;
+    padding: 12px 18px; border-radius: 14px;
     font: 900 15px system-ui, sans-serif; letter-spacing: 0.05em; color: #041019;
     background: linear-gradient(135deg, #00e5ff, #39ff14);
     box-shadow: 0 10px 28px rgba(0, 229, 255, 0.28);
-    transition: transform 0.12s;
+    transition: transform 0.12s, opacity 0.12s;
   }
-  .go-btn:hover { transform: translateY(-1px); }
+  .go-btn:hover:not(:disabled) { transform: translateY(-1px); }
+  .go-btn:disabled { opacity: 0.42; cursor: not-allowed; filter: grayscale(0.4); }
 
-  /* Online Lobby */
+  /* Online Lobby & Room */
   .me-bar {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
     padding: 9px 12px; border-radius: 12px;
     background: rgba(0, 229, 255, 0.08); border: 1px solid rgba(0, 229, 255, 0.25);
     font-size: 12.5px; margin-bottom: 10px;
   }
+  .vis-row {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px;
+  }
+  .vis-btn {
+    cursor: pointer; border: 1.5px solid rgba(255,255,255,0.14);
+    background: rgba(255,255,255,0.04); color: #94a3b8;
+    font: 800 12px system-ui, sans-serif; padding: 8px 10px; border-radius: 11px;
+  }
+  .vis-btn.on {
+    border-color: #00e5ff; color: #fff; background: rgba(0,229,255,0.18);
+  }
+  .code-join-row {
+    display: flex; gap: 8px; margin-top: 10px;
+  }
+  .code-in {
+    flex: 1; background: rgba(5, 9, 22, 0.9); color: #fff;
+    border: 1.5px solid rgba(0, 229, 255, 0.35); border-radius: 11px;
+    padding: 9px 12px; font: 900 14px monospace; letter-spacing: 0.16em;
+    text-transform: uppercase; outline: none;
+  }
+  .code-in:focus { border-color: #39ff14; }
   .rooms-list {
-    max-height: 210px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;
-    margin-top: 8px;
+    max-height: 175px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;
+    margin-top: 6px;
   }
   .room-row {
     display: flex; align-items: center; justify-content: space-between; gap: 10px;
@@ -136,6 +159,36 @@
   .sm-btn.warn:hover { background: #ff3b5c; color: #fff; }
   .sm-btn.go { border-color: #39ff14; background: rgba(57,255,20,0.18); color: #86efac; }
   .sm-btn.go:hover { background: #39ff14; color: #041019; }
+
+  /* Waiting Match Room */
+  .code-hero {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 12px 16px; border-radius: 14px;
+    background: rgba(0, 229, 255, 0.1); border: 1.5px dashed rgba(0, 229, 255, 0.55);
+    margin-bottom: 14px;
+  }
+  .code-big {
+    font: 900 28px monospace; letter-spacing: 0.22em; color: #39ff14;
+    text-shadow: 0 0 18px rgba(57,255,20,0.45);
+  }
+  .badge-pill {
+    font-size: 11px; font-weight: 900; padding: 4px 10px; border-radius: 999px;
+    background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.2);
+  }
+  .slot-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;
+  }
+  .slot-card {
+    padding: 12px; border-radius: 14px;
+    background: rgba(255,255,255,0.04); border: 1.5px solid rgba(255,255,255,0.12);
+    display: flex; flex-direction: column; gap: 6px; align-items: center; text-align: center;
+  }
+  .slot-card.filled { border-color: rgba(57,255,20,0.45); background: rgba(57,255,20,0.06); }
+  .slot-role { font-size: 10.5px; font-weight: 900; letter-spacing: 0.08em; color: #94a3b8; }
+  .slot-name { font-size: 15px; font-weight: 900; color: #fff; }
+  .room-msg {
+    text-align: center; font-size: 13px; font-weight: 800; color: #ffd400; margin: 6px 0;
+  }
 
   /* ---- Game View ---- */
   #game {
@@ -171,27 +224,27 @@
   canvas#board {
     width: 100%; height: 100%; display: block; touch-action: none; cursor: pointer;
   }
-  #banner {
+  #banner, #left-modal {
     position: absolute; inset: 0; display: flex; flex-direction: column;
     align-items: center; justify-content: center; gap: 12px;
-    background: rgba(5, 9, 22, 0.8); backdrop-filter: blur(6px);
-    text-align: center; padding: 20px;
+    background: rgba(5, 9, 22, 0.86); backdrop-filter: blur(7px);
+    text-align: center; padding: 22px; z-index: 10;
   }
-  #banner h2 { margin: 0; font-size: 30px; font-weight: 900; color: #fff; }
-  #banner p { margin: 0; font-size: 14px; color: #cbd5e1; }
+  #banner h2, #left-modal h2 { margin: 0; font-size: 26px; font-weight: 900; color: #fff; }
+  #banner p, #left-modal p { margin: 0; font-size: 14px; color: #cbd5e1; max-width: 340px; line-height: 1.45; }
   .banner-btns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
 
   @media (max-width: 520px) {
-    .col-grid { grid-template-columns: 1fr; }
+    .col-grid, .slot-grid { grid-template-columns: 1fr; }
     .diff-row { grid-template-columns: repeat(3, 1fr); }
-    #menu { padding: 14px; }
+    .card-panel { padding: 14px; }
   }
 </style>
 </head>
 <body>
 <div id="app">
   <!-- MENU / LOBBY -->
-  <div id="menu">
+  <div id="menu" class="card-panel">
     <div class="brand">
       <span style="font-size:28px">♟️</span>
       <h1>CHECKERS</h1>
@@ -209,14 +262,14 @@
         <div class="col-card">
           <div class="col-head">
             <span>YOUR TEAM (BOTTOM)</span>
-            <span class="mini-piece" id="prev-p1">👑</span>
+            <span class="mini-piece" id="prev-p1"></span>
           </div>
           <div class="swatches" id="sw-p1"></div>
         </div>
         <div class="col-card">
           <div class="col-head">
             <span>AI TEAM (TOP)</span>
-            <span class="mini-piece" id="prev-p2">👑</span>
+            <span class="mini-piece" id="prev-p2"></span>
           </div>
           <div class="swatches" id="sw-p2"></div>
         </div>
@@ -244,21 +297,72 @@
       <div class="col-card" style="margin-bottom:10px">
         <div class="col-head">
           <span>YOUR ONLINE CHECKERS COLOR</span>
-          <span class="mini-piece" id="prev-on">👑</span>
+          <span class="mini-piece" id="prev-on"></span>
         </div>
         <div class="swatches" id="sw-on"></div>
       </div>
 
-      <button class="go-btn" id="btn-create-room" type="button" style="margin-top:4px">+ CREATE ONLINE BATTLE</button>
+      <div class="vis-row">
+        <button class="vis-btn on" id="vis-pub" type="button">🌐 PUBLIC ROOM</button>
+        <button class="vis-btn" id="vis-priv" type="button">🔒 PRIVATE (CODE ONLY)</button>
+      </div>
 
-      <div class="sec-lbl" style="display:flex;justify-content:space-between;align-items:center">
-        <span>LIVE ULTIMATEGAMES MATCHES</span>
-        <span id="rooms-cnt" style="color:#00e5ff">0 live</span>
+      <button class="go-btn" id="btn-create-room" type="button" style="margin-top:2px">+ CREATE MATCH ROOM</button>
+
+      <div class="code-join-row">
+        <input class="code-in" id="join-code-in" maxlength="6" placeholder="ENTER CODE">
+        <button class="sm-btn go" id="btn-join-code" type="button" style="padding:9px 14px">⚔ JOIN CODE</button>
+      </div>
+      <div id="join-code-err" style="font-size:12px;color:#f87171;font-weight:800;margin-top:5px;min-height:16px"></div>
+
+      <div class="sec-lbl" style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
+        <span>PUBLIC MATCHES</span>
+        <span id="rooms-cnt" style="color:#00e5ff">0 public</span>
       </div>
       <div class="rooms-list" id="rooms-list">
-        <div style="text-align:center;color:#64748b;font-size:12.5px;padding:16px">No open matches yet — click <b>+ Create Online Battle</b> to start one!</div>
+        <div style="text-align:center;color:#64748b;font-size:12.5px;padding:14px">No public matches open — create a room or join with a code!</div>
       </div>
     </div>
+  </div>
+
+  <!-- ONLINE MATCH ROOM (WAITING LOBBY BEFORE START) -->
+  <div id="room-screen" class="card-panel hide">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+      <button class="sm-btn warn" id="btn-room-leave" type="button">← Leave Room</button>
+      <span class="badge-pill" id="rm-vis-badge">🌐 PUBLIC ROOM</span>
+    </div>
+
+    <div class="code-hero">
+      <div>
+        <div style="font-size:11px;font-weight:800;color:#94a3b8;letter-spacing:0.08em">MATCH ROOM CODE</div>
+        <div class="code-big" id="rm-code-txt">ABCD</div>
+      </div>
+      <button class="sm-btn" id="btn-copy-code" type="button">📋 COPY CODE</button>
+    </div>
+
+    <div class="slot-grid">
+      <div class="slot-card filled" id="rm-slot-1">
+        <div class="slot-role">HOST (BOTTOM)</div>
+        <span class="mini-piece" id="rm-col-1" style="width:34px;height:34px"></span>
+        <div class="slot-name" id="rm-name-1">Host</div>
+      </div>
+      <div class="slot-card" id="rm-slot-2">
+        <div class="slot-role">OPPONENT (TOP)</div>
+        <span class="mini-piece" id="rm-col-2" style="width:34px;height:34px"></span>
+        <div class="slot-name" id="rm-name-2">Waiting...</div>
+      </div>
+    </div>
+
+    <div class="col-card" style="margin-bottom:10px">
+      <div class="col-head">
+        <span>CHANGE YOUR CHECKERS COLOR</span>
+        <span class="mini-piece" id="prev-rm"></span>
+      </div>
+      <div class="swatches" id="sw-rm"></div>
+    </div>
+
+    <div class="room-msg" id="rm-msg">Waiting for another player to join...</div>
+    <button class="go-btn" id="btn-rm-start" type="button" disabled>▶ START MATCH</button>
   </div>
 
   <!-- GAMEPLAY SCREEN -->
@@ -272,6 +376,7 @@
         </div>
       </div>
       <div class="hud-acts">
+        <span class="badge-pill hide" id="hud-code-pill" style="color:#39ff14;border-color:rgba(57,255,20,0.4)">CODE: ----</span>
         <button class="sm-btn" id="btn-undo" type="button" title="Undo last turn">↶ Undo</button>
         <button class="sm-btn" id="btn-mute" type="button" title="Toggle sound">🔊</button>
         <button class="sm-btn warn hide" id="btn-resign" type="button">🏳 Resign</button>
@@ -299,6 +404,14 @@
           <button class="sm-btn" id="ban-menu" type="button">← Back to Menu</button>
         </div>
       </div>
+      <div id="left-modal" class="hide">
+        <h2 style="color:#ffd400">PLAYER LEFT</h2>
+        <p id="left-modal-txt">This player left. Do you want to continue against a bot (Normal difficulty)?</p>
+        <div class="banner-btns">
+          <button class="sm-btn go" id="btn-cont-bot" type="button">🤖 Continue vs Bot (Normal)</button>
+          <button class="sm-btn warn" id="btn-left-menu" type="button">← Back to Menu</button>
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -306,13 +419,14 @@
 <script>
 (() => {
   // =========================================================================
-  // CHECKERS — 5 AI DIFFICULTIES + CUSTOM TEAM COLORS + ULTIMATEGAMES ONLINE
+  // CHECKERS — 5 AI TIERS + CUSTOM COLORS + ONLINE ROOMS (PUBLIC/PRIVATE CODE)
   // =========================================================================
   const PRESETS = [
     '#ff3b5c', '#00e5ff', '#39ff14', '#ffd400',
     '#a855f7', '#ff2bd6', '#f1f5f9', '#1e293b'
   ];
   const DIFF_LABELS = { easy: 'Easy', normal: 'Normal', hard: 'Hard', expert: 'Expert', extreme: 'Extreme' };
+  const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
   // State
   let mode = 'ai'; // 'ai' | 'online'
@@ -320,18 +434,19 @@
   let colP1 = '#ff3b5c';
   let colP2 = '#00e5ff';
   let colOnline = '#39ff14';
+  let createPrivate = false;
   let muted = false;
 
-  // Board: 8x8 array; 0=empty, 1=P1 man (moves up -1), 2=P1 king, -1=P2 man (moves down +1), -2=P2 king
+  // Board: 8x8; 0=empty, 1=P1 man (moves up -1), 2=P1 king, -1=P2 man (moves down +1), -2=P2 king
   let board = [];
-  let turn = 1; // 1 = P1, -1 = P2
-  let sel = null; // { r, c }
-  let legalMoves = []; // moves for current turn
-  let chainPos = null; // { r, c } if mid multi-jump
-  let lastMove = null; // { fr, fc, tr, tc }
-  let history = []; // undo stack for AI mode
+  let turn = 1;
+  let sel = null;
+  let legalMoves = [];
+  let chainPos = null;
+  let lastMove = null;
+  let history = [];
   let gameOver = false;
-  let winner = 0; // 1, -1, or 2 (draw)
+  let winner = 0;
   let aiThinking = false;
   let aiTimer = 0;
 
@@ -339,13 +454,13 @@
   let me = { uid: 'local_' + Math.random().toString(36).slice(2, 7), user: 'Guest', disp: 'Guest', signedIn: false };
   let onlineRooms = [];
   let activeRoomId = '';
-  let myOnlineSide = 0; // 1 (host/P1), -1 (guest/P2), 0 (spectator)
+  let myOnlineSide = 0; // 1 (host), -1 (guest), 0 (spectator)
   let isSpectating = false;
+  let leftPromptShownFor = '';
 
-  // Particles for crisp capture & crown pops
   const fx = [];
 
-  // ---- Sound Engine (Web Audio) ----
+  // ---- Sound Engine ----
   let actx = null;
   function tone(freq, dur, type, vol, slide) {
     if (muted) return;
@@ -372,6 +487,16 @@
     const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(h || '#888888');
     return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : [136, 136, 136];
   }
+  function shadeHex(h, factor) {
+    const [r, g, b] = hexToRgb(h);
+    const cl = v => Math.max(0, Math.min(255, Math.round(v)));
+    return `rgb(${cl(r * factor)}, ${cl(g * factor)}, ${cl(b * factor)})`;
+  }
+  function tintHex(h, amt) {
+    const [r, g, b] = hexToRgb(h);
+    const cl = v => Math.max(0, Math.min(255, Math.round(v)));
+    return `rgb(${cl(r + (255 - r) * amt)}, ${cl(g + (255 - g) * amt)}, ${cl(b + (255 - b) * amt)})`;
+  }
   function colorDist(a, b) {
     const ra = hexToRgb(a), rb = hexToRgb(b);
     return Math.hypot(ra[0] - rb[0], ra[1] - rb[1], ra[2] - rb[2]);
@@ -379,6 +504,11 @@
   function isLightColor(h) {
     const [r, g, b] = hexToRgb(h);
     return (r * 0.299 + g * 0.587 + b * 0.114) > 165;
+  }
+  function genRoomCode() {
+    let s = '';
+    for (let i = 0; i < 4; i++) s += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
+    return s;
   }
 
   // ---- Preferences Persistence ----
@@ -427,8 +557,6 @@
     if (Math.abs(v) === 2) return [[-1, -1], [-1, 1], [1, -1], [1, 1]];
     return v > 0 ? [[-1, -1], [-1, 1]] : [[1, -1], [1, 1]];
   }
-
-  // Returns single-step jumps from (r, c) on board b
   function getStepJumps(b, r, c) {
     const v = b[r][c];
     const side = pieceSide(v);
@@ -443,8 +571,6 @@
     }
     return out;
   }
-
-  // Returns single-step normal moves from (r, c)
   function getStepNormals(b, r, c) {
     const v = b[r][c];
     if (!v) return [];
@@ -457,8 +583,6 @@
     }
     return out;
   }
-
-  // Interactive step-by-step legal moves (respects forced jumps & active multi-jump chain!)
   function getInteractiveMoves(b, side, lockedPos) {
     if (lockedPos) return getStepJumps(b, lockedPos.r, lockedPos.c);
     const jumps = [];
@@ -472,13 +596,9 @@
     }
     return jumps.length ? jumps : normals;
   }
-
-  // Full-turn move generator for AI (expands multi-jump chains completely)
   function genFullJumpChains(b, r, c, path, caps) {
     const jumps = getStepJumps(b, r, c);
-    if (!jumps.length) {
-      return caps.length ? [{ path, caps }] : [];
-    }
+    if (!jumps.length) return caps.length ? [{ path, caps }] : [];
     const results = [];
     for (const j of jumps) {
       const nb = cloneBoard(b);
@@ -490,17 +610,11 @@
       nb[j.tr][j.tc] = v;
       const nextPath = path.concat([[j.tr, j.tc]]);
       const nextCaps = caps.concat([[j.capR, j.capC]]);
-      if (promoted) {
-        // Promotion ends the jump turn in standard checkers
-        results.push({ path: nextPath, caps: nextCaps });
-      } else {
-        const deeper = genFullJumpChains(nb, j.tr, j.tc, nextPath, nextCaps);
-        results.push(...deeper);
-      }
+      if (promoted) results.push({ path: nextPath, caps: nextCaps });
+      else results.push(...genFullJumpChains(nb, j.tr, j.tc, nextPath, nextCaps));
     }
     return results;
   }
-
   function getAllFullMoves(b, side) {
     const jumps = [];
     const normals = [];
@@ -508,18 +622,14 @@
       for (let c = 0; c < 8; c++) {
         if (pieceSide(b[r][c]) !== side) continue;
         const jc = genFullJumpChains(b, r, c, [[r, c]], []);
-        if (jc.length) {
-          jumps.push(...jc);
-        } else if (!jumps.length) {
-          for (const m of getStepNormals(b, r, c)) {
-            normals.push({ path: [[r, c], [m.tr, m.tc]], caps: [] });
-          }
+        if (jc.length) jumps.push(...jc);
+        else if (!jumps.length) {
+          for (const m of getStepNormals(b, r, c)) normals.push({ path: [[r, c], [m.tr, m.tc]], caps: [] });
         }
       }
     }
     return jumps.length ? jumps : normals;
   }
-
   function applyFullMove(b, mv) {
     const nb = cloneBoard(b);
     const [sr, sc] = mv.path[0];
@@ -532,7 +642,6 @@
     nb[er][ec] = v;
     return nb;
   }
-
   function countPieces(b) {
     let p1 = 0, p2 = 0;
     for (let r = 0; r < 8; r++) {
@@ -544,13 +653,23 @@
     return { p1, p2 };
   }
 
+  // Flip board & negate piece signs so Player 2 becomes Player 1 (bottom) seamlessly for bot takeover!
+  function flipBoardPerspective(b) {
+    const nb = Array.from({ length: 8 }, () => Array(8).fill(0));
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        nb[7 - r][7 - c] = -b[r][c];
+      }
+    }
+    return nb;
+  }
+
   // =========================================================================
   // 5-TIER AI ENGINE (Easy / Normal / Hard / Expert / Extreme)
   // =========================================================================
   function evaluateBoard(b, advanced) {
-    let score = 0; // Positive = good for AI (-1), Negative = good for Human (+1)
-    let aiCnt = 0, huCnt = 0;
-    let aiKings = [], huKings = [];
+    let score = 0, aiCnt = 0, huCnt = 0;
+    const aiKings = [], huKings = [];
     for (let r = 0; r < 8; r++) {
       for (let c = 0; c < 8; c++) {
         const v = b[r][c];
@@ -558,28 +677,17 @@
         const centerBonus = (c >= 2 && c <= 5 && r >= 2 && r <= 5) ? 14 : ((c === 0 || c === 7) ? 6 : 2);
         if (v < 0) {
           aiCnt++;
-          if (v === -2) {
-            score += 340 + (advanced ? centerBonus * 1.4 : 0);
-            aiKings.push([r, c]);
-          } else {
-            score += 100 + r * (advanced ? 12 : 6) + (advanced ? centerBonus : 0);
-            if (advanced && r === 0) score += 22; // Back rank defense!
-          }
+          if (v === -2) { score += 340 + (advanced ? centerBonus * 1.4 : 0); aiKings.push([r, c]); }
+          else { score += 100 + r * (advanced ? 12 : 6) + (advanced ? centerBonus : 0); if (advanced && r === 0) score += 22; }
         } else {
           huCnt++;
-          if (v === 2) {
-            score -= 340 + (advanced ? centerBonus * 1.4 : 0);
-            huKings.push([r, c]);
-          } else {
-            score -= 100 + (7 - r) * (advanced ? 12 : 6) + (advanced ? centerBonus : 0);
-            if (advanced && r === 7) score -= 22;
-          }
+          if (v === 2) { score -= 340 + (advanced ? centerBonus * 1.4 : 0); huKings.push([r, c]); }
+          else { score -= 100 + (7 - r) * (advanced ? 12 : 6) + (advanced ? centerBonus : 0); if (advanced && r === 7) score -= 22; }
         }
       }
     }
     if (huCnt === 0) return 100000;
     if (aiCnt === 0) return -100000;
-    // Endgame king chase bonus (Extreme / Expert)
     if (advanced && aiCnt + huCnt <= 8 && aiCnt > huCnt) {
       for (const [ar, ac] of aiKings) {
         let minD = 99;
@@ -589,23 +697,17 @@
     }
     return score;
   }
-
   function orderMoves(moves) {
     return moves.slice().sort((a, b) => {
-      const ca = a.caps.length, cb = b.caps.length;
-      if (cb !== ca) return cb - ca;
+      if (b.caps.length !== a.caps.length) return b.caps.length - a.caps.length;
       const ea = a.path[a.path.length - 1][0], eb = b.path[b.path.length - 1][0];
-      const pa = (ea === 0 || ea === 7) ? 1 : 0;
-      const pb = (eb === 0 || eb === 7) ? 1 : 0;
-      return pb - pa;
+      return ((eb === 0 || eb === 7) ? 1 : 0) - ((ea === 0 || ea === 7) ? 1 : 0);
     });
   }
-
   function chooseAiMove(b, diff) {
     const moves = getAllFullMoves(b, -1);
     if (!moves.length) return null;
     if (moves.length === 1) return moves[0];
-
     if (diff === 'easy') {
       if (Math.random() < 0.55) return moves[Math.floor(Math.random() * moves.length)];
       let best = moves[0], bestS = -1e9;
@@ -615,12 +717,10 @@
       }
       return best;
     }
-
     const advanced = (diff === 'hard' || diff === 'expert' || diff === 'extreme');
     const maxDepth = diff === 'normal' ? 2 : (diff === 'hard' ? 4 : (diff === 'expert' ? 6 : 8));
     const deadline = performance.now() + (diff === 'extreme' ? 620 : (diff === 'expert' ? 420 : 250));
     let aborted = false;
-
     function alphabeta(st, depth, alpha, beta, side) {
       if (performance.now() > deadline) { aborted = true; return evaluateBoard(st, advanced); }
       const mvs = getAllFullMoves(st, side);
@@ -647,7 +747,6 @@
         return best;
       }
     }
-
     let bestMove = moves[0];
     const startDepth = diff === 'extreme' ? 2 : maxDepth;
     const orderedRoot = orderMoves(moves);
@@ -685,8 +784,11 @@
     activeRoomId = '';
     myOnlineSide = 1;
     isSpectating = false;
+    leftPromptShownFor = '';
     clearTimeout(aiTimer);
     aiThinking = false;
+    document.getElementById('left-modal').classList.add('hide');
+    document.getElementById('banner').classList.add('hide');
     if (resumeObj && Array.isArray(resumeObj.board) && resumeObj.board.length === 8) {
       board = resumeObj.board;
       turn = resumeObj.turn || 1;
@@ -710,6 +812,30 @@
     saveAiGame();
   }
 
+  function continueOnlineVsNormalBot() {
+    const rm = onlineRooms.find(x => x.id === activeRoomId);
+    const myCol = (myOnlineSide === -1) ? getP2Color() : getP1Color();
+    const oppCol = (myOnlineSide === -1) ? getP1Color() : getP2Color();
+    let nextBoard = cloneBoard(board);
+    let nextTurn = turn;
+    let nextLast = lastMove ? Object.assign({}, lastMove) : null;
+    if (myOnlineSide === -1) {
+      nextBoard = flipBoardPerspective(nextBoard);
+      nextTurn = -turn;
+      if (nextLast) {
+        nextLast = { fr: 7 - nextLast.fr, fc: 7 - nextLast.fc, tr: 7 - nextLast.tr, tc: 7 - nextLast.tc };
+      }
+    }
+    // Close out the abandoned online room cleanly
+    if (rm && window.UGOnline && activeRoomId) {
+      window.UGOnline.set('rooms', activeRoomId, Object.assign({}, rm, { status: 'finished', updatedAt: Date.now() }));
+    }
+    colP1 = myCol;
+    colP2 = oppCol;
+    aiDiff = 'normal';
+    startAiGame({ board: nextBoard, turn: nextTurn, lastMove: nextLast, gameOver: false, winner: 0 });
+  }
+
   function checkGameOver() {
     const cnt = countPieces(board);
     if (cnt.p1 === 0) { finishGame(-1); return true; }
@@ -727,6 +853,7 @@
     chainPos = null;
     sfxWin();
     updateHud();
+    document.getElementById('left-modal').classList.add('hide');
     const ban = document.getElementById('banner');
     const tEl = document.getElementById('ban-title');
     const sEl = document.getElementById('ban-sub');
@@ -779,7 +906,6 @@
     else if (captured) sfxCapture();
     else sfxMove();
 
-    // Multi-jump check (unless just promoted)
     if (captured && !promoted) {
       const more = getStepJumps(board, mv.tr, mv.tc);
       if (more.length) {
@@ -792,21 +918,16 @@
       }
     }
 
-    // End turn
     chainPos = null;
     sel = null;
     turn = -turn;
     const ended = checkGameOver();
-    if (!ended) {
-      legalMoves = getInteractiveMoves(board, turn, null);
-    }
+    if (!ended) legalMoves = getInteractiveMoves(board, turn, null);
     if (mode === 'online') pushOnlineRoomState();
     else saveAiGame();
     updateHud();
 
-    if (!ended && mode === 'ai' && turn === -1) {
-      scheduleAiTurn();
-    }
+    if (!ended && mode === 'ai' && turn === -1) scheduleAiTurn();
   }
 
   function scheduleAiTurn() {
@@ -818,20 +939,15 @@
       if (mode !== 'ai' || gameOver || turn !== -1) return;
       const mv = chooseAiMove(board, aiDiff);
       if (!mv) { checkGameOver(); return; }
-      // Animate multi-jump chain step by step!
       let stepIdx = 0;
       function runStep() {
         if (mode !== 'ai' || gameOver) return;
         const [fr, fc] = mv.path[stepIdx];
         const [tr, tc] = mv.path[stepIdx + 1];
-        const isJump = mv.caps.length > stepIdx;
-        const cap = isJump ? mv.caps[stepIdx] : null;
+        const cap = mv.caps.length > stepIdx ? mv.caps[stepIdx] : null;
         let v = board[fr][fc];
         board[fr][fc] = 0;
-        if (cap) {
-          spawnFx(cap[0], cap[1], getP1Color(), 18);
-          board[cap[0]][cap[1]] = 0;
-        }
+        if (cap) { spawnFx(cap[0], cap[1], getP1Color(), 18); board[cap[0]][cap[1]] = 0; }
         const promoted = (v === -1 && tr === 7);
         if (promoted) { v = -2; spawnFx(tr, tc, '#ffd400', 22); }
         board[tr][tc] = v;
@@ -856,7 +972,7 @@
   }
 
   // =========================================================================
-  // ONLINE MULTIPLAYER VIA window.UGOnline (UltimateGames Bridge!)
+  // ONLINE MATCH ROOMS (PUBLIC & PRIVATE CODE ONLY + START BUTTON + LEAVE->BOT)
   // =========================================================================
   function getP1Color() {
     if (mode === 'online') {
@@ -882,7 +998,7 @@
       turn,
       lastMove,
       chainPos,
-      status: gameOver ? 'finished' : (rm.p2Uid ? 'playing' : 'waiting'),
+      status: gameOver ? 'finished' : rm.status,
       winner: gameOver ? winner : 0,
       updatedAt: Date.now()
     }, extra || {});
@@ -894,9 +1010,12 @@
       alert('Online Battle requires playing inside UltimateGames!');
       return;
     }
-    const id = 'chk_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
+    const code = genRoomCode();
+    const id = 'chk_' + Date.now().toString(36) + '_' + code.toLowerCase();
     const room = {
       id,
+      code,
+      isPrivate: !!createPrivate,
       p1Uid: me.uid,
       p1Name: me.disp || me.user || 'Player',
       p1Col: colOnline,
@@ -907,42 +1026,38 @@
       turn: 1,
       lastMove: null,
       chainPos: null,
-      status: 'waiting',
+      status: 'lobby', // Only becomes 'playing' when host clicks START & p2Uid is joined!
       winner: 0,
       resignMsg: '',
+      leftUid: '',
+      leftName: '',
       createdAt: Date.now(),
       updatedAt: Date.now()
     };
     activeRoomId = id;
     myOnlineSide = 1;
     isSpectating = false;
+    leftPromptShownFor = '';
     mode = 'online';
-    board = cloneBoard(room.board);
-    turn = 1;
-    lastMove = null;
-    chainPos = null;
-    sel = null;
-    gameOver = false;
-    winner = 0;
-    legalMoves = [];
+    onlineRooms = onlineRooms.filter(r => r.id !== id).concat([room]);
     window.UGOnline.set('rooms', id, room);
-    showScreen('game');
-    updateHud();
+    showScreen('room');
+    renderRoomScreen(room);
   }
 
   function joinOnlineRoom(id) {
     const rm = onlineRooms.find(x => x.id === id);
     if (!rm || !window.UGOnline) return;
+    leftPromptShownFor = '';
     if (rm.p1Uid === me.uid) {
       activeRoomId = rm.id;
       myOnlineSide = 1;
       isSpectating = false;
       mode = 'online';
       syncFromRoom(rm);
-      showScreen('game');
       return;
     }
-    if (rm.status === 'waiting' && !rm.p2Uid) {
+    if (rm.status === 'lobby' && !rm.p2Uid) {
       activeRoomId = rm.id;
       myOnlineSide = -1;
       isSpectating = false;
@@ -951,29 +1066,143 @@
         p2Uid: me.uid,
         p2Name: me.disp || me.user || 'Opponent',
         p2Col: colOnline,
-        status: 'playing',
         updatedAt: Date.now()
       });
+      onlineRooms = onlineRooms.map(x => x.id === rm.id ? joined : x);
       window.UGOnline.set('rooms', rm.id, joined);
       syncFromRoom(joined);
-      showScreen('game');
-    } else {
-      // Spectate active room
+    } else if (rm.p2Uid === me.uid) {
       activeRoomId = rm.id;
-      myOnlineSide = (rm.p2Uid === me.uid) ? -1 : 0;
-      isSpectating = (myOnlineSide === 0);
+      myOnlineSide = -1;
+      isSpectating = false;
       mode = 'online';
       syncFromRoom(rm);
-      showScreen('game');
+    } else {
+      activeRoomId = rm.id;
+      myOnlineSide = 0;
+      isSpectating = true;
+      mode = 'online';
+      syncFromRoom(rm);
+    }
+  }
+
+  function joinByCode() {
+    const errEl = document.getElementById('join-code-err');
+    const code = (document.getElementById('join-code-in').value || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code.length < 4) { errEl.textContent = 'Enter a 4-character room code.'; return; }
+    const now = Date.now();
+    const match = onlineRooms.find(r =>
+      r && r.code && r.code.toUpperCase() === code &&
+      r.status !== 'finished' && (now - (r.updatedAt || r.createdAt || 0)) < 20 * 60 * 1000
+    );
+    if (!match) {
+      errEl.textContent = `No active match found with code "${code}".`;
+      return;
+    }
+    errEl.textContent = '';
+    document.getElementById('join-code-in').value = '';
+    joinOnlineRoom(match.id);
+  }
+
+  function hostStartOnlineMatch() {
+    const rm = onlineRooms.find(x => x.id === activeRoomId);
+    if (!rm || rm.p1Uid !== me.uid || !rm.p2Uid || !window.UGOnline) return;
+    const started = Object.assign({}, rm, {
+      board: makeInitialBoard(),
+      turn: 1,
+      lastMove: null,
+      chainPos: null,
+      status: 'playing',
+      winner: 0,
+      leftUid: '',
+      leftName: '',
+      updatedAt: Date.now()
+    });
+    onlineRooms = onlineRooms.map(x => x.id === rm.id ? started : x);
+    window.UGOnline.set('rooms', rm.id, started);
+    syncFromRoom(started);
+  }
+
+  function leaveCurrentOnlineRoom() {
+    if (mode !== 'online' || !activeRoomId || !window.UGOnline) return;
+    const rm = onlineRooms.find(x => x.id === activeRoomId);
+    const rid = activeRoomId;
+    activeRoomId = '';
+    if (!rm) return;
+    if (rm.status === 'lobby') {
+      if (rm.p1Uid === me.uid) {
+        // Host cancelled lobby
+        window.UGOnline.del('rooms', rid);
+      } else if (rm.p2Uid === me.uid) {
+        // Guest left lobby before start -> free slot!
+        window.UGOnline.set('rooms', rid, Object.assign({}, rm, {
+          p2Uid: '', p2Name: '', p2Col: '', updatedAt: Date.now()
+        }));
+      }
+    } else if (rm.status === 'playing' && !isSpectating && !gameOver) {
+      // Mid-game leave -> notify opponent so they can continue against Normal bot!
+      window.UGOnline.set('rooms', rid, Object.assign({}, rm, {
+        leftUid: me.uid,
+        leftName: me.disp || me.user || 'Opponent',
+        updatedAt: Date.now()
+      }));
+    }
+  }
+
+  function renderRoomScreen(rm) {
+    if (!rm) return;
+    document.getElementById('rm-vis-badge').textContent = rm.isPrivate ? '🔒 PRIVATE (CODE ONLY)' : '🌐 PUBLIC ROOM';
+    document.getElementById('rm-code-txt').textContent = rm.code || '----';
+    document.getElementById('rm-name-1').textContent = rm.p1Name || 'Host';
+    document.getElementById('rm-col-1').style.background = rm.p1Col || '#ff3b5c';
+    const hasP2 = !!rm.p2Uid;
+    document.getElementById('rm-slot-2').classList.toggle('filled', hasP2);
+    document.getElementById('rm-name-2').textContent = hasP2 ? (rm.p2Name || 'Opponent') : 'Waiting for player...';
+    document.getElementById('rm-col-2').style.background = hasP2 ? (rm.p2Col || '#00e5ff') : 'rgba(255,255,255,0.12)';
+
+    const startBtn = document.getElementById('btn-rm-start');
+    const msgEl = document.getElementById('rm-msg');
+    if (myOnlineSide === 1) {
+      startBtn.classList.remove('hide');
+      startBtn.disabled = !hasP2;
+      msgEl.textContent = hasP2
+        ? `${rm.p2Name} joined! Press ▶ START MATCH when ready!`
+        : `Share code ${rm.code} — waiting for an opponent to join...`;
+      msgEl.style.color = hasP2 ? '#39ff14' : '#ffd400';
+    } else {
+      startBtn.classList.add('hide');
+      msgEl.textContent = `Joined ${rm.p1Name}'s room! Waiting for host to press START...`;
+      msgEl.style.color = '#00e5ff';
     }
   }
 
   function syncFromRoom(rm) {
     if (!rm) return;
+    if (rm.status === 'lobby') {
+      showScreen('room');
+      renderRoomScreen(rm);
+      return;
+    }
+    showScreen('game');
     board = Array.isArray(rm.board) && rm.board.length === 8 ? cloneBoard(rm.board) : makeInitialBoard();
     turn = rm.turn || 1;
     lastMove = rm.lastMove || null;
     chainPos = rm.chainPos || null;
+
+    // Did opponent leave mid-game?
+    if (rm.status === 'playing' && !isSpectating && rm.leftUid && rm.leftUid !== me.uid && !gameOver) {
+      if (leftPromptShownFor !== rm.id) {
+        leftPromptShownFor = rm.id;
+        const who = rm.leftName || 'The other player';
+        document.getElementById('left-modal-txt').textContent = `${who} left the match. Do you want to continue against a bot (Normal difficulty)?`;
+        document.getElementById('left-modal').classList.remove('hide');
+      }
+      legalMoves = [];
+      sel = null;
+      updateHud();
+      return;
+    }
+
     if (rm.status === 'finished' && rm.winner) {
       if (!gameOver) finishGame(rm.winner, rm.resignMsg || '');
     } else {
@@ -994,28 +1223,29 @@
     const el = document.getElementById('rooms-list');
     const cntEl = document.getElementById('rooms-cnt');
     const now = Date.now();
+    // Only show PUBLIC rooms in the list (Private rooms are Code Only!)
     const live = onlineRooms
-      .filter(r => r && r.id && r.status !== 'finished' && (now - (r.updatedAt || r.createdAt || 0)) < 15 * 60 * 1000)
+      .filter(r => r && r.id && !r.isPrivate && r.status !== 'finished' && !r.leftUid && (now - (r.updatedAt || r.createdAt || 0)) < 20 * 60 * 1000)
       .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-    cntEl.textContent = live.length + ' live';
+    cntEl.textContent = live.length + ' public';
     if (!live.length) {
-      el.innerHTML = `<div style="text-align:center;color:#64748b;font-size:12.5px;padding:16px">No open matches yet — click <b>+ Create Online Battle</b> to start one!</div>`;
+      el.innerHTML = `<div style="text-align:center;color:#64748b;font-size:12.5px;padding:14px">No public matches open — create a room or join with a code!</div>`;
       return;
     }
     el.innerHTML = live.map(r => {
-      const waiting = r.status === 'waiting' && !r.p2Uid;
+      const openLobby = r.status === 'lobby' && !r.p2Uid;
       const isMine = r.p1Uid === me.uid || r.p2Uid === me.uid;
-      const btnLbl = isMine ? '▶ REJOIN' : (waiting ? '⚔ JOIN' : '👁 SPECTATE');
-      const btnCls = waiting ? 'sm-btn go' : 'sm-btn';
-      const sub = waiting
-        ? 'Waiting for an opponent...'
-        : `${esc(r.p1Name)} vs ${esc(r.p2Name)}`;
+      const btnLbl = isMine ? '▶ REJOIN' : (openLobby ? '⚔ JOIN' : '👁 SPECTATE');
+      const btnCls = openLobby ? 'sm-btn go' : 'sm-btn';
+      const sub = openLobby
+        ? `Code: ${esc(r.code || '----')} · Waiting in lobby`
+        : (r.status === 'lobby' ? `Code: ${esc(r.code || '----')} · Ready to start` : `${esc(r.p1Name)} vs ${esc(r.p2Name)}`);
       return `
         <div class="room-row">
           <div class="room-info">
             <span class="mini-piece" style="background:${esc(r.p1Col || '#ff3b5c')}"></span>
             <div>
-              <div>${esc(r.p1Name || 'Player')}'s Match</div>
+              <div>${esc(r.p1Name || 'Player')}'s Room</div>
               <div class="room-sub">${sub}</div>
             </div>
           </div>
@@ -1032,48 +1262,87 @@
   }
 
   // =========================================================================
-  // CANVAS RENDERING
+  // CANVAS RENDERING — REAL SLEEK 3D CHECKERS DISCS (NO EYEBALL LOOK!)
   // =========================================================================
   const cv = document.getElementById('board');
   const ctx = cv.getContext('2d');
 
   function drawPiece(cx, cy, r, col, king, extraRing) {
     ctx.save();
-    // Drop shadow
+    const darkEdge = shadeHex(col, 0.56);
+    const midShade = shadeHex(col, 0.80);
+    const topTint = tintHex(col, 0.14);
+    const grooveDark = isLightColor(col) ? 'rgba(15, 23, 42, 0.24)' : 'rgba(0, 0, 0, 0.36)';
+    const grooveLight = isLightColor(col) ? 'rgba(255, 255, 255, 0.55)' : 'rgba(255, 255, 255, 0.20)';
+
+    // Soft drop shadow on board
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + 6.5, r * 0.98, r * 0.92, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
+    ctx.fill();
+
+    // 3D cylindrical side wall (gives real stacked checker thickness)
     ctx.beginPath();
     ctx.arc(cx, cy + 4, r, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(0,0,0,0.48)';
+    ctx.fillStyle = darkEdge;
     ctx.fill();
 
-    // Base disc
-    const grad = ctx.createRadialGradient(cx - r * 0.3, cy - r * 0.35, r * 0.1, cx, cy, r);
-    grad.addColorStop(0, '#ffffff66');
-    grad.addColorStop(0.28, col);
-    grad.addColorStop(1, col);
+    // Main top face (clean linear top-to-bottom lighting — NOT a radial eyeball dot!)
+    const faceGrad = ctx.createLinearGradient(cx, cy - r, cx, cy + r);
+    faceGrad.addColorStop(0, topTint);
+    faceGrad.addColorStop(0.55, col);
+    faceGrad.addColorStop(1, midShade);
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fillStyle = grad;
+    ctx.fillStyle = faceGrad;
     ctx.fill();
 
-    // Rim & ridges
-    ctx.lineWidth = extraRing ? 4.5 : 2.5;
-    ctx.strokeStyle = extraRing || (isLightColor(col) ? 'rgba(15,23,42,0.75)' : 'rgba(255,255,255,0.78)');
+    // Outer rim bevel
+    ctx.lineWidth = extraRing ? 4 : 2;
+    ctx.strokeStyle = extraRing || darkEdge;
+    ctx.stroke();
+
+    // Classic molded concentric checker ridges (clean dark/light double-groove)
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 0.78, 0, Math.PI * 2);
+    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = grooveDark;
     ctx.stroke();
 
     ctx.beginPath();
-    ctx.arc(cx, cy, r * 0.72, 0, Math.PI * 2);
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = isLightColor(col) ? 'rgba(0,0,0,0.22)' : 'rgba(255,255,255,0.32)';
+    ctx.arc(cx, cy, r * 0.71, 0, Math.PI * 2);
+    ctx.lineWidth = 1.3;
+    ctx.strokeStyle = grooveLight;
     ctx.stroke();
 
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 0.50, 0, Math.PI * 2);
+    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = grooveDark;
+    ctx.stroke();
+
+    // Crisp gold vector crown for Kings!
     if (king) {
-      ctx.font = `900 ${Math.round(r * 0.92)}px system-ui, sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = isLightColor(col) ? '#b45309' : '#ffd400';
-      ctx.shadowColor = 'rgba(0,0,0,0.65)';
+      const s = r * 0.56;
+      ctx.save();
+      ctx.translate(cx, cy + 1);
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.78, s * 0.48);
+      ctx.lineTo(-s * 0.92, -s * 0.36);
+      ctx.lineTo(-s * 0.36, s * 0.04);
+      ctx.lineTo(0, -s * 0.58);
+      ctx.lineTo(s * 0.36, s * 0.04);
+      ctx.lineTo(s * 0.92, -s * 0.36);
+      ctx.lineTo(s * 0.78, s * 0.48);
+      ctx.closePath();
+      ctx.fillStyle = isLightColor(col) ? '#d97706' : '#ffd400';
+      ctx.shadowColor = 'rgba(0,0,0,0.55)';
       ctx.shadowBlur = 4;
-      ctx.fillText('👑', cx, cy + 1);
+      ctx.fill();
+      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = isLightColor(col) ? '#78350f' : '#ffffffcc';
+      ctx.stroke();
+      ctx.restore();
     }
     ctx.restore();
   }
@@ -1082,7 +1351,7 @@
   function renderLoop(ts) {
     const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
     lastTs = ts;
-    const S = 80; // 640 / 8
+    const S = 80;
     const flipped = (mode === 'online' && myOnlineSide === -1);
     const c1 = getP1Color(), c2 = getP2Color();
     const similarCols = colorDist(c1, c2) < 75;
@@ -1090,7 +1359,6 @@
 
     ctx.clearRect(0, 0, 640, 640);
 
-    // Draw 8x8 board
     for (let vr = 0; vr < 8; vr++) {
       for (let vc = 0; vc < 8; vc++) {
         const r = flipped ? 7 - vr : vr;
@@ -1105,7 +1373,6 @@
       }
     }
 
-    // Highlight movable pieces & selected destinations
     const canAct = !gameOver && !aiThinking && (mode === 'ai' ? turn === 1 : (!isSpectating && turn === myOnlineSide && legalMoves.length > 0));
     if (canAct) {
       const pulse = 0.55 + 0.45 * Math.sin(ts * 0.007);
@@ -1139,7 +1406,6 @@
       }
     }
 
-    // Draw pieces
     if (board.length === 8) {
       for (let r = 0; r < 8; r++) {
         for (let c = 0; c < 8; c++) {
@@ -1154,7 +1420,6 @@
       }
     }
 
-    // Particles
     for (let i = fx.length - 1; i >= 0; i--) {
       const p = fx[i];
       p.x += p.vx * dt; p.y += p.vy * dt;
@@ -1174,7 +1439,6 @@
   }
   requestAnimationFrame(renderLoop);
 
-  // Canvas click / tap
   cv.addEventListener('pointerdown', e => {
     e.preventDefault();
     if (gameOver || aiThinking) return;
@@ -1191,18 +1455,15 @@
     const r = flipped ? 7 - vr : vr;
     const c = flipped ? 7 - vc : vc;
 
-    // Clicking a destination square for currently selected piece?
     if (sel) {
       const mv = legalMoves.find(m => m.fr === sel.r && m.fc === sel.c && m.tr === r && m.tc === c);
       if (mv) { executeStepMove(mv); return; }
     }
-    // Selecting one of our movable pieces?
     if (chainPos) {
       if (r === chainPos.r && c === chainPos.c) sel = { r, c };
       return;
     }
-    const hasMoves = legalMoves.some(m => m.fr === r && m.fc === c);
-    if (hasMoves) {
+    if (legalMoves.some(m => m.fr === r && m.fc === c)) {
       sel = { r, c };
       tone(340, 0.04, 'sine', 0.07);
     } else {
@@ -1215,9 +1476,11 @@
   // =========================================================================
   function showScreen(which) {
     document.getElementById('menu').classList.toggle('hide', which !== 'menu');
+    document.getElementById('room-screen').classList.toggle('hide', which !== 'room');
     document.getElementById('game').classList.toggle('hide', which !== 'game');
     if (which === 'menu') {
       document.getElementById('banner').classList.add('hide');
+      document.getElementById('left-modal').classList.add('hide');
       renderRoomsList();
     }
   }
@@ -1239,14 +1502,21 @@
     document.getElementById('btn-undo').classList.toggle('hide', mode !== 'ai');
     document.getElementById('btn-restart').classList.toggle('hide', mode !== 'ai');
     document.getElementById('btn-resign').classList.toggle('hide', mode !== 'online' || isSpectating || gameOver);
+    const codePill = document.getElementById('hud-code-pill');
+    if (mode === 'online' && rm && rm.code) {
+      codePill.textContent = 'CODE: ' + rm.code;
+      codePill.classList.remove('hide');
+    } else {
+      codePill.classList.add('hide');
+    }
 
     const stEl = document.getElementById('status-line');
     if (gameOver) {
       stEl.textContent = 'Match finished!';
       stEl.style.color = '#ffd400';
     } else if (mode === 'online') {
-      if (!rm || rm.status === 'waiting') {
-        stEl.textContent = '⏳ Waiting for an UltimateGames player to join your match...';
+      if (!rm || rm.status !== 'playing') {
+        stEl.textContent = '⏳ Waiting in room...';
         stEl.style.color = '#ffd400';
       } else if (isSpectating) {
         stEl.textContent = `👁 Spectating · ${turn === 1 ? rm.p1Name : rm.p2Name}'s turn`;
@@ -1277,7 +1547,6 @@
     function renderSw() {
       const cur = getVal().toLowerCase();
       prev.style.background = cur;
-      prev.style.color = isLightColor(cur) ? '#b45309' : '#ffd400';
       wrap.innerHTML = PRESETS.map(c =>
         `<button class="sw${c.toLowerCase() === cur ? ' on' : ''}" style="background:${c};color:${c}" data-c="${c}" type="button" title="${c}"></button>`
       ).join('') + `<input class="col-pick" type="color" value="${cur}" title="Pick any custom color">`;
@@ -1294,6 +1563,19 @@
   buildSwatches('sw-p1', 'prev-p1', () => colP1, v => { colP1 = v; });
   buildSwatches('sw-p2', 'prev-p2', () => colP2, v => { colP2 = v; });
   buildSwatches('sw-on', 'prev-on', () => colOnline, v => { colOnline = v; });
+  buildSwatches('sw-rm', 'prev-rm', () => colOnline, v => {
+    colOnline = v;
+    const rm = onlineRooms.find(x => x.id === activeRoomId);
+    if (rm && rm.status === 'lobby' && window.UGOnline) {
+      const patch = myOnlineSide === 1 ? { p1Col: v } : (myOnlineSide === -1 ? { p2Col: v } : null);
+      if (patch) {
+        const next = Object.assign({}, rm, patch, { updatedAt: Date.now() });
+        onlineRooms = onlineRooms.map(x => x.id === rm.id ? next : x);
+        window.UGOnline.set('rooms', rm.id, next);
+        renderRoomScreen(next);
+      }
+    }
+  });
 
   document.querySelectorAll('#diff-row .diff-btn').forEach(btn => {
     btn.classList.toggle('on', btn.dataset.d === aiDiff);
@@ -1318,30 +1600,44 @@
     renderRoomsList();
   };
 
-  document.getElementById('btn-start-ai').onclick = () => {
-    clearAiSave();
-    startAiGame(null);
+  document.getElementById('vis-pub').onclick = () => {
+    createPrivate = false;
+    document.getElementById('vis-pub').classList.add('on');
+    document.getElementById('vis-priv').classList.remove('on');
   };
+  document.getElementById('vis-priv').onclick = () => {
+    createPrivate = true;
+    document.getElementById('vis-priv').classList.add('on');
+    document.getElementById('vis-pub').classList.remove('on');
+  };
+
+  document.getElementById('btn-start-ai').onclick = () => { clearAiSave(); startAiGame(null); };
   document.getElementById('btn-create-room').onclick = () => createOnlineRoom();
+  document.getElementById('btn-join-code').onclick = () => joinByCode();
+  document.getElementById('join-code-in').addEventListener('keydown', e => { if (e.key === 'Enter') joinByCode(); });
+  document.getElementById('btn-rm-start').onclick = () => hostStartOnlineMatch();
+  document.getElementById('btn-copy-code').onclick = () => {
+    const code = document.getElementById('rm-code-txt').textContent || '';
+    try { navigator.clipboard.writeText(code); } catch (_) {}
+    const b = document.getElementById('btn-copy-code');
+    b.textContent = '✓ COPIED!';
+    setTimeout(() => { b.textContent = '📋 COPY CODE'; }, 1400);
+  };
+  document.getElementById('btn-room-leave').onclick = () => {
+    leaveCurrentOnlineRoom();
+    showScreen('menu');
+  };
   document.getElementById('btn-menu').onclick = () => {
     clearTimeout(aiTimer);
     aiThinking = false;
-    if (mode === 'online' && activeRoomId) {
-      const rm = onlineRooms.find(x => x.id === activeRoomId);
-      if (rm && rm.status === 'waiting' && rm.p1Uid === me.uid && window.UGOnline) {
-        window.UGOnline.del('rooms', activeRoomId);
-      }
-      activeRoomId = '';
-    }
+    leaveCurrentOnlineRoom();
     showScreen('menu');
   };
   document.getElementById('btn-restart').onclick = () => { clearAiSave(); startAiGame(null); };
   document.getElementById('btn-undo').onclick = () => {
     if (mode !== 'ai' || aiThinking || !history.length) return;
     const prev = history.pop();
-    board = prev.board;
-    turn = prev.turn;
-    lastMove = prev.lastMove;
+    board = prev.board; turn = prev.turn; lastMove = prev.lastMove;
     sel = null; chainPos = null; gameOver = false; winner = 0;
     document.getElementById('banner').classList.add('hide');
     legalMoves = getInteractiveMoves(board, turn, null);
@@ -1368,8 +1664,16 @@
     activeRoomId = '';
     showScreen('menu');
   };
+  document.getElementById('btn-cont-bot').onclick = () => continueOnlineVsNormalBot();
+  document.getElementById('btn-left-menu').onclick = () => {
+    document.getElementById('left-modal').classList.add('hide');
+    activeRoomId = '';
+    showScreen('menu');
+  };
 
-  // Connect to UltimateGames Online Bridge if running inside play-user-game.html
+  window.addEventListener('pagehide', () => leaveCurrentOnlineRoom());
+  window.addEventListener('beforeunload', () => leaveCurrentOnlineRoom());
+
   if (window.UGOnline) {
     window.UGOnline.onMe(info => {
       if (info && info.uid) me = info;
@@ -1381,6 +1685,11 @@
       if (mode === 'online' && activeRoomId) {
         const rm = onlineRooms.find(x => x.id === activeRoomId);
         if (rm) syncFromRoom(rm);
+        else {
+          // Host cancelled lobby
+          activeRoomId = '';
+          showScreen('menu');
+        }
       }
     });
   } else {
@@ -1388,9 +1697,8 @@
     document.getElementById('on-status').style.color = '#ffd400';
   }
 
-  // Expose lightweight test/debug hook
   window.CheckersGame = {
-    getState: () => ({ mode, aiDiff, colP1, colP2, colOnline, turn, gameOver, winner, activeRoomId, rooms: onlineRooms.length, pieces: board.length === 8 ? countPieces(board) : null }),
+    getState: () => ({ mode, aiDiff, colP1, colP2, colOnline, createPrivate, turn, gameOver, winner, activeRoomId, rooms: onlineRooms.length, pieces: board.length === 8 ? countPieces(board) : null }),
     chooseAiMove
   };
 })();
