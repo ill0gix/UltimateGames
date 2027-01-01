@@ -960,9 +960,9 @@
 </div>
 
 <script src="./vendor/peerjs.min.js"></script>
-<script src="./orb-wars-net.js?v=20270101l"></script>
-<script src="./ug-account.js?v=20270101l"></script>
-<script src="./beatbash-songs.js?v=20270101l"></script>
+<script src="./orb-wars-net.js?v=20270101m"></script>
+<script src="./ug-account.js?v=20270101m"></script>
+<script src="./beatbash-songs.js?v=20270101m"></script>
 <script>
 (() => {
   'use strict';
@@ -1068,7 +1068,7 @@
       diff: 'SPECIAL',
       stars: 4,
       col: '#b84dff',
-      src: './audio/beatbash/lv6_verity.mp3?v=20270101l',
+      src: './audio/beatbash/lv6_verity.mp3?v=20270101m',
       bpm: 126.0,
       offset: 0.37,
       dur: 120.87,
@@ -1771,6 +1771,7 @@
   let runUsedBot = false;
   let runUsedPractice = false;
   let botCur = { x: VW / 2, y: VH / 2, down: false, clickAnim: 0 };
+  let botHuman = { noteRef: null, sx: VW / 2, sy: VH / 2, startT: 0, ox: 0, oy: 0, aimX: 0, aimY: 0, arc: 0, overAmt: 0, speedBias: 1, clickBias: 0, spinDir: 1, spinR: 78, spinCx: VW / 2, spinCy: VH / 2, spinPhase: 0, spinning: false };
 
   function resize() {
     DPR = Math.min(2, window.devicePixelRatio || 1);
@@ -2450,6 +2451,7 @@
     runUsedBot = botMode;
     runUsedPractice = practiceMode;
     botCur = { x: VW / 2, y: VH / 2, down: false, clickAnim: 0 };
+    botHuman = { noteRef: null, sx: VW / 2, sy: VH / 2, startT: 0, ox: 0, oy: 0, aimX: 0, aimY: 0, arc: 0, overAmt: 0, speedBias: 1, clickBias: 0, spinDir: Math.random() < 0.5 ? 1 : -1, spinR: 75, spinCx: VW / 2, spinCy: VH / 2, spinPhase: Math.random() * 6.28, spinning: false };
     songTime = 0;
     useFallbackClock = false;
 
@@ -4892,9 +4894,18 @@
       beatPulse = Math.pow(Math.max(0, 1 - (ph - Math.floor(ph)) * 3), 2) * 0.65;
     }
 
-    // In-game Bot Cursor AI (controls an in-game circle cursor — dynamically speeds up on sliders & ALWAYS clears 100%!)
+    // In-game Bot Cursor AI (AUTOTEST = crisp direct; Optimal Mode idk = human-like spins, micro-wobble, variable speed & overshoots while ALWAYS getting 100%!)
     if (botMode) {
       botCur.clickAnim = Math.max(0, botCur.clickAnim - dt * 5.5);
+      const isHumanOpt = (botKind === 'optimal');
+      const clampCur = (x, y) => ({
+        x: Math.max(26, Math.min(VW - 26, x)),
+        y: Math.max(26, Math.min(VH - 26, y))
+      });
+      const handWobble = (t, amp) => ({
+        x: (Math.sin(t * 11.3 + 0.7) * 0.55 + Math.cos(t * 19.7 + 2.1) * 0.45) * amp,
+        y: (Math.cos(t * 13.1 + 1.4) * 0.55 + Math.sin(t * 17.9 + 0.3) * 0.45) * amp
+      });
 
       const findNextPending = () => {
         for (let i = 0; i < notes.length; i++) {
@@ -4905,11 +4916,14 @@
 
       const finishBotSlider = (n) => {
         const endPt = bezPt(n, 1);
-        botCur.x = endPt.x; botCur.y = endPt.y;
+        const off = isHumanOpt ? handWobble(songTime + 0.5, 6) : { x: 0, y: 0 };
+        const cc = clampCur(endPt.x + off.x, endPt.y + off.y);
+        botCur.x = cc.x; botCur.y = cc.y;
         botCur.down = false;
         n.progress = 1;
         pushTrail(botCur.x, botCur.y);
         activeDragNote = null;
+        botHuman.noteRef = null;
         registerHit(n, 'perfect');
       };
 
@@ -4920,9 +4934,15 @@
         const startT = n._botStartT != null ? n._botStartT : n.hitTime;
         const botDur = Math.max(0.04, n._botDur || n.dur * 0.7);
         const needFinishNow = upcoming && (upcoming.hitTime - songTime <= 0.045);
-        const frac = needFinishNow ? 1 : Math.max(0, Math.min(1, (songTime - startT) / botDur));
+        let frac = needFinishNow ? 1 : Math.max(0, Math.min(1, (songTime - startT) / botDur));
+        // Slight human speed variation along sliders (tiny accelerate/decelerate curve)
+        if (isHumanOpt && !needFinishNow && frac > 0 && frac < 1) {
+          frac = Math.max(0, Math.min(1, frac + Math.sin(frac * Math.PI * 2) * 0.035));
+        }
         const bp = bezPt(n, frac);
-        botCur.x = bp.x; botCur.y = bp.y; botCur.down = true;
+        const wob = isHumanOpt ? handWobble(songTime, 7.5 * Math.sin(frac * Math.PI)) : { x: 0, y: 0 };
+        const cc = clampCur(bp.x + wob.x, bp.y + wob.y);
+        botCur.x = cc.x; botCur.y = cc.y; botCur.down = true;
         n.progress = frac;
         pushTrail(botCur.x, botCur.y);
         if (Math.floor(frac * 5) > n.lastTick) {
@@ -4941,11 +4961,51 @@
       let safety = 0;
       while (!activeDragNote && safety++ < 16) {
         const next = findNextPending();
-        if (!next) { botCur.down = false; break; }
+        if (!next) {
+          botCur.down = false;
+          // Outro spin to the beat after final note!
+          if (isHumanOpt) {
+            const bpm = (curLv && curLv.bpm) || 120;
+            const ang = songTime * (bpm / 60) * Math.PI * 1.15 * botHuman.spinDir + botHuman.spinPhase;
+            const r = 68 + Math.sin(songTime * 2.3) * 16;
+            const tx = VW * 0.5 + Math.cos(ang) * r;
+            const ty = VH * 0.5 + Math.sin(ang) * r;
+            botCur.x += (tx - botCur.x) * Math.min(1, dt * 8);
+            botCur.y += (ty - botCur.y) * Math.min(1, dt * 8);
+            pushTrail(botCur.x, botCur.y);
+          }
+          break;
+        }
+
+        // Plan a unique human movement profile for each upcoming note
+        if (isHumanOpt && botHuman.noteRef !== next) {
+          botHuman.noteRef = next;
+          botHuman.sx = botCur.x;
+          botHuman.sy = botCur.y;
+          botHuman.startT = songTime;
+          const aimAng = Math.random() * Math.PI * 2;
+          const aimDist = Math.random() * Math.min(16, (curLv ? curLv.radius : 46) * 0.36);
+          botHuman.aimX = Math.cos(aimAng) * aimDist;
+          botHuman.aimY = Math.sin(aimAng) * aimDist;
+          botHuman.arc = (Math.random() - 0.5) * 90; // curved wrist-flick arc
+          // ~38% chance to overshoot past the note and pull back!
+          const distToNext = Math.hypot(next.x - botCur.x, next.y - botCur.y);
+          const willOver = (next.hitTime - songTime > 0.28) && distToNext > 75 && Math.random() < 0.38;
+          botHuman.overAmt = willOver ? (26 + Math.random() * 44) : 0;
+          botHuman.speedBias = 0.62 + Math.random() * 0.88; // variable human speed (slow glide vs snappy flick)
+          botHuman.clickBias = (Math.random() - 0.45) * 0.044; // subtle human timing variance, still 100% perfect
+          botHuman.spinning = false;
+        }
+
+        const hitTrig = isHumanOpt ? (0.022 + botHuman.clickBias) : 0.022;
         const timeLeft = next.hitTime - songTime;
-        if (timeLeft <= 0.022) {
-          botCur.x = next.x; botCur.y = next.y; botCur.clickAnim = 1;
+        if (timeLeft <= hitTrig) {
+          const hitX = next.x + (isHumanOpt ? botHuman.aimX : 0);
+          const hitY = next.y + (isHumanOpt ? botHuman.aimY : 0);
+          const cc = clampCur(hitX, hitY);
+          botCur.x = cc.x; botCur.y = cc.y; botCur.clickAnim = 1;
           pushTrail(botCur.x, botCur.y);
+          botHuman.noteRef = null;
           if (next.type === 'circle') {
             botCur.down = false;
             registerHit(next, 'perfect');
@@ -4955,9 +5015,10 @@
             for (let j = 0; j < notes.length; j++) {
               if (notes[j] !== next && notes[j].state === 'pending') { after = notes[j]; break; }
             }
-            const maxSafeDur = after ? Math.max(0.05, (after.hitTime - songTime) * 0.62) : (next.dur * 0.72);
+            const humanFactor = isHumanOpt ? (0.68 + Math.random() * 0.16) : 0.72;
+            const maxSafeDur = after ? Math.max(0.05, (after.hitTime - songTime) * 0.62) : (next.dur * humanFactor);
             next._botStartT = songTime;
-            next._botDur = Math.max(0.05, Math.min(next.dur * 0.72, maxSafeDur));
+            next._botDur = Math.max(0.05, Math.min(next.dur * humanFactor, maxSafeDur));
             next.state = 'dragging';
             next.pointerId = 'bot';
             next.progress = 0;
@@ -4974,7 +5035,78 @@
           }
         } else {
           botCur.down = false;
-          if (timeLeft < 1.35) {
+          if (isHumanOpt) {
+            const tx = next.x + botHuman.aimX;
+            const ty = next.y + botHuman.aimY;
+            const bpm = (curLv && curLv.bpm) || 120;
+            const beatHz = bpm / 60;
+
+            if (timeLeft > 0.72) {
+              // Downtime / break: do rhythmic spin moves to the beat like a real player!
+              if (!botHuman.spinning) {
+                botHuman.spinning = true;
+                botHuman.spinDir = Math.random() < 0.5 ? 1 : -1;
+                botHuman.spinR = 56 + Math.random() * 58;
+                botHuman.spinCx = VW * 0.5 + (tx - VW * 0.5) * 0.35;
+                botHuman.spinCy = VH * 0.5 + (ty - VH * 0.5) * 0.35;
+                botHuman.spinPhase = Math.atan2(botCur.y - botHuman.spinCy, botCur.x - botHuman.spinCx) - songTime * beatHz * Math.PI * 1.2 * botHuman.spinDir;
+              }
+              const spinAng = songTime * beatHz * Math.PI * 1.2 * botHuman.spinDir + botHuman.spinPhase;
+              const rMod = botHuman.spinR * (0.88 + 0.16 * Math.sin(songTime * beatHz * Math.PI));
+              const wob = handWobble(songTime, 4.5);
+              const goalX = botHuman.spinCx + Math.cos(spinAng) * rMod + wob.x;
+              const goalY = botHuman.spinCy + Math.sin(spinAng) * rMod + wob.y;
+              const follow = Math.min(1, dt * 11);
+              const cc = clampCur(botCur.x + (goalX - botCur.x) * follow, botCur.y + (goalY - botCur.y) * follow);
+              botCur.x = cc.x; botCur.y = cc.y;
+              // Keep updating start pos so the exit from the spin into the note is butter-smooth
+              botHuman.sx = botCur.x;
+              botHuman.sy = botCur.y;
+              botHuman.startT = songTime;
+              pushTrail(botCur.x, botCur.y);
+            } else {
+              // Active approach to the note: variable speed, curved wrist arc, optional overshoot & pull-back + micro hand movement!
+              botHuman.spinning = false;
+              const span = Math.max(0.06, next.hitTime - botHuman.startT);
+              const rawU = Math.max(0, Math.min(1, (songTime - botHuman.startT) / span));
+              // Variable speed curve (some moves flick early, some accelerate late)
+              const shapedU = Math.pow(rawU, botHuman.speedBias);
+              const smoothU = shapedU * shapedU * (3 - 2 * shapedU);
+
+              const dx = tx - botHuman.sx, dy = ty - botHuman.sy;
+              const dist = Math.hypot(dx, dy) || 1;
+              const ux = dx / dist, uy = dy / dist;
+              const px = -uy, py = ux; // perpendicular vector for wrist-flick arc
+
+              // Curved arc peaks mid-flight and settles to 0 right at the note
+              const arcOff = Math.sin(smoothU * Math.PI) * botHuman.arc * Math.min(1, dist / 260);
+              // Overshoot: visibly zips past the note around 74% progress, then pulls back cleanly onto it!
+              let travelU = smoothU;
+              let overOff = 0;
+              if (botHuman.overAmt > 0) {
+                const peak = 0.74;
+                if (rawU < peak) {
+                  const p1 = Math.pow(rawU / peak, botHuman.speedBias);
+                  travelU = p1 * p1 * (3 - 2 * p1);
+                  overOff = Math.pow(travelU, 1.4) * botHuman.overAmt;
+                } else {
+                  const p2 = (rawU - peak) / (1 - peak);
+                  const back = p2 * p2 * (3 - 2 * p2);
+                  travelU = 1;
+                  overOff = (1 - back) * botHuman.overAmt;
+                }
+              }
+              // Micro hand wobble fades gently right before impact so click looks natural
+              const wob = handWobble(songTime, 5.5 * (1 - rawU * 0.55));
+              const goalX = botHuman.sx + dx * travelU + px * arcOff + ux * overOff + wob.x;
+              const goalY = botHuman.sy + dy * travelU + py * arcOff + uy * overOff + wob.y;
+
+              const snapK = Math.min(1, dt * (18 + (1 - Math.min(1, timeLeft)) * 22));
+              const cc = clampCur(botCur.x + (goalX - botCur.x) * snapK, botCur.y + (goalY - botCur.y) * snapK);
+              botCur.x = cc.x; botCur.y = cc.y;
+              pushTrail(botCur.x, botCur.y);
+            }
+          } else if (timeLeft < 1.35) {
             const k = Math.min(1, dt / Math.max(0.03, timeLeft * 0.38));
             botCur.x += (next.x - botCur.x) * k;
             botCur.y += (next.y - botCur.y) * k;
