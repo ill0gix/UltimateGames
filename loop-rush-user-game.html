@@ -1,0 +1,1435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LoopRush — Evolving Circular Rhythm Platformer</title>
+  <style>
+    :root {
+      --bg: #080b14;
+      --panel: rgba(15, 22, 38, 0.88);
+      --border: rgba(255, 255, 255, 0.14);
+      --text: #eef3ff;
+      --muted: #98a6c7;
+      --spike: #fb7185;
+      --player: #facc15;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: radial-gradient(circle at 50% 35%, #131b33 0%, var(--bg) 72%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .hud {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      z-index: 10;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .pill {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      padding: 8px 13px;
+      border-radius: 999px;
+      font-size: 13px;
+      letter-spacing: 0.03em;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pill strong { color: var(--player); font-variant-numeric: tabular-nums; }
+
+    button {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 8px 13px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.12s ease, background 0.15s ease;
+    }
+
+    button:hover { transform: translateY(-1px); border-color: rgba(255,255,255,0.35); }
+    button:active { transform: translateY(0); }
+    button.active-bot {
+      background: linear-gradient(135deg, #10b981, #06b6d4);
+      color: #041019;
+      border-color: transparent;
+      font-weight: 700;
+    }
+
+    canvas {
+      display: block;
+      max-width: 96vw;
+      max-height: 82vh;
+      border-radius: 20px;
+      box-shadow: 0 24px 80px rgba(0,0,0,0.65);
+    }
+
+    .banner {
+      position: fixed;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: rgba(20, 28, 52, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 999px;
+      padding: 8px 20px;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      z-index: 15;
+      white-space: nowrap;
+    }
+
+    .banner.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    #overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(6, 9, 18, 0.78);
+      z-index: 50;
+    }
+
+    #overlay.is-hidden {
+      display: none !important;
+    }
+
+    .card {
+      background: #10182b;
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 32px 36px;
+      width: min(460px, 90vw);
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.55);
+    }
+
+    .card h1 { font-size: 28px; margin-bottom: 8px; letter-spacing: -0.02em; }
+    .card p { color: var(--muted); font-size: 14px; line-height: 1.55; margin-bottom: 20px; }
+
+    .legend {
+      display: flex;
+      justify-content: center;
+      gap: 18px;
+      margin-bottom: 22px;
+      font-size: 12.5px;
+      flex-wrap: wrap;
+    }
+
+    .legend span { display: flex; align-items: center; gap: 6px; }
+    .dot { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+    .dot.spike { background: var(--spike); clip-path: polygon(50% 0%, 0% 100%, 100% 100%); }
+    .dot.player { background: var(--player); border-radius: 50%; }
+    .dot.orb { background: #34d399; border-radius: 50%; }
+
+    .primary-btn {
+      width: 100%;
+      padding: 14px 18px;
+      font-size: 15px;
+      font-weight: 700;
+      background: linear-gradient(135deg, #6366f1, #a855f7);
+      border: none;
+    }
+
+    .controls-hint {
+      position: fixed;
+      bottom: 14px;
+      color: var(--muted);
+      font-size: 12px;
+      letter-spacing: 0.03em;
+    }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <div class="pill">Era <strong id="eraEl">1</strong></div>
+    <div class="pill">Shape <strong id="shapeEl">Circle</strong></div>
+    <div class="pill">Loop <strong id="loopEl">1</strong></div>
+    <div class="pill">Speed <strong id="spdEl">1.00x</strong></div>
+    <div class="pill">Score <strong id="scoreEl">0</strong></div>
+    <div class="pill">Window <strong id="winEl">--</strong></div>
+    <button id="botBtn" type="button">Auto Bot: OFF</button>
+    <button id="audioBtn" type="button">Mute Beat</button>
+    <button id="regenBtn" type="button">New Era</button>
+  </div>
+
+  <div class="banner" id="banner">ERA SHIFT</div>
+
+  <canvas id="game" width="860" height="860"></canvas>
+
+  <div id="overlay">
+    <div class="card">
+      <h1 id="overlayTitle">LOOPRUSH EVOLVED</h1>
+      <p id="overlayText">
+        Every <strong>3 loops</strong> shifts into a new <strong>Era</strong>: a brand-new track shape, fresh spikes, moving hazards, boost orbs, phase gates, and a completely different beat.
+      </p>
+      <div class="legend">
+        <span><i class="dot player"></i> You</span>
+        <span><i class="dot spike"></i> Spike</span>
+        <span><i class="dot orb"></i> Green Orb (Tap!)</span>
+      </div>
+      <button class="primary-btn" id="startBtn" type="button">Start &amp; Enable Beat</button>
+    </div>
+  </div>
+
+  <div class="controls-hint">
+    Space / W / Up / Click: Jump &amp; Tap Green Orbs &nbsp;•&nbsp; A/D or Left/Right: Fine-tune &nbsp;•&nbsp; B: Auto Bot &nbsp;•&nbsp; R: Restart
+  </div>
+
+  <script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+
+    const eraEl = document.getElementById('eraEl');
+    const shapeEl = document.getElementById('shapeEl');
+    const loopEl = document.getElementById('loopEl');
+    const spdEl = document.getElementById('spdEl');
+    const scoreEl = document.getElementById('scoreEl');
+    const winEl = document.getElementById('winEl');
+    const banner = document.getElementById('banner');
+    const overlay = document.getElementById('overlay');
+    const overlayTitle = document.getElementById('overlayTitle');
+    const overlayText = document.getElementById('overlayText');
+    const startBtn = document.getElementById('startBtn');
+    const botBtn = document.getElementById('botBtn');
+    const audioBtn = document.getElementById('audioBtn');
+    const regenBtn = document.getElementById('regenBtn');
+
+    const CX = canvas.width / 2;
+    const CY = canvas.height / 2;
+    const BASE_R = 290;
+    const TWO_PI = Math.PI * 2;
+    const START_ANGLE = -Math.PI / 2;
+    const SPAWN_CLEAR_ARC = 1.25;
+
+    const JUMP_SPEED = 245;
+    const ORB_BOOST_SPEED = JUMP_SPEED * 1.32;
+    const GRAVITY = 640;
+    const PLAYER_RADIUS = 13;
+    const SPIKE_CLEARANCE = 36;
+    const GATE_CLEARANCE = 38;
+    const BASE_ANGULAR_SPEED = 1.28;
+    const STEER_DELTA = 0.45;
+    const ORB_HIT_ARC = 0.24;
+    const ORB_HIT_Y = 38;
+
+    function normAngle(a) {
+      let r = (a + Math.PI) % TWO_PI;
+      if (r < 0) r += TWO_PI;
+      return r - Math.PI;
+    }
+
+    function angleDiff(a, b) {
+      return Math.abs(normAngle(a - b));
+    }
+
+    function forwardDelta(fromAngle, toAngle) {
+      return (toAngle - fromAngle + TWO_PI) % TWO_PI;
+    }
+
+    const SHAPES = [
+      { id: 'circle', name: 'Circle', lobes: 0, amp: 0 },
+      { id: 'clover', name: 'Clover', lobes: 4, amp: 38 },
+      { id: 'star', name: 'Starburst', lobes: 6, amp: 42 },
+      { id: 'oval', name: 'Ellipsoid', lobes: 2, amp: 58 },
+      { id: 'trilobe', name: 'Tri-Wave', lobes: 3, amp: 46 },
+    ];
+
+    const MUSIC_THEMES = [
+      { name: 'Synth Kick', bpm: 114, scale: [130.81, 155.56, 174.61, 196.00, 233.08], wave: 'sawtooth', accent: '#a855f7' },
+      { name: 'Acid Arp', bpm: 126, scale: [146.83, 174.61, 220.00, 261.63, 293.66], wave: 'square', accent: '#14b8a6' },
+      { name: 'Dub Pulse', bpm: 106, scale: [110.00, 130.81, 146.83, 164.81, 196.00], wave: 'triangle', accent: '#f97316' },
+      { name: 'Hyper Break', bpm: 136, scale: [164.81, 196.00, 246.94, 293.66, 329.63], wave: 'sawtooth', accent: '#ec4899' },
+    ];
+
+    // Smooth, balanced speed ramp: +0.045x per loop (1.00x -> 1.14x -> 1.27x -> ... -> 2.25x cap)
+    function speedForLoop(loopCount) {
+      return Math.min(2.25, 1 + (loopCount - 1) * 0.045);
+    }
+
+    function spikeAngleAt(sp, t) {
+      if (!sp.moving) return sp.baseAngle;
+      const offset = Math.sin(t * sp.moveSpeed + sp.phase) * sp.moveAmp;
+      const candidate = normAngle(sp.baseAngle + offset);
+      if (sp.protectSpawn) {
+        const relFromStart = (candidate - START_ANGLE + TWO_PI) % TWO_PI;
+        return relFromStart < SPAWN_CLEAR_ARC * 0.8 ? sp.baseAngle : candidate;
+      }
+      return candidate;
+    }
+
+    function isGateSolidAt(gate, t) {
+      const phase = ((t / gate.cycle) + gate.offset) % 1;
+      return phase < 0.50;
+    }
+
+    function isCollisionAt(era, angle, radialOffset, t) {
+      for (let i = 0; i < era.gates.length; i++) {
+        const gate = era.gates[i];
+        if (isGateSolidAt(gate, t) && angleDiff(angle, gate.angle) < 0.095 && radialOffset < GATE_CLEARANCE) {
+          return 'PHASE GATE!';
+        }
+      }
+      if (radialOffset < SPIKE_CLEARANCE) {
+        for (let i = 0; i < era.spikes.length; i++) {
+          const sp = era.spikes[i];
+          const spAng = spikeAngleAt(sp, t);
+          const hitArc = sp.width * (radialOffset < 14 ? 0.50 : 0.23);
+          if (angleDiff(angle, spAng) < hitArc) {
+            return 'SPIKED!';
+          }
+        }
+      }
+      return '';
+    }
+
+    function findOverlappingOrb(era, angle, radialOffset, usedMask) {
+      for (let i = 0; i < era.orbs.length; i++) {
+        if (usedMask ? (usedMask & (1 << i)) : era.orbs[i].collected) continue;
+        const orb = era.orbs[i];
+        if (angleDiff(angle, orb.angle) < ORB_HIT_ARC && Math.abs(radialOffset - orb.height) < ORB_HIT_Y) {
+          return i;
+        }
+      }
+      return -1;
+    }
+
+    // Physics-exact lookahead AI: only uses normal player inputs (jump / tap orb / A-D fine-tune)
+    function chooseBotAction(era, angle, radialOffset, radialVel, grounded, coyoteTimer, t, baseAngSpd, usedMask) {
+      const canJump = grounded || coyoteTimer > 0;
+      const orbIdx = findOverlappingOrb(era, angle, radialOffset, usedMask);
+      const steers = [0, -1, 1];
+      const candidates = [];
+
+      // Always test doing nothing first (prefer clean minimal inputs when safe)
+      for (const st of steers) candidates.push({ action: 'none', steer: st, priority: st === 0 ? 0 : 1 });
+      if (canJump) {
+        for (const st of steers) candidates.push({ action: 'jump', steer: st, priority: st === 0 ? 2 : 3 });
+      }
+      if (orbIdx >= 0) {
+        for (const st of steers) candidates.push({ action: 'orb', steer: st, priority: st === 0 ? 2 : 3 });
+      }
+
+      const DT = 1 / 60;
+      const HORIZON = 78; // ~1.3s real-physics lookahead
+
+      function simTrajectory(initAction, initSteer, allowFollowUp) {
+        let a = angle;
+        let y = radialOffset;
+        let vy = radialVel;
+        let gr = grounded;
+        let coy = coyoteTimer;
+        let tt = t;
+        let mask = usedMask;
+        let steer = initSteer;
+
+        if (initAction === 'jump' && (gr || coy > 0)) {
+          vy = JUMP_SPEED;
+          gr = false;
+          coy = 0;
+        } else if (initAction === 'orb' && orbIdx >= 0) {
+          vy = ORB_BOOST_SPEED;
+          gr = false;
+          coy = 0;
+          mask |= (1 << orbIdx);
+        }
+
+        let survived = 0;
+        for (let step = 0; step < HORIZON; step++) {
+          const angSpd = Math.max(0.7, baseAngSpd + steer * STEER_DELTA);
+          a += angSpd * DT;
+          tt += DT;
+          vy -= GRAVITY * DT;
+          y += vy * DT;
+          if (y <= 0) {
+            y = 0;
+            vy = 0;
+            gr = true;
+            coy = 0.1;
+          } else {
+            gr = false;
+            coy = Math.max(0, coy - DT);
+          }
+
+          if (isCollisionAt(era, a, y, tt)) return survived;
+          survived++;
+
+          // Allow reactive follow-up jump or orb tap during lookahead so bot plans multi-jump & orb chains
+          if (allowFollowUp && step >= 3) {
+            const lookAng = a + baseAngSpd * 0.24;
+            const dangerAhead = !!isCollisionAt(era, lookAng, Math.max(0, y - 6), tt + 0.24)
+              || !!isCollisionAt(era, a + baseAngSpd * 0.14, 0, tt + 0.14);
+            if (dangerAhead) {
+              const oi = findOverlappingOrb(era, a, y, mask);
+              if (oi >= 0 && vy < 90) {
+                vy = ORB_BOOST_SPEED;
+                gr = false;
+                coy = 0;
+                mask |= (1 << oi);
+              } else if (gr || coy > 0) {
+                vy = JUMP_SPEED;
+                gr = false;
+                coy = 0;
+              }
+            }
+          }
+        }
+        return survived;
+      }
+
+      let best = candidates[0];
+      let bestScore = -1;
+      for (const c of candidates) {
+        const s = simTrajectory(c.action, c.steer, true);
+        // Prefer surviving full horizon; tie-break by lower priority (don't jump or steer unnecessarily)
+        const score = s * 100 - c.priority * 4;
+        if (score > bestScore) {
+          bestScore = score;
+          best = c;
+        }
+      }
+      return best;
+    }
+
+    // Verify a candidate era is 100% beatable with normal player physics by simulating a full loop
+    function verifyEraBeatable(era, loopCount) {
+      const baseAngSpd = BASE_ANGULAR_SPEED * speedForLoop(loopCount);
+      const DT = 1 / 60;
+      let a = START_ANGLE;
+      let y = 0;
+      let vy = 0;
+      let gr = true;
+      let coy = 0;
+      let tt = 0;
+      let mask = 0;
+      const targetAngle = START_ANGLE + TWO_PI + 0.35;
+
+      for (let step = 0; step < 960 && a < targetAngle; step++) {
+        const decision = chooseBotAction(era, a, y, vy, gr, coy, tt, baseAngSpd, mask);
+        if (decision.action === 'jump' && (gr || coy > 0)) {
+          vy = JUMP_SPEED;
+          gr = false;
+          coy = 0;
+        } else if (decision.action === 'orb') {
+          const oi = findOverlappingOrb(era, a, y, mask);
+          if (oi >= 0) {
+            vy = ORB_BOOST_SPEED;
+            gr = false;
+            coy = 0;
+            mask |= (1 << oi);
+          }
+        }
+        const angSpd = Math.max(0.7, baseAngSpd + decision.steer * STEER_DELTA);
+        a += angSpd * DT;
+        tt += DT;
+        vy -= GRAVITY * DT;
+        y += vy * DT;
+        if (y <= 0) {
+          y = 0;
+          vy = 0;
+          gr = true;
+          coy = 0.1;
+        } else {
+          gr = false;
+          coy = Math.max(0, coy - DT);
+        }
+        if (isCollisionAt(era, a, y, tt)) return false;
+      }
+      return a >= targetAngle;
+    }
+
+    function buildCandidateEra(eraIndex, loopCount, attempt) {
+      const shape = SHAPES[eraIndex % SHAPES.length];
+      const theme = MUSIC_THEMES[eraIndex % MUSIC_THEMES.length];
+      // Plan spacing around the fastest loop in this 3-loop Era so all 3 loops feel fair
+      const peakSpd = BASE_ANGULAR_SPEED * speedForLoop(loopCount + 2);
+      const jumpArc = peakSpd * ((2 * JUMP_SPEED) / GRAVITY);
+
+      // Gradual, balanced difficulty ramp across Eras 1 -> 12+
+      // Era 1: Easy warmup (single static spikes, big landing pads)
+      // Era 2: Introduces green orbs
+      // Era 3: Introduces 1 slow phase gate
+      // Era 4: Introduces gentle moving spikes
+      // Era 5+: Introduces double spikes & mandatory orb-tap gaps
+      // Era 8+: Extreme tight rhythms, triple-spike orb gaps, faster moving spikes & gates
+      const diff = Math.min(1, eraIndex / 10);
+      const minLandPad = Math.max(0.28, 0.80 - diff * 0.50) + attempt * 0.05;
+      const usableEnd = TWO_PI - 0.36;
+
+      const spikes = [];
+      const orbs = [];
+      const gates = [];
+
+      let cursor = SPAWN_CLEAR_ARC + (attempt % 3) * 0.07;
+      let idx = 0;
+      const maxHazards = Math.min(9, 3 + Math.floor(eraIndex * 0.75));
+      const maxGates = eraIndex < 2 ? 0 : (eraIndex < 5 ? 1 : (eraIndex < 8 ? 2 : 3));
+
+      while (cursor < usableEnd - 0.38 && idx < maxHazards) {
+        const roll = (eraIndex * 7 + idx * 13 + attempt * 5) % 10;
+        const canOrbGap = eraIndex >= 4 && (cursor + jumpArc * 0.92 < usableEnd - 0.35);
+        const canGate = eraIndex >= 2 && gates.length < maxGates && (idx % 3 === 1);
+
+        if (canOrbGap && roll >= Math.max(3, 8 - Math.floor(eraIndex / 2))) {
+          // Orb-Tap Gap: wide spike cluster with a mid-air green orb you tap to vault over
+          const clusterCount = eraIndex >= 7 ? 3 : 2;
+          const spW = 0.13;
+          const spStep = 0.16;
+          for (let k = 0; k < clusterCount; k++) {
+            const a = normAngle(START_ANGLE + cursor + k * spStep);
+            spikes.push({
+              baseAngle: a, angle: a, width: spW,
+              moving: false, moveAmp: 0, moveSpeed: 0, phase: 0,
+              protectSpawn: idx === 0 && k === 0
+            });
+          }
+          const orbRel = cursor + (clusterCount - 1) * spStep * 0.55;
+          orbs.push({ angle: normAngle(START_ANGLE + orbRel), height: 42, collected: false });
+          cursor += (clusterCount - 1) * spStep + Math.max(jumpArc * 0.72, 0.56) + minLandPad;
+        } else if (canGate) {
+          // Phase Gate: slow and readable at first, faster in high eras
+          gates.push({
+            angle: normAngle(START_ANGLE + cursor),
+            cycle: Math.max(2.2, 3.8 - (eraIndex - 2) * 0.16),
+            offset: (idx * 0.37) % 1,
+          });
+          if (eraIndex >= 5 && orbs.length < 4) {
+            orbs.push({ angle: normAngle(START_ANGLE + cursor - 0.18), height: 40, collected: false });
+          }
+          cursor += Math.max(jumpArc * 0.58, 0.52) + minLandPad;
+        } else {
+          // Single spike (Era 1-4) or tight double spike (Era 5+); moving spikes start gently at Era 4
+          const isDouble = eraIndex >= 4 && (roll % 3 === 0);
+          const moving = !isDouble && eraIndex >= 3 && (idx % 2 === 1);
+          const moveAmp = moving ? Math.min(0.15, 0.065 + (eraIndex - 3) * 0.014) : 0;
+          const moveSpeed = moving ? Math.min(2.8, 1.15 + (eraIndex - 3) * 0.20) : 0;
+          const a = normAngle(START_ANGLE + cursor);
+          spikes.push({
+            baseAngle: a, angle: a,
+            width: 0.125 + (eraIndex >= 6 ? 0.015 : 0),
+            moving,
+            moveAmp,
+            moveSpeed,
+            phase: idx * 1.3 + attempt,
+            protectSpawn: idx === 0
+          });
+          if (isDouble && cursor + 0.15 < usableEnd - 0.35) {
+            const a2 = normAngle(START_ANGLE + cursor + 0.15);
+            spikes.push({
+              baseAngle: a2, angle: a2, width: 0.125,
+              moving: false, moveAmp: 0, moveSpeed: 0, phase: 0, protectSpawn: false
+            });
+            cursor += 0.15;
+          }
+          // Optional green orbs starting at Era 2 (fun bonus boosts & orb-tap practice!)
+          if (eraIndex >= 1 && orbs.length < 3 && idx % 2 === 0 && cursor + 0.25 < usableEnd - 0.4) {
+            orbs.push({ angle: normAngle(START_ANGLE + cursor + 0.12), height: 42, collected: false });
+          }
+          cursor += Math.max(jumpArc * 0.56, 0.48) + minLandPad;
+        }
+        idx++;
+      }
+
+      return { index: eraIndex, shape, theme, spikes, orbs, gates };
+    }
+
+    function generateEra(eraIndex, loopCount = 1) {
+      for (let attempt = 0; attempt < 18; attempt++) {
+        const cand = buildCandidateEra(eraIndex, loopCount, attempt);
+        // Verify BOTH the start loop and the fastest loop (+2) of this Era are 100% beatable
+        if (verifyEraBeatable(cand, loopCount) && verifyEraBeatable(cand, loopCount + 2)) {
+          return cand;
+        }
+      }
+      // Guaranteed fallback: clean spaced spikes + orbs that always pass physics verification
+      const shape = SHAPES[eraIndex % SHAPES.length];
+      const theme = MUSIC_THEMES[eraIndex % MUSIC_THEMES.length];
+      const peakSpd = BASE_ANGULAR_SPEED * speedForLoop(loopCount + 2);
+      const step = Math.max(1.15, peakSpd * 0.78);
+      const spikes = [];
+      const orbs = [];
+      for (let rel = SPAWN_CLEAR_ARC; rel < TWO_PI - 0.55; rel += step) {
+        const a = normAngle(START_ANGLE + rel);
+        spikes.push({ baseAngle: a, angle: a, width: 0.13, moving: false, moveAmp: 0, moveSpeed: 0, phase: 0, protectSpawn: spikes.length === 0 });
+        if (eraIndex >= 1 && orbs.length < 3) orbs.push({ angle: normAngle(START_ANGLE + rel + 0.14), height: 42, collected: false });
+      }
+      return { index: eraIndex, shape, theme, spikes, orbs, gates: [] };
+    }
+
+    function radiusAtAngle(angle, era) {
+      const { lobes, amp } = era.shape;
+      if (!lobes) return BASE_R;
+      return BASE_R + Math.cos((angle - START_ANGLE) * lobes) * amp;
+    }
+
+    const state = {
+      running: false,
+      autoBot: false,
+      botSteer: 0,
+      loopCount: 1,
+      eraIndex: 0,
+      era: generateEra(0, 1),
+      score: 0,
+      angle: START_ANGLE,
+      prevAngle: START_ANGLE,
+      radialOffset: 0,
+      radialVel: 0,
+      grounded: true,
+      coyoteTimer: 0,
+      jumpBufferTimer: 0,
+      orbTapTimer: 0,
+      pulse: 0,
+      particles: [],
+      windowPopups: [],
+      lastWindowFrames: 0,
+      deadTimer: 0,
+      time: 0,
+    };
+
+    const keys = { left: false, right: false };
+
+    let audioCtx = null;
+    let muted = false;
+    let nextNoteTime = 0;
+    let stepIndex = 0;
+    let schedulerId = null;
+
+    function currentSpeedMultiplier() {
+      return speedForLoop(state.loopCount);
+    }
+
+    function currentBpm() {
+      return Math.min(185, state.era.theme.bpm * (1 + state.eraIndex * 0.03));
+    }
+
+    function initAudio() {
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        if (!audioCtx) audioCtx = new AudioContextClass();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        if (!schedulerId) {
+          nextNoteTime = audioCtx.currentTime + 0.05;
+          schedulerId = setInterval(scheduler, 25);
+        }
+      } catch (_) {}
+    }
+
+    function triggerKick(time, eraIdx) {
+      if (muted || !audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      const startFreq = eraIdx % 2 === 0 ? 150 : 185;
+      osc.frequency.setValueAtTime(startFreq, time);
+      osc.frequency.exponentialRampToValueAtTime(40, time + 0.14);
+      gain.gain.setValueAtTime(0.32, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + 0.18);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(time);
+      osc.stop(time + 0.19);
+    }
+
+    function triggerSnare(time, eraIdx) {
+      if (muted || !audioCtx) return;
+      const bufferSize = audioCtx.sampleRate * 0.09;
+      const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = buffer;
+
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = eraIdx % 2 === 0 ? 'highpass' : 'bandpass';
+      filter.frequency.value = eraIdx % 2 === 0 ? 1200 : 2100;
+
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.14, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + 0.09);
+      noise.connect(filter).connect(gain).connect(audioCtx.destination);
+      noise.start(time);
+    }
+
+    function triggerBassNote(time, theme, step) {
+      if (muted || !audioCtx) return;
+      const pattern = [0, 0, 2, 0, 3, 2, 4, 2];
+      const note = theme.scale[pattern[step % pattern.length]];
+      const osc = audioCtx.createOscillator();
+      const filter = audioCtx.createBiquadFilter();
+      const gain = audioCtx.createGain();
+
+      osc.type = theme.wave;
+      osc.frequency.setValueAtTime(note, time);
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(950, time);
+      filter.frequency.exponentialRampToValueAtTime(240, time + 0.14);
+
+      gain.gain.setValueAtTime(0.08, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + 0.16);
+      osc.connect(filter).connect(gain).connect(audioCtx.destination);
+      osc.start(time);
+      osc.stop(time + 0.17);
+    }
+
+    function triggerHat(time, accent) {
+      if (muted || !audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'square';
+      osc.frequency.value = accent ? 7200 : 5400;
+      gain.gain.setValueAtTime(accent ? 0.04 : 0.018, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + 0.035);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(time);
+      osc.stop(time + 0.04);
+    }
+
+    function triggerJumpSfx() {
+      if (muted || !audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(270, now);
+      osc.frequency.exponentialRampToValueAtTime(640, now + 0.12);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.14);
+    }
+
+    function triggerEraChime() {
+      if (muted || !audioCtx) return;
+      const now = audioCtx.currentTime;
+      [440, 554.37, 659.25, 880].forEach((freq, i) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.1, now + i * 0.06);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.06 + 0.25);
+        osc.connect(gain).connect(audioCtx.destination);
+        osc.start(now + i * 0.06);
+        osc.stop(now + i * 0.06 + 0.26);
+      });
+    }
+
+    function scheduler() {
+      if (!audioCtx || !state.running) return;
+      const sixteenth = (60 / currentBpm()) / 4;
+      while (nextNoteTime < audioCtx.currentTime + 0.1) {
+        const step = stepIndex % 16;
+        if (step % 4 === 0) {
+          triggerKick(nextNoteTime, state.eraIndex);
+          state.pulse = 1;
+        }
+        if (step % 8 === 4) triggerSnare(nextNoteTime, state.eraIndex);
+        if (step % 2 === 0) triggerBassNote(nextNoteTime, state.era.theme, stepIndex);
+        triggerHat(nextNoteTime, step % 4 === 2);
+        nextNoteTime += sixteenth;
+        stepIndex++;
+      }
+    }
+
+    function showBanner(text, color) {
+      banner.textContent = text;
+      banner.style.borderColor = color;
+      banner.style.color = color;
+      banner.classList.add('show');
+      clearTimeout(showBanner._t);
+      showBanner._t = setTimeout(() => banner.classList.remove('show'), 2200);
+    }
+
+    function isGateSolid(gate, t) {
+      const phase = ((t / gate.cycle) + gate.offset) % 1;
+      return phase < 0.55;
+    }
+
+    function spawnParticles(x, y, color, count = 14) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * TWO_PI;
+        const spd = 1.5 + Math.random() * 4.5;
+        state.particles.push({
+          x, y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          life: 1,
+          color,
+        });
+      }
+    }
+
+    function currentActiveAngularSpeed() {
+      let spd = BASE_ANGULAR_SPEED * currentSpeedMultiplier();
+      if (state.autoBot) spd = Math.max(0.7, spd + state.botSteer * STEER_DELTA);
+      else {
+        if (keys.left) spd = Math.max(0.7, spd - STEER_DELTA);
+        if (keys.right) spd += STEER_DELTA;
+      }
+      return spd;
+    }
+
+    // Measure exact 60 FPS click window (in frames) for clearing the upcoming hazard
+    function measureJumpWindowFrames(isOrbTap, orbIdx) {
+      const DT = 1 / 60;
+      const era = state.era;
+      const angSpd = currentActiveAngularSpeed();
+      const baseAngle = state.angle;
+      const baseY = state.radialOffset;
+      const baseVy = state.radialVel;
+      const baseT = state.time;
+
+      // 1. Check if there is actually a hazard ahead that NOT jumping/tapping would hit
+      let hitsWithoutJump = false;
+      {
+        let a = baseAngle, y = baseY, vy = baseVy, tt = baseT;
+        for (let s = 1; s <= 56; s++) {
+          a += angSpd * DT;
+          tt += DT;
+          vy -= GRAVITY * DT;
+          y += vy * DT;
+          if (y <= 0) { y = 0; vy = 0; }
+          if (isCollisionAt(era, a, y, tt)) { hitsWithoutJump = true; break; }
+        }
+      }
+      if (!hitsWithoutJump) return 0;
+
+      const orb = (isOrbTap && orbIdx >= 0) ? era.orbs[orbIdx] : null;
+
+      function testOffsetFrames(k) {
+        const dtOff = k * DT;
+        const a0 = baseAngle + angSpd * dtOff;
+        const t0 = baseT + dtOff;
+        let y0 = 0;
+
+        if (isOrbTap && orb) {
+          // Project current airborne trajectory by k frames
+          y0 = baseY + baseVy * dtOff - 0.5 * GRAVITY * dtOff * dtOff;
+          if (y0 < 0) return false;
+          // Must still be in green orb tap range at offset frame k
+          if (angleDiff(a0, orb.angle) >= ORB_HIT_ARC || Math.abs(y0 - orb.height) >= ORB_HIT_Y) return false;
+          // If delaying (k > 0), make sure we don't crash before reaching frame k
+          if (k > 0) {
+            let aPre = baseAngle, yPre = baseY, vyPre = baseVy, tPre = baseT;
+            for (let p = 1; p <= k; p++) {
+              aPre += angSpd * DT;
+              tPre += DT;
+              vyPre -= GRAVITY * DT;
+              yPre += vyPre * DT;
+              if (yPre < 0) return false;
+              if (isCollisionAt(era, aPre, yPre, tPre)) return false;
+            }
+          }
+        } else {
+          y0 = 0;
+          // If delaying a ground jump (k > 0), make sure we don't hit the hazard before jumping
+          if (k > 0) {
+            for (let p = 1; p <= k; p++) {
+              if (isCollisionAt(era, baseAngle + angSpd * p * DT, 0, baseT + p * DT)) return false;
+            }
+          }
+        }
+
+        // Simulate jump / orb boost arc until landing (or 60 frames)
+        let a = a0, y = y0, vy = isOrbTap ? ORB_BOOST_SPEED : JUMP_SPEED, tt = t0;
+        for (let s = 1; s <= 62; s++) {
+          a += angSpd * DT;
+          tt += DT;
+          vy -= GRAVITY * DT;
+          y += vy * DT;
+          if (y <= 0) {
+            y = 0;
+            if (isCollisionAt(era, a, 0, tt)) return false;
+            return true;
+          }
+          if (isCollisionAt(era, a, y, tt)) return false;
+        }
+        return true;
+      }
+
+      if (!testOffsetFrames(0)) return 0;
+
+      let back = 0;
+      for (let k = -1; k >= -30; k--) {
+        if (testOffsetFrames(k)) back++;
+        else break;
+      }
+      let fwd = 0;
+      for (let k = 1; k <= 30; k++) {
+        if (testOffsetFrames(k)) fwd++;
+        else break;
+      }
+      return 1 + back + fwd;
+    }
+
+    function spawnWindowPopup(frames, isOrbTap) {
+      if (!frames || frames <= 0) return;
+      state.lastWindowFrames = frames;
+      if (winEl) {
+        winEl.textContent = frames === 1 ? '1f!' : `${frames}f`;
+        winEl.style.color = frames <= 1 ? '#f472b6' : (frames <= 3 ? '#38bdf8' : (frames <= 7 ? '#34d399' : '#facc15'));
+      }
+      const r = radiusAtAngle(state.angle, state.era) + state.radialOffset + 34;
+      const px = CX + Math.cos(state.angle) * r;
+      const py = CY + Math.sin(state.angle) * r;
+      const label = frames === 1
+        ? '1 FRAME! PERFECT'
+        : (frames <= 3 ? `${frames} FRAMES (TIGHT!)` : `${frames}f WINDOW`);
+      const color = frames === 1 ? '#f472b6' : (frames <= 3 ? '#38bdf8' : (isOrbTap ? '#34d399' : '#facc15'));
+      state.windowPopups.push({
+        x: Math.max(90, Math.min(canvas.width - 90, px)),
+        y: Math.max(70, Math.min(canvas.height - 60, py)),
+        text: label,
+        color,
+        life: 1.0,
+        big: frames <= 3
+      });
+    }
+
+    function tryTapOrb() {
+      const idx = findOverlappingOrb(state.era, state.angle, state.radialOffset, 0);
+      if (idx < 0) return false;
+      const winFrames = measureJumpWindowFrames(true, idx);
+      const orb = state.era.orbs[idx];
+      orb.collected = true;
+      state.score += 50;
+      state.orbTapTimer = 0;
+      state.jumpBufferTimer = 0;
+      tryExecuteJump(true, winFrames);
+      updateHud();
+      return true;
+    }
+
+    let startJumpLockUntil = 0;
+
+    function requestJump() {
+      if (!state.running) return;
+      if (performance.now() < startJumpLockUntil) return;
+      state.orbTapTimer = 0.14;
+      if (tryTapOrb()) return;
+      state.jumpBufferTimer = 0.13;
+      tryExecuteJump(false, -1);
+    }
+
+    function tryExecuteJump(boost = false, preMeasuredWin = -1) {
+      if (boost || (state.jumpBufferTimer > 0 && (state.grounded || state.coyoteTimer > 0))) {
+        const winFrames = boost ? preMeasuredWin : measureJumpWindowFrames(false, -1);
+        state.radialVel = boost ? ORB_BOOST_SPEED : JUMP_SPEED;
+        state.grounded = false;
+        state.coyoteTimer = 0;
+        state.jumpBufferTimer = 0;
+        const r = radiusAtAngle(state.angle, state.era) + state.radialOffset;
+        spawnParticles(CX + Math.cos(state.angle) * r, CY + Math.sin(state.angle) * r, boost ? '#34d399' : '#facc15', boost ? 16 : 10);
+        if (winFrames > 0) spawnWindowPopup(winFrames, boost);
+        triggerJumpSfx();
+      }
+    }
+
+    function updateBotButton() {
+      botBtn.textContent = state.autoBot ? 'Auto Bot: ON' : 'Auto Bot: OFF';
+      botBtn.classList.toggle('active-bot', state.autoBot);
+    }
+
+    function toggleAutoBot() {
+      state.autoBot = !state.autoBot;
+      state.botSteer = 0;
+      updateBotButton();
+      if (state.autoBot && !state.running) startGame();
+      showBanner(state.autoBot ? 'AUTO BOT ON (NORMAL PHYSICS)' : 'AUTO BOT OFF', state.autoBot ? '#34d399' : '#98a6c7');
+    }
+
+    function applyEra(eraIdx, announce = true) {
+      state.eraIndex = eraIdx;
+      state.era = generateEra(eraIdx, state.loopCount);
+      stepIndex = 0;
+      if (announce) {
+        triggerEraChime();
+        showBanner(
+          `ERA ${eraIdx + 1}: ${state.era.shape.name.toUpperCase()} • ${state.era.theme.name.toUpperCase()}`,
+          state.era.theme.accent
+        );
+      }
+      updateHud();
+    }
+
+    const SAVE_KEY = 'looprush_save_v1';
+    let lastSaveClock = 0;
+
+    function saveProgress() {
+      try {
+        if (!state.era) return;
+        const payload = {
+          v: 1,
+          eraIndex: state.eraIndex,
+          loopCount: state.loopCount,
+          score: state.score,
+          angle: state.angle,
+          prevAngle: state.prevAngle,
+          radialOffset: state.radialOffset,
+          radialVel: state.radialVel,
+          grounded: state.grounded,
+          time: state.time,
+          autoBot: state.autoBot,
+          orbCollected: state.era.orbs.map(o => !!o.collected)
+        };
+        localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+      } catch (_) {}
+    }
+
+    function clearSavedProgress() {
+      state.hasSavedResume = false;
+      try { localStorage.removeItem(SAVE_KEY); } catch (_) {}
+    }
+
+    function loadSavedProgress() {
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (!raw) return false;
+        const s = JSON.parse(raw);
+        if (!s || typeof s.loopCount !== 'number' || typeof s.eraIndex !== 'number') return false;
+        const moved = s.loopCount > 1 || (s.score || 0) > 0 || Math.abs((s.angle || START_ANGLE) - START_ANGLE) > 0.08;
+        if (!moved) return false;
+        state.loopCount = Math.max(1, Math.floor(s.loopCount));
+        state.score = Math.max(0, Math.floor(s.score || 0));
+        applyEra(Math.max(0, Math.floor(s.eraIndex)), false);
+        if (Array.isArray(s.orbCollected)) {
+          for (let i = 0; i < state.era.orbs.length && i < s.orbCollected.length; i++) {
+            state.era.orbs[i].collected = !!s.orbCollected[i];
+          }
+        }
+        state.angle = typeof s.angle === 'number' ? s.angle : START_ANGLE;
+        state.prevAngle = typeof s.prevAngle === 'number' ? s.prevAngle : state.angle;
+        state.radialOffset = Math.max(0, Number(s.radialOffset) || 0);
+        state.radialVel = Number(s.radialVel) || 0;
+        state.grounded = s.grounded !== undefined ? !!s.grounded : (state.radialOffset <= 0);
+        state.time = Number(s.time) || 0;
+        state.autoBot = !!s.autoBot;
+        state.running = false;
+        state.hasSavedResume = true;
+        updateBotButton();
+        updateHud();
+        overlayTitle.textContent = `PAUSED — LOOP ${state.loopCount}`;
+        overlayText.innerHTML = `Saved at <strong>Era ${state.eraIndex + 1}</strong> (<strong>${state.score}</strong> pts). Click Resume to pick up right where you left off!`;
+        startBtn.textContent = `Resume Loop ${state.loopCount} (Era ${state.eraIndex + 1})`;
+        overlay.classList.remove('is-hidden');
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function resetRun(resetEra = true) {
+      clearSavedProgress();
+      state.loopCount = 1;
+      state.score = 0;
+      state.angle = START_ANGLE;
+      state.prevAngle = START_ANGLE;
+      state.radialOffset = 0;
+      state.radialVel = 0;
+      state.grounded = true;
+      state.coyoteTimer = 0;
+      state.jumpBufferTimer = 0;
+      state.orbTapTimer = 0;
+      state.botSteer = 0;
+      state.windowPopups = [];
+      state.lastWindowFrames = 0;
+      if (winEl) { winEl.textContent = '--'; winEl.style.color = ''; }
+      state.deadTimer = 0;
+      if (resetEra) applyEra(0, false);
+      updateHud();
+    }
+
+    function updateHud() {
+      eraEl.textContent = state.eraIndex + 1;
+      shapeEl.textContent = state.era.shape.name;
+      loopEl.textContent = state.loopCount;
+      spdEl.textContent = currentSpeedMultiplier().toFixed(2) + 'x';
+      scoreEl.textContent = state.score;
+    }
+
+    function startGame(e) {
+      if (e && e.stopPropagation) e.stopPropagation();
+      if (e && e.preventDefault) e.preventDefault();
+      if (startBtn && startBtn.blur) startBtn.blur();
+      startJumpLockUntil = performance.now() + 260;
+      overlay.classList.add('is-hidden');
+      if (state.hasSavedResume) {
+        state.hasSavedResume = false;
+      } else {
+        resetRun(true);
+      }
+      state.jumpBufferTimer = 0;
+      state.orbTapTimer = 0;
+      lastTime = performance.now();
+      state.running = true;
+      initAudio();
+    }
+
+    function die(reason = 'SPIKED!') {
+      if (state.deadTimer > 0) return;
+      clearSavedProgress();
+      const r = radiusAtAngle(state.angle, state.era) + state.radialOffset;
+      spawnParticles(CX + Math.cos(state.angle) * r, CY + Math.sin(state.angle) * r, '#fb7185', 28);
+      state.deadTimer = 0.65;
+      state.running = false;
+      overlayTitle.textContent = reason;
+      overlayText.innerHTML = `You reached <strong>Loop ${state.loopCount}</strong> (Era <strong>${state.eraIndex + 1}</strong>, <strong>${state.score}</strong> pts). Jump over spikes &amp; active phase gates, and tap green orbs mid-air!`;
+      startBtn.textContent = 'Retry Run';
+      overlay.classList.remove('is-hidden');
+    }
+
+    let lastTime = performance.now();
+
+    function update(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      if (state.running) state.time += dt;
+      state.pulse = Math.max(0, state.pulse - dt * 3.8);
+
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vx *= 0.94;
+        p.vy *= 0.94;
+        p.life -= dt * 2.1;
+        if (p.life <= 0) state.particles.splice(i, 1);
+      }
+
+      for (let i = state.windowPopups.length - 1; i >= 0; i--) {
+        const wp = state.windowPopups[i];
+        wp.y -= dt * 28;
+        wp.life -= dt * 0.95;
+        if (wp.life <= 0) state.windowPopups.splice(i, 1);
+      }
+
+      if (!state.running) return;
+
+      for (const sp of state.era.spikes) {
+        sp.angle = spikeAngleAt(sp, state.time);
+      }
+
+      const baseAngSpd = BASE_ANGULAR_SPEED * currentSpeedMultiplier();
+
+      // Auto Bot uses ONLY normal player controls (jump, tap green orb, A/D steer) — NO teleporting, NO invincibility
+      if (state.autoBot) {
+        let usedMask = 0;
+        for (let i = 0; i < state.era.orbs.length; i++) {
+          if (state.era.orbs[i].collected) usedMask |= (1 << i);
+        }
+        const decision = chooseBotAction(
+          state.era, state.angle, state.radialOffset, state.radialVel,
+          state.grounded, state.coyoteTimer, state.time, baseAngSpd, usedMask
+        );
+        state.botSteer = decision.steer;
+        if (decision.action === 'jump' || decision.action === 'orb') {
+          requestJump();
+        }
+      }
+
+      let angularSpeed = baseAngSpd;
+      if (state.autoBot) {
+        angularSpeed = Math.max(0.7, baseAngSpd + state.botSteer * STEER_DELTA);
+      } else {
+        if (keys.left) angularSpeed = Math.max(0.7, angularSpeed - STEER_DELTA);
+        if (keys.right) angularSpeed += STEER_DELTA;
+      }
+
+      state.prevAngle = state.angle;
+      state.angle += angularSpeed * dt;
+
+      const prevRel = (state.prevAngle - START_ANGLE + TWO_PI * 100) % TWO_PI;
+      const currRel = (state.angle - START_ANGLE + TWO_PI * 100) % TWO_PI;
+      if (currRel < prevRel && prevRel > Math.PI) {
+        state.loopCount++;
+        state.score += 100 * (state.eraIndex + 1);
+
+        if ((state.loopCount - 1) % 3 === 0) {
+          applyEra(state.eraIndex + 1, true);
+        } else {
+          for (const orb of state.era.orbs) orb.collected = false;
+        }
+        updateHud();
+        saveProgress();
+        lastSaveClock = now;
+      }
+
+      if (now - lastSaveClock > 750) {
+        saveProgress();
+        lastSaveClock = now;
+      }
+
+      state.jumpBufferTimer = Math.max(0, state.jumpBufferTimer - dt);
+      state.orbTapTimer = Math.max(0, state.orbTapTimer - dt);
+
+      // Green orbs ONLY bounce when the player (or bot) actively taps while in range
+      if (state.orbTapTimer > 0) {
+        tryTapOrb();
+      }
+
+      state.radialVel -= GRAVITY * dt;
+      state.radialOffset += state.radialVel * dt;
+
+      if (state.radialOffset <= 0) {
+        state.radialOffset = 0;
+        state.radialVel = 0;
+        state.grounded = true;
+        state.coyoteTimer = 0.1;
+        tryExecuteJump(false);
+      } else {
+        state.grounded = false;
+        state.coyoteTimer = Math.max(0, state.coyoteTimer - dt);
+      }
+
+      // Same exact collision rules for BOTH human players and Auto Bot
+      const hitReason = isCollisionAt(state.era, state.angle, state.radialOffset, state.time);
+      if (hitReason) {
+        die(hitReason);
+        return;
+      }
+    }
+
+    function traceShapePath(radiusOffset, width, strokeColor, glow = false) {
+      const steps = 180;
+      ctx.save();
+      ctx.beginPath();
+      for (let i = 0; i <= steps; i++) {
+        const a = (i / steps) * TWO_PI;
+        const r = radiusAtAngle(a, state.era) + radiusOffset;
+        const x = CX + Math.cos(a) * r;
+        const y = CY + Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.strokeStyle = strokeColor;
+      ctx.lineWidth = width;
+      ctx.lineCap = 'round';
+      if (glow) {
+        ctx.shadowColor = strokeColor;
+        ctx.shadowBlur = 16;
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const era = state.era;
+
+      traceShapePath(state.pulse * 10, 34, `${era.theme.accent}33`, false);
+      traceShapePath(0, 14, 'rgba(255,255,255,0.14)');
+
+      const rStart = radiusAtAngle(START_ANGLE, era);
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(CX + Math.cos(START_ANGLE) * (rStart - 34), CY + Math.sin(START_ANGLE) * (rStart - 34));
+      ctx.lineTo(CX + Math.cos(START_ANGLE) * (rStart + 34), CY + Math.sin(START_ANGLE) * (rStart + 34));
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([6, 6]);
+      ctx.stroke();
+      ctx.restore();
+
+      for (const gate of era.gates) {
+        const solid = isGateSolid(gate, state.time);
+        const baseR = radiusAtAngle(gate.angle, era);
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(CX + Math.cos(gate.angle) * (baseR - 8), CY + Math.sin(gate.angle) * (baseR - 8));
+        ctx.lineTo(CX + Math.cos(gate.angle) * (baseR + 54), CY + Math.sin(gate.angle) * (baseR + 54));
+        ctx.strokeStyle = solid ? '#f97316' : 'rgba(249, 115, 22, 0.22)';
+        ctx.lineWidth = solid ? 7 : 3;
+        if (solid) ctx.setLineDash([]);
+        else ctx.setLineDash([4, 6]);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      for (const sp of era.spikes) {
+        const baseR = radiusAtAngle(sp.angle, era) - 6;
+        const tipR = baseR + 32 + state.pulse * 4;
+        const halfW = sp.width * 0.5;
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(CX + Math.cos(sp.angle - halfW) * baseR, CY + Math.sin(sp.angle - halfW) * baseR);
+        ctx.lineTo(CX + Math.cos(sp.angle) * tipR, CY + Math.sin(sp.angle) * tipR);
+        ctx.lineTo(CX + Math.cos(sp.angle + halfW) * baseR, CY + Math.sin(sp.angle + halfW) * baseR);
+        ctx.closePath();
+        ctx.fillStyle = sp.moving ? '#f43f5e' : '#fb7185';
+        ctx.shadowColor = '#fb7185';
+        ctx.shadowBlur = 12;
+        ctx.fill();
+        ctx.restore();
+      }
+
+      for (const orb of era.orbs) {
+        if (orb.collected) continue;
+        const r = radiusAtAngle(orb.angle, era) + orb.height;
+        const ox = CX + Math.cos(orb.angle) * r;
+        const oy = CY + Math.sin(orb.angle) * r;
+        const inRange = angleDiff(state.angle, orb.angle) < ORB_HIT_ARC && Math.abs(state.radialOffset - orb.height) < ORB_HIT_Y;
+        const ringR = 14 + Math.sin(state.time * 8) * 2 + (inRange ? 4 : 0);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(ox, oy, ringR, 0, TWO_PI);
+        ctx.strokeStyle = inRange ? '#a7f3d0' : 'rgba(52, 211, 153, 0.55)';
+        ctx.lineWidth = inRange ? 3 : 2;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(ox, oy, 9, 0, TWO_PI);
+        ctx.fillStyle = inRange ? '#6ee7b7' : '#34d399';
+        ctx.shadowColor = '#34d399';
+        ctx.shadowBlur = inRange ? 22 : 14;
+        ctx.fill();
+        ctx.restore();
+      }
+
+      const loopsToNext = 3 - ((state.loopCount - 1) % 3);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = era.theme.accent;
+      ctx.font = '700 13px system-ui, sans-serif';
+      ctx.fillText(`ERA ${era.index + 1} • ${era.shape.name.toUpperCase()}`, CX, CY - 34);
+      ctx.fillStyle = '#eef3ff';
+      ctx.font = '700 42px system-ui, sans-serif';
+      ctx.fillText(`LOOP ${state.loopCount}`, CX, CY + 12);
+      ctx.fillStyle = '#98a6c7';
+      ctx.font = '500 13px system-ui, sans-serif';
+      ctx.fillText(`${era.theme.name} (${Math.round(currentBpm())} BPM) • Next map in ${loopsToNext}`, CX, CY + 42);
+      if (state.autoBot) {
+        ctx.fillStyle = '#34d399';
+        ctx.font = '700 12px system-ui, sans-serif';
+        ctx.fillText('AUTO BOT ACTIVE (NORMAL PHYSICS)', CX, CY + 66);
+      }
+
+      if (state.deadTimer <= 0) {
+        const groundR = radiusAtAngle(state.angle, era);
+        const shadowScale = Math.max(0.35, 1 - state.radialOffset / 85);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(CX + Math.cos(state.angle) * groundR, CY + Math.sin(state.angle) * groundR, PLAYER_RADIUS * shadowScale, 0, TWO_PI);
+        ctx.fillStyle = `rgba(250, 204, 21, ${0.28 * shadowScale})`;
+        ctx.fill();
+        ctx.restore();
+
+        const pr = groundR + state.radialOffset;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(CX + Math.cos(state.angle) * pr, CY + Math.sin(state.angle) * pr, PLAYER_RADIUS, 0, TWO_PI);
+        ctx.fillStyle = state.autoBot ? '#34d399' : '#facc15';
+        ctx.shadowColor = state.autoBot ? '#34d399' : '#facc15';
+        ctx.shadowBlur = 18;
+        ctx.fill();
+        ctx.restore();
+      }
+
+      for (const p of state.particles) {
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 4, 0, TWO_PI);
+        ctx.fillStyle = p.color;
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      for (const wp of state.windowPopups) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, wp.life * 1.4);
+        ctx.font = wp.big ? '900 16px system-ui, sans-serif' : '800 13px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = 'rgba(8, 11, 20, 0.88)';
+        ctx.strokeText(wp.text, wp.x, wp.y);
+        ctx.fillStyle = wp.color;
+        ctx.shadowColor = wp.color;
+        ctx.shadowBlur = wp.big ? 14 : 8;
+        ctx.fillText(wp.text, wp.x, wp.y);
+        ctx.restore();
+      }
+    }
+
+    function loop(now) {
+      update(now);
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    startBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); });
+    startBtn.addEventListener('click', startGame);
+    botBtn.addEventListener('click', toggleAutoBot);
+
+    audioBtn.addEventListener('click', () => {
+      initAudio();
+      muted = !muted;
+      audioBtn.textContent = muted ? 'Unmute Beat' : 'Mute Beat';
+    });
+
+    regenBtn.addEventListener('click', () => {
+      initAudio();
+      applyEra(state.eraIndex + 1, true);
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (['Space', 'ArrowUp', 'KeyW'].includes(e.code)) {
+        e.preventDefault();
+        if (e.repeat) return;
+        if (!state.running && !overlay.classList.contains('is-hidden')) startGame(e);
+        else requestJump();
+      }
+      if (e.code === 'KeyB') toggleAutoBot();
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+      if (e.code === 'KeyR') resetRun(true);
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+    });
+
+    canvas.addEventListener('pointerdown', () => requestJump());
+
+    window.addEventListener('pagehide', () => { if (state.running) saveProgress(); });
+    window.addEventListener('beforeunload', () => { if (state.running) saveProgress(); });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden' && state.running) saveProgress();
+    });
+
+    updateBotButton();
+    updateHud();
+    loadSavedProgress();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>

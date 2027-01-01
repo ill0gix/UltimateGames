@@ -3349,8 +3349,27 @@
     })();
   }
 
+  let loopRushUpgraded = false;
+  function maybeUpgradeLoopRush(allDocs) {
+    if (loopRushUpgraded || !db) return;
+    const LR_SEED_T = 1798739000000;
+    const lr = allDocs.find(x => x && !x._deleted && x.status !== 'deleted' && (x.id === 'ug_my6j7r0r_rzwt' || String(x.name || '').trim().toLowerCase() === 'loop rush'));
+    if (!lr) return;
+    if ((lr.t || 0) >= LR_SEED_T) { loopRushUpgraded = true; return; }
+    loopRushUpgraded = true;
+    fetch('./loop-rush-user-game.html?v=20270101f')
+      .then(r => r.ok ? r.text() : '')
+      .then(html => {
+        if (!html || html.length < 200 || !db) return;
+        const doc = Object.assign({}, lr, { html, updatedAt: LR_SEED_T, t: LR_SEED_T });
+        db.doc('user_games/' + lr.id).set(doc).catch(() => {});
+      })
+      .catch(() => { loopRushUpgraded = false; });
+  }
+
   function maybeSeedBuiltinUserGames(allDocs) {
     purgeAntigravityAccount();
+    maybeUpgradeLoopRush(allDocs);
     if (builtinCheckersSeeded || !db) return;
     const SEED_T = 1798738000000;
     const existing = allDocs.find(x => x && x.id === 'ug_checkers_v1');
