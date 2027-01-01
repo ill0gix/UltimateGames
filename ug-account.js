@@ -6057,10 +6057,10 @@
     styleEl.textContent = `
       .gd-rated { position: relative !important; overflow: visible !important; }
       .gd-rated > .gd-fire-cv {
-        position: absolute; pointer-events: none; z-index: 1; display: block;
+        position: absolute !important; pointer-events: none !important; z-index: 1 !important; display: block !important;
       }
       .gd-rated > .gd-fire-fg {
-        position: absolute; pointer-events: none; z-index: 4; display: block;
+        position: absolute !important; pointer-events: none !important; z-index: 4 !important; display: block !important;
       }
       .gd-rated .gd-pt { display: none !important; }
       .gd-rated.gd-epic .gd-fx::before { opacity: 0.38 !important; filter: blur(5px) !important; }
@@ -6150,6 +6150,8 @@
       const cfg = TIERS[tier];
       const cv = document.createElement('canvas');
       cv.className = 'gd-fire-cv';
+      cv.style.position = 'absolute';
+      cv.style.pointerEvents = 'none';
       cv.style.left = (-cfg.pad) + 'px';
       cv.style.top = (-cfg.pad) + 'px';
       el.insertBefore(cv, el.firstChild);
@@ -6158,6 +6160,8 @@
       if (tier === 'legendary' || tier === 'mythic') {
         fg = document.createElement('canvas');
         fg.className = 'gd-fire-fg';
+        fg.style.position = 'absolute';
+        fg.style.pointerEvents = 'none';
         fg.style.left = (-cfg.pad) + 'px';
         fg.style.top = (-cfg.pad) + 'px';
         el.appendChild(fg);
