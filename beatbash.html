@@ -960,9 +960,9 @@
 </div>
 
 <script src="./vendor/peerjs.min.js"></script>
-<script src="./orb-wars-net.js?v=20270101m"></script>
-<script src="./ug-account.js?v=20270101m"></script>
-<script src="./beatbash-songs.js?v=20270101m"></script>
+<script src="./orb-wars-net.js?v=20270101n"></script>
+<script src="./ug-account.js?v=20270101n"></script>
+<script src="./beatbash-songs.js?v=20270101n"></script>
 <script>
 (() => {
   'use strict';
@@ -1068,7 +1068,7 @@
       diff: 'SPECIAL',
       stars: 4,
       col: '#b84dff',
-      src: './audio/beatbash/lv6_verity.mp3?v=20270101m',
+      src: './audio/beatbash/lv6_verity.mp3?v=20270101n',
       bpm: 126.0,
       offset: 0.37,
       dur: 120.87,
@@ -1771,7 +1771,7 @@
   let runUsedBot = false;
   let runUsedPractice = false;
   let botCur = { x: VW / 2, y: VH / 2, down: false, clickAnim: 0 };
-  let botHuman = { noteRef: null, sx: VW / 2, sy: VH / 2, startT: 0, ox: 0, oy: 0, aimX: 0, aimY: 0, arc: 0, overAmt: 0, speedBias: 1, clickBias: 0, spinDir: 1, spinR: 78, spinCx: VW / 2, spinCy: VH / 2, spinPhase: 0, spinning: false };
+  let botHuman = { noteRef: null, sx: VW / 2, sy: VH / 2, startT: 0, ox: 0, oy: 0, aimX: 0, aimY: 0, arc: 0, overAmt: 0, speedBias: 1, clickBias: 0, spinDir: 1, spinR: 78, spinCx: VW / 2, spinCy: VH / 2, spinPhase: 0, spinning: false, idleMode: '', outroSpin: false, twitchX: 0, twitchY: 0, twitchNextT: 0.4 };
 
   function resize() {
     DPR = Math.min(2, window.devicePixelRatio || 1);
@@ -2451,7 +2451,7 @@
     runUsedBot = botMode;
     runUsedPractice = practiceMode;
     botCur = { x: VW / 2, y: VH / 2, down: false, clickAnim: 0 };
-    botHuman = { noteRef: null, sx: VW / 2, sy: VH / 2, startT: 0, ox: 0, oy: 0, aimX: 0, aimY: 0, arc: 0, overAmt: 0, speedBias: 1, clickBias: 0, spinDir: Math.random() < 0.5 ? 1 : -1, spinR: 75, spinCx: VW / 2, spinCy: VH / 2, spinPhase: Math.random() * 6.28, spinning: false };
+    botHuman = { noteRef: null, sx: VW / 2, sy: VH / 2, startT: 0, ox: 0, oy: 0, aimX: 0, aimY: 0, arc: 0, overAmt: 0, speedBias: 1, clickBias: 0, spinDir: Math.random() < 0.5 ? 1 : -1, spinR: 75, spinCx: VW / 2, spinCy: VH / 2, spinPhase: Math.random() * 6.28, spinning: false, idleMode: '', outroSpin: Math.random() < 0.45, twitchX: 0, twitchY: 0, twitchNextT: 0.35 + Math.random() * 0.5 };
     songTime = 0;
     useFallbackClock = false;
 
@@ -4906,6 +4906,19 @@
         x: (Math.sin(t * 11.3 + 0.7) * 0.55 + Math.cos(t * 19.7 + 2.1) * 0.45) * amp,
         y: (Math.cos(t * 13.1 + 1.4) * 0.55 + Math.sin(t * 17.9 + 0.3) * 0.45) * amp
       });
+      // Subtle sudden human hand micro-twitches / wrist nudges (noticeable but natural)
+      if (isHumanOpt) {
+        if (songTime >= botHuman.twitchNextT) {
+          const tAng = Math.random() * Math.PI * 2;
+          const tMag = 10 + Math.random() * 16; // 10-26px quick wrist nudge
+          botHuman.twitchX = Math.cos(tAng) * tMag;
+          botHuman.twitchY = Math.sin(tAng) * tMag;
+          botHuman.twitchNextT = songTime + 0.28 + Math.random() * 0.68;
+        }
+        const decay = Math.exp(-dt * 11.5);
+        botHuman.twitchX *= decay;
+        botHuman.twitchY *= decay;
+      }
 
       const findNextPending = () => {
         for (let i = 0; i < notes.length; i++) {
@@ -4941,7 +4954,8 @@
         }
         const bp = bezPt(n, frac);
         const wob = isHumanOpt ? handWobble(songTime, 7.5 * Math.sin(frac * Math.PI)) : { x: 0, y: 0 };
-        const cc = clampCur(bp.x + wob.x, bp.y + wob.y);
+        const twAmp = isHumanOpt ? Math.sin(frac * Math.PI) * 0.45 : 0;
+        const cc = clampCur(bp.x + wob.x + botHuman.twitchX * twAmp, bp.y + wob.y + botHuman.twitchY * twAmp);
         botCur.x = cc.x; botCur.y = cc.y; botCur.down = true;
         n.progress = frac;
         pushTrail(botCur.x, botCur.y);
@@ -4963,15 +4977,21 @@
         const next = findNextPending();
         if (!next) {
           botCur.down = false;
-          // Outro spin to the beat after final note!
+          // Outro: only spin ~45% of the time, otherwise relax/drift with tiny hand movement
           if (isHumanOpt) {
-            const bpm = (curLv && curLv.bpm) || 120;
-            const ang = songTime * (bpm / 60) * Math.PI * 1.15 * botHuman.spinDir + botHuman.spinPhase;
-            const r = 68 + Math.sin(songTime * 2.3) * 16;
-            const tx = VW * 0.5 + Math.cos(ang) * r;
-            const ty = VH * 0.5 + Math.sin(ang) * r;
-            botCur.x += (tx - botCur.x) * Math.min(1, dt * 8);
-            botCur.y += (ty - botCur.y) * Math.min(1, dt * 8);
+            if (botHuman.outroSpin) {
+              const bpm = (curLv && curLv.bpm) || 120;
+              const ang = songTime * (bpm / 60) * Math.PI * 1.15 * botHuman.spinDir + botHuman.spinPhase;
+              const r = 68 + Math.sin(songTime * 2.3) * 16;
+              const tx = VW * 0.5 + Math.cos(ang) * r + botHuman.twitchX * 0.5;
+              const ty = VH * 0.5 + Math.sin(ang) * r + botHuman.twitchY * 0.5;
+              botCur.x += (tx - botCur.x) * Math.min(1, dt * 8);
+              botCur.y += (ty - botCur.y) * Math.min(1, dt * 8);
+            } else {
+              const wob = handWobble(songTime, 8);
+              const cc = clampCur(botCur.x + (wob.x * 0.25 + botHuman.twitchX * 0.2) * dt * 8, botCur.y + (wob.y * 0.25 + botHuman.twitchY * 0.2) * dt * 8);
+              botCur.x = cc.x; botCur.y = cc.y;
+            }
             pushTrail(botCur.x, botCur.y);
           }
           break;
@@ -4995,6 +5015,7 @@
           botHuman.speedBias = 0.62 + Math.random() * 0.88; // variable human speed (slow glide vs snappy flick)
           botHuman.clickBias = (Math.random() - 0.45) * 0.044; // subtle human timing variance, still 100% perfect
           botHuman.spinning = false;
+          botHuman.idleMode = '';
         }
 
         const hitTrig = isHumanOpt ? (0.022 + botHuman.clickBias) : 0.022;
@@ -5042,31 +5063,44 @@
             const beatHz = bpm / 60;
 
             if (timeLeft > 0.72) {
-              // Downtime / break: do rhythmic spin moves to the beat like a real player!
-              if (!botHuman.spinning) {
-                botHuman.spinning = true;
+              // Downtime / break: only circle-spin ~35% of the time; otherwise beat-sway or relax/drift!
+              if (!botHuman.idleMode) {
+                const rPick = Math.random();
+                botHuman.idleMode = rPick < 0.35 ? 'spin' : (rPick < 0.70 ? 'sway' : 'rest');
                 botHuman.spinDir = Math.random() < 0.5 ? 1 : -1;
-                botHuman.spinR = 56 + Math.random() * 58;
-                botHuman.spinCx = VW * 0.5 + (tx - VW * 0.5) * 0.35;
-                botHuman.spinCy = VH * 0.5 + (ty - VH * 0.5) * 0.35;
-                botHuman.spinPhase = Math.atan2(botCur.y - botHuman.spinCy, botCur.x - botHuman.spinCx) - songTime * beatHz * Math.PI * 1.2 * botHuman.spinDir;
+                botHuman.spinR = 54 + Math.random() * 58;
+                botHuman.spinCx = VW * 0.5 + (tx - VW * 0.5) * 0.38;
+                botHuman.spinCy = VH * 0.5 + (ty - VH * 0.5) * 0.38;
+                botHuman.spinPhase = Math.atan2(botCur.y - botHuman.spinCy, botCur.x - botHuman.spinCx) - songTime * beatHz * Math.PI * 1.15 * botHuman.spinDir;
               }
-              const spinAng = songTime * beatHz * Math.PI * 1.2 * botHuman.spinDir + botHuman.spinPhase;
-              const rMod = botHuman.spinR * (0.88 + 0.16 * Math.sin(songTime * beatHz * Math.PI));
               const wob = handWobble(songTime, 4.5);
-              const goalX = botHuman.spinCx + Math.cos(spinAng) * rMod + wob.x;
-              const goalY = botHuman.spinCy + Math.sin(spinAng) * rMod + wob.y;
-              const follow = Math.min(1, dt * 11);
+              let goalX = botCur.x, goalY = botCur.y;
+              if (botHuman.idleMode === 'spin') {
+                const spinAng = songTime * beatHz * Math.PI * 1.15 * botHuman.spinDir + botHuman.spinPhase;
+                const rMod = botHuman.spinR * (0.88 + 0.16 * Math.sin(songTime * beatHz * Math.PI));
+                goalX = botHuman.spinCx + Math.cos(spinAng) * rMod + wob.x + botHuman.twitchX * 0.55;
+                goalY = botHuman.spinCy + Math.sin(spinAng) * rMod + wob.y + botHuman.twitchY * 0.55;
+              } else if (botHuman.idleMode === 'sway') {
+                // Subtle rhythmic figure-8 / side-to-side bob to the beat
+                const ph = songTime * beatHz * Math.PI;
+                goalX = botHuman.spinCx + Math.sin(ph) * 44 + wob.x + botHuman.twitchX * 0.65;
+                goalY = botHuman.spinCy + Math.sin(ph * 2) * 18 + wob.y + botHuman.twitchY * 0.65;
+              } else {
+                // Relaxed hover/drift near the upcoming side with tiny hand micro-movements
+                goalX = botHuman.spinCx + wob.x * 2.2 + botHuman.twitchX * 0.75;
+                goalY = botHuman.spinCy + wob.y * 2.2 + botHuman.twitchY * 0.75;
+              }
+              const follow = Math.min(1, dt * (botHuman.idleMode === 'rest' ? 5.5 : 10.5));
               const cc = clampCur(botCur.x + (goalX - botCur.x) * follow, botCur.y + (goalY - botCur.y) * follow);
               botCur.x = cc.x; botCur.y = cc.y;
-              // Keep updating start pos so the exit from the spin into the note is butter-smooth
+              // Keep updating start pos so the exit from idle into the note is butter-smooth
               botHuman.sx = botCur.x;
               botHuman.sy = botCur.y;
               botHuman.startT = songTime;
               pushTrail(botCur.x, botCur.y);
             } else {
-              // Active approach to the note: variable speed, curved wrist arc, optional overshoot & pull-back + micro hand movement!
-              botHuman.spinning = false;
+              // Active approach to the note: variable speed, curved wrist arc, optional overshoot & pull-back + sudden hand nudges!
+              botHuman.idleMode = '';
               const span = Math.max(0.06, next.hitTime - botHuman.startT);
               const rawU = Math.max(0, Math.min(1, (songTime - botHuman.startT) / span));
               // Variable speed curve (some moves flick early, some accelerate late)
@@ -5096,10 +5130,11 @@
                   overOff = (1 - back) * botHuman.overAmt;
                 }
               }
-              // Micro hand wobble fades gently right before impact so click looks natural
+              // Micro hand wobble + subtle sudden wrist nudges (fade cleanly right before click)
+              const liveFade = Math.max(0, 1 - Math.pow(rawU, 2.2));
               const wob = handWobble(songTime, 5.5 * (1 - rawU * 0.55));
-              const goalX = botHuman.sx + dx * travelU + px * arcOff + ux * overOff + wob.x;
-              const goalY = botHuman.sy + dy * travelU + py * arcOff + uy * overOff + wob.y;
+              const goalX = botHuman.sx + dx * travelU + px * arcOff + ux * overOff + wob.x + botHuman.twitchX * liveFade;
+              const goalY = botHuman.sy + dy * travelU + py * arcOff + uy * overOff + wob.y + botHuman.twitchY * liveFade;
 
               const snapK = Math.min(1, dt * (18 + (1 - Math.min(1, timeLeft)) * 22));
               const cc = clampCur(botCur.x + (goalX - botCur.x) * snapK, botCur.y + (goalY - botCur.y) * snapK);
