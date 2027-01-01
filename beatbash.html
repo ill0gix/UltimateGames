@@ -925,9 +925,9 @@
 </div>
 
 <script src="./vendor/peerjs.min.js"></script>
-<script src="./orb-wars-net.js?v=20270101j"></script>
-<script src="./ug-account.js?v=20270101j"></script>
-<script src="./beatbash-songs.js?v=20270101j"></script>
+<script src="./orb-wars-net.js?v=20270101k"></script>
+<script src="./ug-account.js?v=20270101k"></script>
+<script src="./beatbash-songs.js?v=20270101k"></script>
 <script>
 (() => {
   'use strict';
@@ -1033,7 +1033,7 @@
       diff: 'SPECIAL',
       stars: 4,
       col: '#b84dff',
-      src: './audio/beatbash/lv6_verity.mp3?v=20270101j',
+      src: './audio/beatbash/lv6_verity.mp3?v=20270101k',
       bpm: 126.0,
       offset: 0.37,
       dur: 120.87,
@@ -5242,32 +5242,33 @@
       const W = CW, H = CH;
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
+      ctx.shadowBlur = 0;
       const beamColors = ['#00e5ff', '#ff0080', '#39ff14', '#a855f7', '#ffd400', '#38bdf8', '#fb7185', '#00ffc8'];
       const emitters = [
         [0, 0], [W, 0], [W * 0.5, 0], [0, H * 0.45], [W, H * 0.45],
         [W * 0.25, 0], [W * 0.75, 0], [0, H], [W, H]
       ];
-      const diag = Math.hypot(W, H) * 1.15;
+      const diag = Math.hypot(W, H) * 1.1;
+      const colShift = Math.floor(Math.abs(ts) * 0.8);
+      const pts = [];
       for (let i = 0; i < emitters.length; i++) {
-        const [ex, ey] = emitters[i];
+        const ex = emitters[i][0], ey = emitters[i][1];
         const baseAng = Math.atan2(H * 0.5 - ey, W * 0.5 - ex);
         const sweep = Math.sin(ts * (1.25 + (i % 4) * 0.42) + i * 1.35) * 0.78
                     + Math.cos(ts * (0.7 + (i % 3) * 0.31) + i * 2.1) * 0.28;
         const ang = baseAng + sweep;
-        const tx = ex + Math.cos(ang) * diag;
-        const ty = ey + Math.sin(ang) * diag;
-        const col = beamColors[(i + Math.floor(Math.abs(ts) * 0.8)) % beamColors.length];
+        const ca = Math.cos(ang), sa = Math.sin(ang);
+        const tx = ex + ca * diag;
+        const ty = ey + sa * diag;
+        const col = beamColors[(i + colShift) % beamColors.length];
         const pulse = 0.55 + 0.45 * Math.sin(ts * 5.2 + i * 1.7);
+        pts.push(ex, ey, tx, ty, pulse);
 
-        // Soft outer laser cone
+        // Soft outer laser cone (additive solid fill — zero gradient allocation)
         const coneW = 24 + 14 * pulse;
-        const nx = -Math.sin(ang) * coneW, ny = Math.cos(ang) * coneW;
-        const grad = ctx.createLinearGradient(ex, ey, tx, ty);
-        grad.addColorStop(0, col);
-        grad.addColorStop(0.65, col + '55');
-        grad.addColorStop(1, col + '00');
-        ctx.fillStyle = grad;
-        ctx.globalAlpha = 0.20 * pulse;
+        const nx = -sa * coneW, ny = ca * coneW;
+        ctx.fillStyle = col;
+        ctx.globalAlpha = 0.095 * pulse;
         ctx.beginPath();
         ctx.moveTo(ex, ey);
         ctx.lineTo(tx + nx, ty + ny);
@@ -5275,36 +5276,52 @@
         ctx.closePath();
         ctx.fill();
 
-        // Crisp glowing laser core
-        ctx.globalAlpha = 0.72 * pulse;
+        // Wide additive neon halo (replaces expensive shadowBlur)
         ctx.strokeStyle = col;
-        ctx.shadowColor = col;
-        ctx.shadowBlur = 16;
+        ctx.globalAlpha = 0.22 * pulse;
+        ctx.lineWidth = 11;
+        ctx.beginPath();
+        ctx.moveTo(ex, ey);
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
+
+        // Crisp neon laser core
+        ctx.globalAlpha = 0.72 * pulse;
         ctx.lineWidth = 3.0;
         ctx.beginPath();
         ctx.moveTo(ex, ey);
         ctx.lineTo(tx, ty);
         ctx.stroke();
 
-        // White-hot center line
-        ctx.globalAlpha = 0.60 * pulse;
-        ctx.strokeStyle = '#ffffff';
-        ctx.shadowBlur = 6;
-        ctx.lineWidth = 1.1;
+        // Emitter colored halo
+        ctx.globalAlpha = 0.34 * pulse;
         ctx.beginPath();
-        ctx.moveTo(ex, ey);
-        ctx.lineTo(tx, ty);
-        ctx.stroke();
-
-        // Emitter flare
-        ctx.globalAlpha = 0.85;
-        ctx.fillStyle = '#ffffff';
-        ctx.shadowColor = col;
-        ctx.shadowBlur = 18;
-        ctx.beginPath();
-        ctx.arc(ex, ey, 4.5 + 2.5 * pulse, 0, Math.PI * 2);
+        ctx.arc(ex, ey, 11 + 4 * pulse, 0, Math.PI * 2);
         ctx.fill();
       }
+
+      // Batched white-hot center lines (1 stroke call for all 9 beams!)
+      ctx.strokeStyle = '#ffffff';
+      ctx.globalAlpha = 0.52;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      for (let i = 0; i < pts.length; i += 5) {
+        ctx.moveTo(pts[i], pts[i + 1]);
+        ctx.lineTo(pts[i + 2], pts[i + 3]);
+      }
+      ctx.stroke();
+
+      // Batched white emitter cores (1 fill call for all 9 emitters!)
+      ctx.fillStyle = '#ffffff';
+      ctx.globalAlpha = 0.85;
+      ctx.beginPath();
+      for (let i = 0; i < pts.length; i += 5) {
+        const ex = pts[i], ey = pts[i + 1], r = 4 + 2 * pts[i + 4];
+        ctx.moveTo(ex + r, ey);
+        ctx.arc(ex, ey, r, 0, Math.PI * 2);
+      }
+      ctx.fill();
+
       ctx.restore();
     }
 
