@@ -3352,16 +3352,17 @@
   let loopRushUpgraded = false;
   function maybeUpgradeLoopRush(allDocs) {
     if (loopRushUpgraded || !db) return;
-    const LR_SEED_T = 1798739000000;
+    const LR_SEED_VER = 2;
     const lr = allDocs.find(x => x && !x._deleted && x.status !== 'deleted' && (x.id === 'ug_my6j7r0r_rzwt' || String(x.name || '').trim().toLowerCase() === 'loop rush'));
     if (!lr) return;
-    if ((lr.t || 0) >= LR_SEED_T) { loopRushUpgraded = true; return; }
+    if ((lr.seedVer || 0) >= LR_SEED_VER) { loopRushUpgraded = true; return; }
     loopRushUpgraded = true;
-    fetch('./loop-rush-user-game.html?v=20270101f')
+    fetch('./loop-rush-user-game.html?v=20270101h')
       .then(r => r.ok ? r.text() : '')
       .then(html => {
         if (!html || html.length < 200 || !db) return;
-        const doc = Object.assign({}, lr, { html, updatedAt: LR_SEED_T, t: LR_SEED_T });
+        const nextT = Math.max(Date.now(), (lr.t || 0) + 1);
+        const doc = Object.assign({}, lr, { html, seedVer: LR_SEED_VER, updatedAt: nextT, t: nextT });
         db.doc('user_games/' + lr.id).set(doc).catch(() => {});
       })
       .catch(() => { loopRushUpgraded = false; });
@@ -3371,20 +3372,21 @@
     purgeAntigravityAccount();
     maybeUpgradeLoopRush(allDocs);
     if (builtinCheckersSeeded || !db) return;
-    const SEED_T = 1798738000000;
+    const CHK_SEED_VER = 4;
     const existing = allDocs.find(x => x && x.id === 'ug_checkers_v1');
     const isOldAuthor = existing && nk(existing.authorUser) === 'antigravity';
-    if (existing && (existing._deleted || existing.status === 'deleted' || (!isOldAuthor && (existing.t || 0) >= SEED_T))) {
+    if (existing && (existing._deleted || existing.status === 'deleted' || (!isOldAuthor && (existing.seedVer || 0) >= CHK_SEED_VER))) {
       builtinCheckersSeeded = true;
       return;
     }
     builtinCheckersSeeded = true;
     Promise.all([
-      fetch('./checkers-user-game.html?v=20270101d').then(r => r.ok ? r.text() : '').catch(() => ''),
+      fetch('./checkers-user-game.html?v=20270101h').then(r => r.ok ? r.text() : '').catch(() => ''),
       db.doc('names/ultimategames').get().then(s => (s && s.exists && s.data() && s.data().uid) || '').catch(() => '')
     ]).then(([html, ugUid]) => {
       if (!html || html.length < 200 || !db) return;
       const authorUid = ugUid || 'u_ultimategames';
+      const nextT = Math.max(Date.now(), (existing && existing.t ? existing.t + 1 : 0));
       const base = existing ? Object.assign({}, existing) : {
         id: 'ug_checkers_v1',
         name: 'Checkers',
@@ -3398,6 +3400,7 @@
       };
       const doc = Object.assign({}, base, {
         html,
+        seedVer: CHK_SEED_VER,
         desc: 'Choose both team colors and battle AI (Easy to Extreme), watch AI vs AI battles at 1x–50x speed, or create Public/Private code rooms for live Online Battles!',
         authorUid,
         authorUser: 'UltimateGames',
@@ -3407,8 +3410,8 @@
         authorVip: true,
         authorAdm: true,
         authorColor: '#00e5ff',
-        updatedAt: SEED_T,
-        t: SEED_T
+        updatedAt: nextT,
+        t: nextT
       });
       db.doc('user_games/ug_checkers_v1').set(doc).catch(() => {});
     }).catch(() => { builtinCheckersSeeded = false; });
