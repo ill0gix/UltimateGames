@@ -6020,45 +6020,45 @@
     getDb: () => db
   };
 
-  // ---- Geometry Dash-Style 5-Frame Connected Triangular Fire Border for Rated Levels ----
+  // ---- Geometry Dash-Style Animated Sweeping Flame Aura for Rated Levels ----
   (function initRatingFireEngine() {
     if (typeof document === 'undefined' || typeof window === 'undefined') return;
 
     const TIERS = {
       featured: {
-        pad: 14, spikeStep: 24, maxH: 7, minH: 3, glow: 12,
-        cOuter: '#ffb800', cMid: '#ffe033', cCore: '#fff9c4',
+        pad: 16, spikeStep: 42, maxH: 8, minH: 4, glow: 14, wisps: 0,
+        cOuter: '#ffaa00', cMid: '#ffe033', cRim: '#fff59d', cCore: '#ffffff',
         softGlowOnly: true
       },
       epic: {
-        pad: 28, spikeStep: 19, maxH: 19, minH: 9, glow: 16,
-        cOuter: '#7e22ce', cMid: '#d946ef', cCore: '#fae8ff'
+        pad: 34, spikeStep: 46, maxH: 26, minH: 10, glow: 18, wisps: 5,
+        cOuter: '#b81dff', cMid: '#f042ff', cRim: '#ffb8ff', cCore: '#ffffff'
       },
       legendary: {
-        pad: 36, spikeStep: 17, maxH: 26, minH: 12, glow: 20,
-        cOuter: '#0284c7', cMid: '#00e5ff', cCore: '#e0fbff'
+        pad: 42, spikeStep: 42, maxH: 33, minH: 13, glow: 22, wisps: 7,
+        cOuter: '#0095ff', cMid: '#26e8ff', cRim: '#c4f8ff', cCore: '#ffffff'
       },
       mythic: {
-        pad: 46, spikeStep: 15, maxH: 35, minH: 15, glow: 26,
+        pad: 52, spikeStep: 38, maxH: 42, minH: 16, glow: 28, wisps: 9,
         mythic: true,
-        cOuter: '#00c8ff', cMid: '#39ff14', cCore: '#ecfff5'
+        cOuter: '#00c8ff', cMid: '#39ff14', cRim: '#d8ffea', cCore: '#ffffff'
       }
     };
 
-    // 5 hand-tuned animation frames (height scale & tangential lean per spike index)
-    const FRAME_HEIGHTS = [
-      [1.00, 0.52, 0.88, 0.44, 0.96, 0.60, 0.80, 0.48],
-      [0.64, 0.98, 0.48, 0.92, 0.54, 1.00, 0.46, 0.86],
-      [0.86, 0.46, 1.00, 0.62, 0.82, 0.44, 0.96, 0.58],
-      [0.50, 0.90, 0.58, 0.98, 0.46, 0.88, 0.54, 1.00],
-      [0.94, 0.62, 0.78, 0.50, 1.00, 0.56, 0.90, 0.46]
+    // 5 distinct hand-tuned animation frames for sweeping flame tongues (varied dramatic peaks!)
+    const FRAME_H = [
+      [1.00, 0.42, 0.82, 0.56, 0.96, 0.38, 0.88, 0.50],
+      [0.58, 0.98, 0.44, 0.86, 0.48, 1.00, 0.40, 0.82],
+      [0.84, 0.40, 1.00, 0.52, 0.78, 0.46, 0.96, 0.58],
+      [0.46, 0.88, 0.54, 1.00, 0.42, 0.84, 0.52, 0.94],
+      [0.92, 0.56, 0.74, 0.44, 1.00, 0.58, 0.80, 0.42]
     ];
-    const FRAME_LEANS = [
-      [ 0.22, -0.18,  0.14, -0.24,  0.18, -0.14,  0.24, -0.20],
-      [-0.16,  0.24, -0.20,  0.16, -0.22,  0.20, -0.14,  0.22],
-      [ 0.18, -0.22,  0.24, -0.14,  0.20, -0.24,  0.16, -0.18],
-      [-0.24,  0.16, -0.18,  0.22, -0.16,  0.24, -0.22,  0.14],
-      [ 0.14, -0.20,  0.20, -0.22,  0.24, -0.16,  0.18, -0.24]
+    const FRAME_SWAY = [
+      [ 0.32, -0.24,  0.22, -0.34,  0.28, -0.20,  0.34, -0.26],
+      [-0.22,  0.34, -0.28,  0.24, -0.32,  0.28, -0.20,  0.30],
+      [ 0.26, -0.30,  0.34, -0.20,  0.28, -0.34,  0.22, -0.26],
+      [-0.32,  0.22, -0.26,  0.32, -0.22,  0.34, -0.30,  0.20],
+      [ 0.20, -0.28,  0.28, -0.30,  0.34, -0.22,  0.26, -0.34]
     ];
 
     const styleEl = document.createElement('style');
@@ -6066,12 +6066,12 @@
     styleEl.textContent = `
       .gd-rated { position: relative !important; overflow: visible !important; }
       .gd-rated > .gd-fire-cv {
-        position: absolute !important; pointer-events: none !important; z-index: 1 !important; display: block !important;
+        position: absolute !important; pointer-events: none !important; z-index: -1 !important; display: block !important;
       }
       .gd-rated .gd-pt { display: none !important; }
-      .gd-rated.gd-epic .gd-fx::before { opacity: 0.28 !important; filter: blur(4px) !important; }
-      .gd-rated.gd-legendary .gd-fx::before { opacity: 0.34 !important; filter: blur(5px) !important; }
-      .gd-rated.gd-mythic .gd-fx::before { opacity: 0.42 !important; filter: blur(6px) !important; }
+      .gd-rated.gd-epic .gd-fx::before,
+      .gd-rated.gd-legendary .gd-fx::before,
+      .gd-rated.gd-mythic .gd-fx::before { opacity: 0.22 !important; filter: blur(6px) !important; }
     `;
     (document.head || document.documentElement).appendChild(styleEl);
 
@@ -6088,34 +6088,35 @@
       return '';
     }
 
-    // Build clockwise perimeter points welded directly to the button's exact edge
+    // Build clockwise anchors along all 4 sides of the button
     function buildPerimeterAnchors(w, h, pad, step) {
       const pts = [];
-      const inset = 2; // tuck base 2px under border so fire is seamlessly connected to the button!
+      const inset = 3;
       const x0 = pad + inset, y0 = pad + inset;
-      const bw = Math.max(20, w - inset * 2);
-      const bh = Math.max(20, h - inset * 2);
-      const addSide = (sx, sy, ex, ey, nx, ny) => {
+      const bw = Math.max(24, w - inset * 2);
+      const bh = Math.max(24, h - inset * 2);
+      const addSide = (sx, sy, ex, ey, nx, ny, sideTag) => {
         const len = Math.hypot(ex - sx, ey - sy);
-        const n = Math.max(2, Math.round(len / step));
+        const n = Math.max(sideTag === 'left' || sideTag === 'right' ? 2 : 5, Math.round(len / step));
         const tx = (ex - sx) / len, ty = (ey - sy) / len;
         for (let i = 0; i < n; i++) {
           const t = i / n;
-          pts.push({ x: sx + (ex - sx) * t, y: sy + (ey - sy) * t, nx, ny, tx, ty });
+          pts.push({ x: sx + (ex - sx) * t, y: sy + (ey - sy) * t, nx, ny, tx, ty, sideTag, sideFrac: t });
         }
       };
-      addSide(x0, y0, x0 + bw, y0, 0, -1);           // Top edge
-      addSide(x0 + bw, y0, x0 + bw, y0 + bh, 1, 0);  // Right edge
-      addSide(x0 + bw, y0 + bh, x0, y0 + bh, 0, 1);  // Bottom edge
-      addSide(x0, y0 + bh, x0, y0, -1, 0);           // Left edge
+      addSide(x0, y0, x0 + bw, y0, 0, -1, 'top');
+      addSide(x0 + bw, y0, x0 + bw, y0 + bh, 1, 0, 'right');
+      addSide(x0 + bw, y0 + bh, x0, y0 + bh, 0, 1, 'bottom');
+      addSide(x0, y0 + bh, x0, y0, -1, 0, 'left');
       return pts;
     }
 
-    function drawConnectedFlameLayer(ctx, anchors, frameIdx, minH, maxH, scale, fillStyle, glowCol, glowBlur) {
+    // Stylized sweeping S-curved flame aura silhouette welded around the button
+    function drawSweepingFlameAura(ctx, anchors, frameIdx, minH, maxH, scale, fillStyle, strokeStyle, strokeW, glowCol, glowBlur) {
       const n = anchors.length;
       if (n < 4) return;
-      const hArr = FRAME_HEIGHTS[frameIdx % 5];
-      const lArr = FRAME_LEANS[frameIdx % 5];
+      const hArr = FRAME_H[frameIdx % 5];
+      const sArr = FRAME_SWAY[frameIdx % 5];
 
       ctx.save();
       ctx.beginPath();
@@ -6127,32 +6128,121 @@
         const segW = Math.hypot(b.x - a.x, b.y - a.y);
 
         const hf = hArr[i % hArr.length];
-        const lf = lArr[i % lArr.length];
-        const topBoost = a.ny < -0.5 ? 1.24 : (a.ny > 0.5 ? 0.78 : 0.96);
-        const h = (minH + (maxH - minH) * hf) * scale * topBoost;
-        const upFlickY = Math.abs(a.nx) > 0.5 ? -h * 0.28 : 0;
-        const tipX = mx + a.nx * h + a.tx * (segW * lf);
-        const tipY = my + a.ny * h + a.ty * (segW * lf) + upFlickY;
+        const sf = sArr[i % sArr.length];
 
-        const baseX = a.x - a.nx * 1.5;
-        const baseY = a.y - a.ny * 1.5;
-        if (i === 0) ctx.moveTo(baseX, baseY);
-        else ctx.lineTo(baseX, baseY);
+        // Dramatic height profile: tallest dramatic licks on top & corners, sweeping upward on sides, snugger on bottom
+        let sideMult = 0.92;
+        if (a.sideTag === 'top') {
+          // Higher center & corner crown peaks like GD flame aura
+          const centerWave = 1.0 + 0.25 * Math.sin(a.sideFrac * Math.PI);
+          sideMult = 1.18 * centerWave;
+        } else if (a.sideTag === 'bottom') {
+          sideMult = 0.68;
+        } else {
+          sideMult = 0.94;
+        }
 
-        const c1x = a.x + a.nx * (h * 0.36) + a.tx * (segW * 0.22);
-        const c1y = a.y + a.ny * (h * 0.36) + a.ty * (segW * 0.22);
-        const c2x = b.x + a.nx * (h * 0.36) - a.tx * (segW * 0.22);
-        const c2y = b.y + a.ny * (h * 0.36) - a.ty * (segW * 0.22);
-        ctx.quadraticCurveTo(c1x, c1y, tipX, tipY);
-        ctx.quadraticCurveTo(c2x, c2y, b.x - b.nx * 1.5, b.y - b.ny * 1.5);
+        const h = (minH + (maxH - minH) * hf) * scale * sideMult;
+        // Sweep side flames upward strongly (like the reference aura!)
+        const sweepUpY = (a.sideTag === 'left' || a.sideTag === 'right') ? -h * 0.58 : 0;
+        const swayAmt = segW * sf;
+
+        const tipX = mx + a.nx * h + a.tx * swayAmt;
+        const tipY = my + a.ny * h + a.ty * swayAmt + sweepUpY;
+
+        // Connected base valley slightly outside button edge (creates thick glowing aura band!)
+        const basePad = Math.max(2, minH * 0.34 * scale);
+        const ax = a.x + a.nx * basePad;
+        const ay = a.y + a.ny * basePad;
+        const bx = b.x + b.nx * basePad;
+        const by = b.y + b.ny * basePad;
+
+        if (i === 0) ctx.moveTo(ax, ay);
+        else ctx.lineTo(ax, ay);
+
+        // Concave S-curved anime flame lick (curves smoothly inward to a razor-sharp curling tip!)
+        const c1x = ax + a.nx * (h * 0.42) + a.tx * (segW * 0.32 + swayAmt * 0.15);
+        const c1y = ay + a.ny * (h * 0.42) + a.ty * (segW * 0.32 + swayAmt * 0.15) + sweepUpY * 0.3;
+        const c2x = tipX - a.nx * (h * 0.22) - a.tx * (segW * 0.08);
+        const c2y = tipY - a.ny * (h * 0.22) - a.ty * (segW * 0.08);
+
+        const c3x = tipX - a.nx * (h * 0.20) + a.tx * (segW * 0.12);
+        const c3y = tipY - a.ny * (h * 0.20) + a.ty * (segW * 0.12);
+        const c4x = bx + b.nx * (h * 0.42) - a.tx * (segW * 0.28 - swayAmt * 0.15);
+        const c4y = by + b.ny * (h * 0.42) - a.ty * (segW * 0.28 - swayAmt * 0.15) + sweepUpY * 0.3;
+
+        ctx.bezierCurveTo(c1x, c1y, c2x, c2y, tipX, tipY);
+        ctx.bezierCurveTo(c3x, c3y, c4x, c4y, bx, by);
       }
       ctx.closePath();
-      ctx.fillStyle = fillStyle;
+
       if (glowBlur > 0) {
         ctx.shadowColor = glowCol;
         ctx.shadowBlur = glowBlur;
       }
+      ctx.fillStyle = fillStyle;
       ctx.fill();
+
+      if (strokeStyle && strokeW > 0) {
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = strokeStyle;
+        ctx.lineWidth = strokeW;
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Crisp detached curved flame-blade wisps near corners/sides (matches reference wisps, NOT round dots!)
+    function drawFlameWisps(ctx, w, h, pad, count, frameIdx, fillCol, rimCol, glowCol) {
+      if (count <= 0) return;
+      ctx.save();
+      ctx.shadowColor = glowCol;
+      ctx.shadowBlur = 10;
+      for (let i = 0; i < count; i++) {
+        const phase = (frameIdx + i * 2) % 5;
+        const frac = (i + 0.5) / count;
+        let wx, wy, ang;
+        if (i % 4 === 0) {
+          // Left side wisp sweeping up-left
+          wx = pad - 10 - (phase * 2.2);
+          wy = pad + h * (0.25 + (i % 3) * 0.28) - phase * 2.5;
+          ang = -Math.PI * 0.68;
+        } else if (i % 4 === 1) {
+          // Right side wisp sweeping up-right
+          wx = pad + w + 10 + (phase * 2.2);
+          wy = pad + h * (0.25 + (i % 3) * 0.28) - phase * 2.5;
+          ang = -Math.PI * 0.32;
+        } else if (i % 4 === 2) {
+          // Top floating lick
+          wx = pad + w * (0.14 + frac * 0.72);
+          wy = pad - 16 - (phase * 2.4);
+          ang = -Math.PI * 0.5 + (phase % 2 === 0 ? 0.16 : -0.16);
+        } else {
+          // Bottom corner curl
+          const leftSide = (i % 2 === 0);
+          wx = leftSide ? (pad + w * 0.12) : (pad + w * 0.88);
+          wy = pad + h + 11 + (phase * 1.4);
+          ang = leftSide ? -Math.PI * 0.78 : -Math.PI * 0.22;
+        }
+        const len = 10 + (phase % 3) * 4.5;
+        const wid = 3.2 + (phase % 2) * 1.4;
+        ctx.save();
+        ctx.translate(wx, wy);
+        ctx.rotate(ang);
+        ctx.globalAlpha = 0.65 + (phase === 2 ? 0.3 : 0.15);
+        ctx.beginPath();
+        ctx.moveTo(len, 0);
+        ctx.quadraticCurveTo(0, -wid, -len * 0.55, 0);
+        ctx.quadraticCurveTo(0, wid * 0.85, len, 0);
+        ctx.closePath();
+        ctx.fillStyle = fillCol;
+        ctx.fill();
+        ctx.strokeStyle = rimCol;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.restore();
+      }
       ctx.restore();
     }
 
@@ -6169,9 +6259,9 @@
         ctx.save();
         ctx.globalAlpha = pulse;
         ctx.strokeStyle = cfg.cMid;
-        ctx.lineWidth = 4;
+        ctx.lineWidth = 4.5;
         ctx.shadowColor = cfg.cOuter;
-        ctx.shadowBlur = 14 + pulse * 6;
+        ctx.shadowBlur = 16 + pulse * 6;
         ctx.strokeRect(pad - 1, pad - 1, inst.w + 2, inst.h + 2);
         ctx.restore();
         return;
@@ -6183,7 +6273,7 @@
         inst.anchorsH = inst.h;
       }
 
-      let outerFill = cfg.cOuter, midFill = cfg.cMid, coreFill = cfg.cCore, glowCol = cfg.cMid;
+      let outerFill = cfg.cOuter, midFill = cfg.cMid, rimCol = cfg.cRim, glowCol = cfg.cMid;
       if (cfg.mythic) {
         const ang = mythicShift;
         const gx0 = cw * 0.5 + Math.cos(ang) * cw * 0.55;
@@ -6203,10 +6293,24 @@
         glowCol = Math.sin(ang) >= 0 ? '#39ff14' : '#00e5ff';
       }
 
-      // 3 nested connected flame layers cycling cleanly through 5 GD frames
-      drawConnectedFlameLayer(ctx, inst.anchors, frameIdx, cfg.minH, cfg.maxH, 1.0, outerFill, glowCol, cfg.glow);
-      drawConnectedFlameLayer(ctx, inst.anchors, (frameIdx + 2) % 5, cfg.minH * 0.72, cfg.maxH * 0.72, 1.0, midFill, glowCol, cfg.glow * 0.45);
-      drawConnectedFlameLayer(ctx, inst.anchors, (frameIdx + 4) % 5, cfg.minH * 0.36, cfg.maxH * 0.38, 1.0, coreFill, coreFill, 4);
+      // 1) Outer saturated glowing sweeping flame aura
+      drawSweepingFlameAura(ctx, inst.anchors, frameIdx, cfg.minH, cfg.maxH, 1.0, outerFill, rimCol, 1.8, glowCol, cfg.glow);
+      // 2) Vibrant mid sweeping flame silhouette (offset frame for lively dancing motion)
+      drawSweepingFlameAura(ctx, inst.anchors, (frameIdx + 2) % 5, cfg.minH * 0.72, cfg.maxH * 0.76, 1.0, midFill, null, 0, glowCol, cfg.glow * 0.45);
+      // 3) Blazing white-hot inner aura hugging the entire button border (iconic GD look!)
+      drawSweepingFlameAura(ctx, inst.anchors, (frameIdx + 4) % 5, cfg.minH * 0.42, cfg.maxH * 0.44, 1.0, 'rgba(255,255,255,0.92)', '#ffffff', 1.4, '#ffffff', 8);
+      // 4) Crisp stylized flame-blade wisps outside the corners/edges
+      drawFlameWisps(ctx, inst.w, inst.h, pad, cfg.wisps, frameIdx, midFill, '#ffffff', glowCol);
+
+      // 5) Punch out the button's interior so the card background & white text stay 100% crisp!
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.beginPath();
+      const br = Math.min(16, inst.h * 0.25);
+      if (ctx.roundRect) ctx.roundRect(pad + 2, pad + 2, Math.max(4, inst.w - 4), Math.max(4, inst.h - 4), br);
+      else ctx.rect(pad + 2, pad + 2, Math.max(4, inst.w - 4), Math.max(4, inst.h - 4));
+      ctx.fill();
+      ctx.restore();
     }
 
     function attach(el) {
