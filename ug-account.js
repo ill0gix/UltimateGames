@@ -3352,7 +3352,7 @@
   function maybeSeedBuiltinUserGames(allDocs) {
     purgeAntigravityAccount();
     if (builtinCheckersSeeded || !db) return;
-    const SEED_T = 1798737000000;
+    const SEED_T = 1798738000000;
     const existing = allDocs.find(x => x && x.id === 'ug_checkers_v1');
     const isOldAuthor = existing && nk(existing.authorUser) === 'antigravity';
     if (existing && (existing._deleted || existing.status === 'deleted' || (!isOldAuthor && (existing.t || 0) >= SEED_T))) {
@@ -3361,7 +3361,7 @@
     }
     builtinCheckersSeeded = true;
     Promise.all([
-      fetch('./checkers-user-game.html?v=20261231c').then(r => r.ok ? r.text() : '').catch(() => ''),
+      fetch('./checkers-user-game.html?v=20270101d').then(r => r.ok ? r.text() : '').catch(() => ''),
       db.doc('names/ultimategames').get().then(s => (s && s.exists && s.data() && s.data().uid) || '').catch(() => '')
     ]).then(([html, ugUid]) => {
       if (!html || html.length < 200 || !db) return;
@@ -3379,7 +3379,7 @@
       };
       const doc = Object.assign({}, base, {
         html,
-        desc: 'Choose both team colors and battle AI (Easy, Normal, Hard, Expert, Extreme) — or create Public/Private code rooms for live Online Battles with UltimateGames players!',
+        desc: 'Choose both team colors and battle AI (Easy to Extreme), watch AI vs AI battles at 1x–50x speed, or create Public/Private code rooms for live Online Battles!',
         authorUid,
         authorUser: 'UltimateGames',
         authorDisp: 'UltimateGames',

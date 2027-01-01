@@ -36,19 +36,49 @@
     -webkit-background-clip: text; background-clip: text; color: transparent;
   }
   .tabs {
-    display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px;
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 14px;
   }
   .tab {
     cursor: pointer; border: 1.5px solid rgba(255,255,255,0.14);
     background: rgba(255,255,255,0.05); color: #94a3b8;
-    font: 900 13.5px system-ui, sans-serif; padding: 10px 12px; border-radius: 13px;
-    transition: all 0.14s;
+    font: 900 12.5px system-ui, sans-serif; padding: 9px 6px; border-radius: 13px;
+    transition: all 0.14s; white-space: nowrap;
   }
   .tab.on {
     border-color: #00e5ff; color: #fff;
     background: linear-gradient(135deg, rgba(0,229,255,0.22), rgba(57,255,20,0.14));
     box-shadow: 0 0 18px rgba(0,229,255,0.22);
   }
+  .diff-sel {
+    width: 100%; margin-top: 8px; padding: 7px 10px; border-radius: 10px;
+    background: rgba(5, 9, 22, 0.92); color: #fff; font: 800 12.5px system-ui, sans-serif;
+    border: 1.5px solid rgba(0, 229, 255, 0.35); outline: none; cursor: pointer;
+  }
+  .speed-card {
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(0,229,255,0.22);
+    border-radius: 14px; padding: 10px 12px; margin-top: 10px;
+  }
+  .speed-head {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 12px; font-weight: 900; color: #cbd5e1; margin-bottom: 6px;
+  }
+  .speed-val { color: #39ff14; font-size: 14px; font-weight: 900; }
+  .speed-range { width: 100%; accent-color: #39ff14; cursor: pointer; }
+  .spd-presets { display: flex; gap: 5px; margin-top: 6px; flex-wrap: wrap; }
+  .spd-btn {
+    cursor: pointer; border: 1px solid rgba(255,255,255,0.18);
+    background: rgba(255,255,255,0.06); color: #cbd5e1;
+    font: 900 11px system-ui, sans-serif; padding: 4px 8px; border-radius: 8px;
+  }
+  .spd-btn.on, .spd-btn:hover { border-color: #39ff14; color: #041019; background: #39ff14; }
+  .aivai-bar {
+    width: 100%; max-width: 620px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    padding: 7px 12px; border-radius: 12px;
+    background: rgba(10, 16, 34, 0.92); border: 1px solid rgba(57, 255, 20, 0.35);
+    font-size: 12px; font-weight: 800;
+  }
+  .aivai-bar input[type="range"] { width: 125px; accent-color: #39ff14; cursor: pointer; }
   .sec-lbl {
     font-size: 11.5px; font-weight: 900; letter-spacing: 0.08em;
     color: #94a3b8; text-transform: uppercase; margin: 12px 0 7px;
@@ -252,7 +282,8 @@
 
     <div class="tabs">
       <button class="tab on" id="tab-ai" type="button">🤖 VS AI</button>
-      <button class="tab" id="tab-online" type="button">🌐 ONLINE BATTLE</button>
+      <button class="tab" id="tab-aivai" type="button">⚔️ AI vs AI</button>
+      <button class="tab" id="tab-online" type="button">🌐 ONLINE</button>
     </div>
 
     <!-- VS AI PANEL -->
@@ -285,6 +316,59 @@
       </div>
 
       <button class="go-btn" id="btn-start-ai" type="button">▶ START AI BATTLE</button>
+    </div>
+
+    <!-- AI VS AI WATCH PANEL -->
+    <div id="panel-aivai" class="hide">
+      <div class="sec-lbl">Bot Teams &amp; Difficulties</div>
+      <div class="col-grid">
+        <div class="col-card">
+          <div class="col-head">
+            <span>BOT 1 (BOTTOM)</span>
+            <span class="mini-piece" id="prev-b1"></span>
+          </div>
+          <div class="swatches" id="sw-b1"></div>
+          <select class="diff-sel" id="sel-b1-diff" aria-label="Bot 1 Difficulty">
+            <option value="easy">Easy AI</option>
+            <option value="normal">Normal AI</option>
+            <option value="hard" selected>Hard AI</option>
+            <option value="expert">Expert AI</option>
+            <option value="extreme">Extreme AI</option>
+          </select>
+        </div>
+        <div class="col-card">
+          <div class="col-head">
+            <span>BOT 2 (TOP)</span>
+            <span class="mini-piece" id="prev-b2"></span>
+          </div>
+          <div class="swatches" id="sw-b2"></div>
+          <select class="diff-sel" id="sel-b2-diff" aria-label="Bot 2 Difficulty">
+            <option value="easy">Easy AI</option>
+            <option value="normal">Normal AI</option>
+            <option value="hard">Hard AI</option>
+            <option value="expert" selected>Expert AI</option>
+            <option value="extreme">Extreme AI</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="speed-card">
+        <div class="speed-head">
+          <span>⚡ BATTLE SPEED (1x – 50x)</span>
+          <span class="speed-val" id="menu-spd-val">1x</span>
+        </div>
+        <input class="speed-range" id="menu-spd-range" type="range" min="1" max="50" step="1" value="1">
+        <div class="spd-presets" id="menu-spd-presets">
+          <button class="spd-btn on" data-s="1" type="button">1x</button>
+          <button class="spd-btn" data-s="2" type="button">2x</button>
+          <button class="spd-btn" data-s="5" type="button">5x</button>
+          <button class="spd-btn" data-s="10" type="button">10x</button>
+          <button class="spd-btn" data-s="25" type="button">25x</button>
+          <button class="spd-btn" data-s="50" type="button">50x</button>
+        </div>
+      </div>
+
+      <button class="go-btn" id="btn-start-aivai" type="button">⚔️ WATCH AI BATTLE</button>
     </div>
 
     <!-- ONLINE PANEL -->
@@ -392,6 +476,21 @@
       </div>
     </div>
 
+    <div class="aivai-bar hide" id="aivai-bar">
+      <div style="display:flex;align-items:center;gap:6px">
+        <button class="sm-btn go" id="btn-aivai-pause" type="button">⏸ Pause</button>
+        <span style="color:#94a3b8" id="aivai-moves">Move 0</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+        <span style="color:#39ff14;font-weight:900" id="hud-spd-val">⚡ 1x</span>
+        <input id="hud-spd-range" type="range" min="1" max="50" step="1" value="1" aria-label="AI Battle Speed">
+        <button class="spd-btn on" data-hs="1" type="button">1x</button>
+        <button class="spd-btn" data-hs="5" type="button">5x</button>
+        <button class="spd-btn" data-hs="15" type="button">15x</button>
+        <button class="spd-btn" data-hs="50" type="button">50x</button>
+      </div>
+    </div>
+
     <div class="status-line" id="status-line">Your turn!</div>
 
     <div class="board-wrap">
@@ -429,8 +528,14 @@
   const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
   // State
-  let mode = 'ai'; // 'ai' | 'online'
+  let mode = 'ai'; // 'ai' | 'aivai' | 'online'
   let aiDiff = 'normal';
+  let ai1Diff = 'hard';
+  let ai2Diff = 'expert';
+  let aiSpeed = 1; // 1x to 50x
+  let aiPaused = false;
+  let aiMovesCount = 0;
+  let noProgressMoves = 0;
   let colP1 = '#ff3b5c';
   let colP2 = '#00e5ff';
   let colOnline = '#39ff14';
@@ -704,7 +809,17 @@
       return ((eb === 0 || eb === 7) ? 1 : 0) - ((ea === 0 || ea === 7) ? 1 : 0);
     });
   }
-  function chooseAiMove(b, diff) {
+  function chooseAiMove(b, diff, side, speedScale) {
+    // Symmetric support for Bot 1 (side === 1) by flipping board perspective and flipping the move back!
+    if (side === 1) {
+      const flipped = flipBoardPerspective(b);
+      const fm = chooseAiMove(flipped, diff, -1, speedScale);
+      if (!fm) return null;
+      return {
+        path: fm.path.map(([r, c]) => [7 - r, 7 - c]),
+        caps: fm.caps.map(([r, c]) => [7 - r, 7 - c])
+      };
+    }
     const moves = getAllFullMoves(b, -1);
     if (!moves.length) return null;
     if (moves.length === 1) return moves[0];
@@ -717,17 +832,23 @@
       }
       return best;
     }
+    const spd = Math.max(1, Number(speedScale) || 1);
     const advanced = (diff === 'hard' || diff === 'expert' || diff === 'extreme');
-    const maxDepth = diff === 'normal' ? 2 : (diff === 'hard' ? 4 : (diff === 'expert' ? 6 : 8));
-    const deadline = performance.now() + (diff === 'extreme' ? 620 : (diff === 'expert' ? 420 : 250));
+    const baseDepth = diff === 'normal' ? 2 : (diff === 'hard' ? 4 : (diff === 'expert' ? 6 : 8));
+    // At high watch speeds (10x-50x), keep search snappy so bots fly at true high speed!
+    const maxDepth = spd >= 25 ? Math.min(baseDepth, diff === 'extreme' ? 4 : (diff === 'expert' ? 3 : 2))
+      : (spd >= 8 ? Math.min(baseDepth, diff === 'extreme' ? 5 : (diff === 'expert' ? 4 : baseDepth)) : baseDepth);
+    const baseMs = diff === 'extreme' ? 620 : (diff === 'expert' ? 420 : 250);
+    const budgetMs = Math.max(8, Math.round(baseMs / Math.pow(spd, 0.85)));
+    const deadline = performance.now() + budgetMs;
     let aborted = false;
-    function alphabeta(st, depth, alpha, beta, side) {
+    function alphabeta(st, depth, alpha, beta, sideTurn) {
       if (performance.now() > deadline) { aborted = true; return evaluateBoard(st, advanced); }
-      const mvs = getAllFullMoves(st, side);
-      if (!mvs.length) return side === -1 ? (-90000 - depth * 100) : (90000 + depth * 100);
+      const mvs = getAllFullMoves(st, sideTurn);
+      if (!mvs.length) return sideTurn === -1 ? (-90000 - depth * 100) : (90000 + depth * 100);
       if (depth <= 0) return evaluateBoard(st, advanced);
       const ordered = advanced ? orderMoves(mvs) : mvs;
-      if (side === -1) {
+      if (sideTurn === -1) {
         let best = -1e9;
         for (const m of ordered) {
           const val = alphabeta(applyFullMove(st, m), depth - 1, alpha, beta, 1);
@@ -748,13 +869,14 @@
       }
     }
     let bestMove = moves[0];
-    const startDepth = diff === 'extreme' ? 2 : maxDepth;
+    const startDepth = (diff === 'extreme' || spd > 1) ? Math.min(2, maxDepth) : maxDepth;
     const orderedRoot = orderMoves(moves);
     for (let d = startDepth; d <= maxDepth; d++) {
       aborted = false;
       let curBest = orderedRoot[0], curScore = -1e9;
       for (const m of orderedRoot) {
-        const sc = alphabeta(applyFullMove(b, m), d - 1, -1e9, 1e9, 1) + (diff === 'normal' ? (Math.random() * 8 - 4) : 0);
+        const jitter = (diff === 'normal' || spd > 1) ? (Math.random() * 6 - 3) : 0;
+        const sc = alphabeta(applyFullMove(b, m), d - 1, -1e9, 1e9, 1) + jitter;
         if (aborted) break;
         if (sc > curScore) { curScore = sc; curBest = m; }
       }
@@ -765,7 +887,7 @@
   }
 
   // =========================================================================
-  // INTERACTIVE GAME FLOW (VS AI & ONLINE)
+  // INTERACTIVE GAME FLOW (VS AI, AI VS AI WATCH & ONLINE)
   // =========================================================================
   function spawnFx(r, c, color, count) {
     const flipped = (mode === 'online' && myOnlineSide === -1);
@@ -784,6 +906,7 @@
     activeRoomId = '';
     myOnlineSide = 1;
     isSpectating = false;
+    aiPaused = false;
     leftPromptShownFor = '';
     clearTimeout(aiTimer);
     aiThinking = false;
@@ -810,6 +933,95 @@
     updateHud();
     if (!gameOver && turn === -1) scheduleAiTurn();
     saveAiGame();
+  }
+
+  function startAiVsAi() {
+    mode = 'aivai';
+    activeRoomId = '';
+    myOnlineSide = 0;
+    isSpectating = false;
+    aiPaused = false;
+    aiMovesCount = 0;
+    noProgressMoves = 0;
+    leftPromptShownFor = '';
+    clearTimeout(aiTimer);
+    aiThinking = false;
+    document.getElementById('left-modal').classList.add('hide');
+    document.getElementById('banner').classList.add('hide');
+    board = makeInitialBoard();
+    turn = 1;
+    lastMove = null;
+    gameOver = false;
+    winner = 0;
+    sel = null;
+    chainPos = null;
+    history = [];
+    legalMoves = [];
+    syncSpeedUI();
+    showScreen('game');
+    updateHud();
+    scheduleAiVsAiTurn();
+  }
+
+  function scheduleAiVsAiTurn() {
+    clearTimeout(aiTimer);
+    if (mode !== 'aivai' || gameOver || aiPaused) return;
+    const delayMs = Math.max(10, Math.round(520 / aiSpeed));
+    aiThinking = true;
+    aiTimer = setTimeout(() => {
+      aiThinking = false;
+      if (mode !== 'aivai' || gameOver || aiPaused) return;
+      const side = turn;
+      const diff = side === 1 ? ai1Diff : ai2Diff;
+      const mv = chooseAiMove(board, diff, side, aiSpeed);
+      if (!mv) { checkGameOver(); return; }
+      const stepDelay = aiSpeed >= 25 ? 0 : Math.max(10, Math.round(240 / aiSpeed));
+      let stepIdx = 0;
+      let anyCapOrPromo = false;
+
+      function runStep() {
+        if (mode !== 'aivai' || gameOver) return;
+        const [fr, fc] = mv.path[stepIdx];
+        const [tr, tc] = mv.path[stepIdx + 1];
+        const cap = mv.caps.length > stepIdx ? mv.caps[stepIdx] : null;
+        let v = board[fr][fc];
+        board[fr][fc] = 0;
+        if (cap) {
+          anyCapOrPromo = true;
+          if (aiSpeed < 30) spawnFx(cap[0], cap[1], side === 1 ? getP2Color() : getP1Color(), 14);
+          board[cap[0]][cap[1]] = 0;
+        }
+        const promoted = (v === 1 && tr === 0) || (v === -1 && tr === 7);
+        if (promoted) {
+          anyCapOrPromo = true;
+          v = v > 0 ? 2 : -2;
+          if (aiSpeed < 35) spawnFx(tr, tc, '#ffd400', 18);
+        }
+        board[tr][tc] = v;
+        lastMove = { fr, fc, tr, tc };
+        if (promoted && aiSpeed < 20) sfxKing();
+        else if (cap && aiSpeed < 15) sfxCapture();
+        else if (aiSpeed < 10) sfxMove();
+
+        stepIdx++;
+        if (stepIdx < mv.path.length - 1) {
+          if (stepDelay <= 0) runStep();
+          else { updateHud(); aiTimer = setTimeout(runStep, stepDelay); }
+        } else {
+          aiMovesCount++;
+          noProgressMoves = anyCapOrPromo ? 0 : (noProgressMoves + 1);
+          turn = -side;
+          if (noProgressMoves >= 80) {
+            finishGame(2, `Draw after ${aiMovesCount} moves (40 turns without capture or promotion).`);
+            return;
+          }
+          const ended = checkGameOver();
+          updateHud();
+          if (!ended && !aiPaused) scheduleAiVsAiTurn();
+        }
+      }
+      runStep();
+    }, delayMs);
   }
 
   function continueOnlineVsNormalBot() {
@@ -851,13 +1063,25 @@
     legalMoves = [];
     sel = null;
     chainPos = null;
+    clearTimeout(aiTimer);
     sfxWin();
     updateHud();
     document.getElementById('left-modal').classList.add('hide');
     const ban = document.getElementById('banner');
     const tEl = document.getElementById('ban-title');
     const sEl = document.getElementById('ban-sub');
-    if (mode === 'ai') {
+    if (mode === 'aivai') {
+      if (winSide === 2) {
+        tEl.textContent = '🤝 DRAW!';
+        tEl.style.color = '#ffd400';
+        sEl.textContent = customReason || `Draw after ${aiMovesCount} moves!`;
+      } else {
+        const wBot = winSide === 1 ? `BOT 1 (${DIFF_LABELS[ai1Diff]})` : `BOT 2 (${DIFF_LABELS[ai2Diff]})`;
+        tEl.textContent = `🤖 ${wBot} WINS!`;
+        tEl.style.color = winSide === 1 ? colP1 : colP2;
+        sEl.textContent = `Finished in ${aiMovesCount} moves at ${aiSpeed}x speed!`;
+      }
+    } else if (mode === 'ai') {
       tEl.textContent = winSide === 1 ? '🏆 YOU WIN!' : '🤖 AI WINS!';
       tEl.style.color = winSide === 1 ? '#39ff14' : '#ff3b5c';
       sEl.textContent = winSide === 1
@@ -1373,7 +1597,7 @@
       }
     }
 
-    const canAct = !gameOver && !aiThinking && (mode === 'ai' ? turn === 1 : (!isSpectating && turn === myOnlineSide && legalMoves.length > 0));
+    const canAct = !gameOver && !aiThinking && (mode === 'ai' ? turn === 1 : (mode === 'online' && !isSpectating && turn === myOnlineSide && legalMoves.length > 0));
     if (canAct) {
       const pulse = 0.55 + 0.45 * Math.sin(ts * 0.007);
       const forcedJump = legalMoves.length > 0 && legalMoves[0].isJump;
@@ -1441,7 +1665,7 @@
 
   cv.addEventListener('pointerdown', e => {
     e.preventDefault();
-    if (gameOver || aiThinking) return;
+    if (gameOver || aiThinking || mode === 'aivai') return;
     if (mode === 'ai' && turn !== 1) return;
     if (mode === 'online') {
       const rm = onlineRooms.find(x => x.id === activeRoomId);
@@ -1485,23 +1709,46 @@
     }
   }
 
+  function syncSpeedUI() {
+    aiSpeed = Math.max(1, Math.min(50, Math.round(Number(aiSpeed) || 1)));
+    const mv = document.getElementById('menu-spd-val');
+    const mr = document.getElementById('menu-spd-range');
+    const hv = document.getElementById('hud-spd-val');
+    const hr = document.getElementById('hud-spd-range');
+    if (mv) mv.textContent = aiSpeed + 'x';
+    if (mr) mr.value = String(aiSpeed);
+    if (hv) hv.textContent = '⚡ ' + aiSpeed + 'x';
+    if (hr) hr.value = String(aiSpeed);
+    document.querySelectorAll('[data-s]').forEach(b => b.classList.toggle('on', Number(b.dataset.s) === aiSpeed));
+    document.querySelectorAll('[data-hs]').forEach(b => b.classList.toggle('on', Number(b.dataset.hs) === aiSpeed));
+  }
+
   function updateHud() {
     const cnt = board.length === 8 ? countPieces(board) : { p1: 12, p2: 12 };
     const rm = mode === 'online' ? onlineRooms.find(x => x.id === activeRoomId) : null;
     const c1 = getP1Color(), c2 = getP2Color();
     document.getElementById('hud-c1').style.background = c1;
     document.getElementById('hud-c2').style.background = c2;
-    document.getElementById('hud-n1').textContent = mode === 'online' ? (rm ? rm.p1Name : 'Player 1') : 'You';
-    document.getElementById('hud-n2').textContent = mode === 'online'
-      ? (rm && rm.p2Name ? rm.p2Name : 'Waiting...')
-      : `AI (${DIFF_LABELS[aiDiff]})`;
+    document.getElementById('hud-n1').textContent = mode === 'aivai'
+      ? `Bot 1 (${DIFF_LABELS[ai1Diff]})`
+      : (mode === 'online' ? (rm ? rm.p1Name : 'Player 1') : 'You');
+    document.getElementById('hud-n2').textContent = mode === 'aivai'
+      ? `Bot 2 (${DIFF_LABELS[ai2Diff]})`
+      : (mode === 'online' ? (rm && rm.p2Name ? rm.p2Name : 'Waiting...') : `AI (${DIFF_LABELS[aiDiff]})`);
     document.getElementById('hud-s1').textContent = `${cnt.p1} left`;
     document.getElementById('hud-s2').textContent = `${cnt.p2} left`;
     document.getElementById('hud-p1').classList.toggle('turn', !gameOver && turn === 1);
     document.getElementById('hud-p2').classList.toggle('turn', !gameOver && turn === -1);
     document.getElementById('btn-undo').classList.toggle('hide', mode !== 'ai');
-    document.getElementById('btn-restart').classList.toggle('hide', mode !== 'ai');
+    document.getElementById('btn-restart').classList.toggle('hide', mode === 'online');
     document.getElementById('btn-resign').classList.toggle('hide', mode !== 'online' || isSpectating || gameOver);
+    document.getElementById('aivai-bar').classList.toggle('hide', mode !== 'aivai');
+    if (mode === 'aivai') {
+      document.getElementById('aivai-moves').textContent = 'Move ' + aiMovesCount;
+      const pBtn = document.getElementById('btn-aivai-pause');
+      pBtn.textContent = aiPaused ? '▶ Resume' : '⏸ Pause';
+      pBtn.classList.toggle('go', aiPaused);
+    }
     const codePill = document.getElementById('hud-code-pill');
     if (mode === 'online' && rm && rm.code) {
       codePill.textContent = 'CODE: ' + rm.code;
@@ -1514,6 +1761,15 @@
     if (gameOver) {
       stEl.textContent = 'Match finished!';
       stEl.style.color = '#ffd400';
+    } else if (mode === 'aivai') {
+      if (aiPaused) {
+        stEl.textContent = `⏸ Paused at Move ${aiMovesCount} (${aiSpeed}x)`;
+        stEl.style.color = '#ffd400';
+      } else {
+        const who = turn === 1 ? `Bot 1 (${DIFF_LABELS[ai1Diff]})` : `Bot 2 (${DIFF_LABELS[ai2Diff]})`;
+        stEl.textContent = `⚔️ Watching AI Battle · ${who}'s turn (${aiSpeed}x)`;
+        stEl.style.color = turn === 1 ? '#39ff14' : '#00e5ff';
+      }
     } else if (mode === 'online') {
       if (!rm || rm.status !== 'playing') {
         stEl.textContent = '⏳ Waiting in room...';
@@ -1557,11 +1813,14 @@
       inp.oninput = () => { setVal(inp.value); savePrefs(); renderSw(); };
     }
     renderSw();
+    return renderSw;
   }
 
   loadPrefs();
-  buildSwatches('sw-p1', 'prev-p1', () => colP1, v => { colP1 = v; });
-  buildSwatches('sw-p2', 'prev-p2', () => colP2, v => { colP2 = v; });
+  const refP1 = buildSwatches('sw-p1', 'prev-p1', () => colP1, v => { colP1 = v; refB1(); });
+  const refP2 = buildSwatches('sw-p2', 'prev-p2', () => colP2, v => { colP2 = v; refB2(); });
+  const refB1 = buildSwatches('sw-b1', 'prev-b1', () => colP1, v => { colP1 = v; refP1(); });
+  const refB2 = buildSwatches('sw-b2', 'prev-b2', () => colP2, v => { colP2 = v; refP2(); });
   buildSwatches('sw-on', 'prev-on', () => colOnline, v => { colOnline = v; });
   buildSwatches('sw-rm', 'prev-rm', () => colOnline, v => {
     colOnline = v;
@@ -1586,19 +1845,39 @@
     };
   });
 
-  document.getElementById('tab-ai').onclick = () => {
-    document.getElementById('tab-ai').classList.add('on');
-    document.getElementById('tab-online').classList.remove('on');
-    document.getElementById('panel-ai').classList.remove('hide');
-    document.getElementById('panel-online').classList.add('hide');
+  document.getElementById('sel-b1-diff').onchange = e => { ai1Diff = e.target.value; };
+  document.getElementById('sel-b2-diff').onchange = e => { ai2Diff = e.target.value; };
+  const setSpeed = (val) => {
+    aiSpeed = Math.max(1, Math.min(50, Math.round(Number(val) || 1)));
+    syncSpeedUI();
+    if (mode === 'aivai' && !gameOver && !aiPaused) {
+      updateHud();
+      scheduleAiVsAiTurn();
+    }
   };
-  document.getElementById('tab-online').onclick = () => {
-    document.getElementById('tab-online').classList.add('on');
-    document.getElementById('tab-ai').classList.remove('on');
-    document.getElementById('panel-online').classList.remove('hide');
-    document.getElementById('panel-ai').classList.add('hide');
-    renderRoomsList();
+  document.getElementById('menu-spd-range').oninput = e => setSpeed(e.target.value);
+  document.getElementById('hud-spd-range').oninput = e => setSpeed(e.target.value);
+  document.querySelectorAll('[data-s]').forEach(b => { b.onclick = () => setSpeed(b.dataset.s); });
+  document.querySelectorAll('[data-hs]').forEach(b => { b.onclick = () => setSpeed(b.dataset.hs); });
+  document.getElementById('btn-aivai-pause').onclick = () => {
+    if (mode !== 'aivai' || gameOver) return;
+    aiPaused = !aiPaused;
+    if (aiPaused) clearTimeout(aiTimer);
+    else scheduleAiVsAiTurn();
+    updateHud();
   };
+  syncSpeedUI();
+
+  function setMenuTab(which) {
+    ['ai', 'aivai', 'online'].forEach(k => {
+      document.getElementById('tab-' + k).classList.toggle('on', k === which);
+      document.getElementById('panel-' + k).classList.toggle('hide', k !== which);
+    });
+    if (which === 'online') renderRoomsList();
+  }
+  document.getElementById('tab-ai').onclick = () => setMenuTab('ai');
+  document.getElementById('tab-aivai').onclick = () => setMenuTab('aivai');
+  document.getElementById('tab-online').onclick = () => setMenuTab('online');
 
   document.getElementById('vis-pub').onclick = () => {
     createPrivate = false;
@@ -1612,6 +1891,7 @@
   };
 
   document.getElementById('btn-start-ai').onclick = () => { clearAiSave(); startAiGame(null); };
+  document.getElementById('btn-start-aivai').onclick = () => startAiVsAi();
   document.getElementById('btn-create-room').onclick = () => createOnlineRoom();
   document.getElementById('btn-join-code').onclick = () => joinByCode();
   document.getElementById('join-code-in').addEventListener('keydown', e => { if (e.key === 'Enter') joinByCode(); });
@@ -1630,10 +1910,14 @@
   document.getElementById('btn-menu').onclick = () => {
     clearTimeout(aiTimer);
     aiThinking = false;
+    aiPaused = false;
     leaveCurrentOnlineRoom();
     showScreen('menu');
   };
-  document.getElementById('btn-restart').onclick = () => { clearAiSave(); startAiGame(null); };
+  document.getElementById('btn-restart').onclick = () => {
+    if (mode === 'aivai') startAiVsAi();
+    else { clearAiSave(); startAiGame(null); }
+  };
   document.getElementById('btn-undo').onclick = () => {
     if (mode !== 'ai' || aiThinking || !history.length) return;
     const prev = history.pop();
@@ -1656,8 +1940,9 @@
   };
   document.getElementById('ban-again').onclick = () => {
     document.getElementById('banner').classList.add('hide');
-    if (mode === 'ai') { clearAiSave(); startAiGame(null); }
-    else { activeRoomId = ''; showScreen('menu'); document.getElementById('tab-online').click(); }
+    if (mode === 'aivai') startAiVsAi();
+    else if (mode === 'ai') { clearAiSave(); startAiGame(null); }
+    else { activeRoomId = ''; showScreen('menu'); setMenuTab('online'); }
   };
   document.getElementById('ban-menu').onclick = () => {
     document.getElementById('banner').classList.add('hide');
@@ -1686,7 +1971,6 @@
         const rm = onlineRooms.find(x => x.id === activeRoomId);
         if (rm) syncFromRoom(rm);
         else {
-          // Host cancelled lobby
           activeRoomId = '';
           showScreen('menu');
         }
@@ -1698,7 +1982,7 @@
   }
 
   window.CheckersGame = {
-    getState: () => ({ mode, aiDiff, colP1, colP2, colOnline, createPrivate, turn, gameOver, winner, activeRoomId, rooms: onlineRooms.length, pieces: board.length === 8 ? countPieces(board) : null }),
+    getState: () => ({ mode, aiDiff, ai1Diff, ai2Diff, aiSpeed, aiPaused, aiMovesCount, colP1, colP2, colOnline, createPrivate, turn, gameOver, winner, activeRoomId, rooms: onlineRooms.length, pieces: board.length === 8 ? countPieces(board) : null }),
     chooseAiMove
   };
 })();
