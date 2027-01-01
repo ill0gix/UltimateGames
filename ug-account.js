@@ -582,6 +582,7 @@
     }
   }
 
+  let lastNameBeatKey = '';
   function beatPresence(forceInactive) {
     if (!db || !uid || !state.user || state.banned) return;
     const active = forceInactive ? false : isPageActive();
@@ -596,7 +597,11 @@
     onlineMap[uid] = rec;
     nameMap[k] = { uid, name: state.user, t: now };
     db.doc('online/' + uid).set(rec).catch(() => {});
-    db.doc('names/' + k).set({ uid, sid, name: state.user, t: now }).catch(() => {});
+    const nameKey = k + '|' + uid + '|' + state.user;
+    if (lastNameBeatKey !== nameKey) {
+      lastNameBeatKey = nameKey;
+      db.doc('names/' + k).set({ uid, sid, name: state.user, t: now }).catch(() => {});
+    }
   }
 
   let hbWired = false;
@@ -640,12 +645,12 @@
         if (state.user && !state.banned && isPageActive()) {
           getSessionInfo(uid);
         }
-      }, 1000);
+      }, 5000);
     }
     if (hbTimer) return;
     hbTimer = setInterval(() => {
       if (state.user && !state.banned && isPageActive()) beatPresence();
-    }, 15000);
+    }, 25000);
   }
 
   function watchProfile() {
@@ -5206,7 +5211,11 @@
       }
     } catch (_) {}
 
-    setInterval(reconcileAdminEvents, 1000);
+    setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (!adminEventDocs.length && !document.getElementById('ug-ev-hud')) return;
+      reconcileAdminEvents();
+    }, 1000);
   }
 
   function getActiveAdminEvents() {
@@ -6359,11 +6368,19 @@
 
     function boot() {
       scan();
+      let scanT = 0;
+      const schedScan = () => {
+        if (scanT || (typeof document !== 'undefined' && document.hidden)) return;
+        scanT = setTimeout(() => { scanT = 0; scan(); }, 250);
+      };
       try {
-        const mo = new MutationObserver(() => scan());
+        const mo = new MutationObserver(schedScan);
         mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
       } catch (_) {}
-      setInterval(scan, 1500);
+      setInterval(() => {
+        if (typeof document !== 'undefined' && document.hidden) return;
+        scan();
+      }, 4000);
     }
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

@@ -154,11 +154,44 @@
     try { sessionStorage.setItem(TAB_KEY, tabId); } catch (_) {}
   }
 
+  let persistTimer = 0;
+  let persistDirtyDb = false;
+  let persistDirtyKv = false;
+
+  function flushLocalPersistNow() {
+    if (persistTimer) { clearTimeout(persistTimer); persistTimer = 0; }
+    if (!persistDirtyDb && !persistDirtyKv) return;
+    const doDb = persistDirtyDb;
+    const doKv = persistDirtyKv;
+    persistDirtyDb = false;
+    persistDirtyKv = false;
+    if (doDb) lsSetJson(DB_KEY, store);
+    if (doKv) {
+      lsSetJson(KV_KEY, kv);
+      writeWinName({ kv });
+    }
+    if (doDb || doKv) idbSet('bundle', { db: store, kv });
+  }
+
+  function scheduleLocalPersist(dirtyDb, dirtyKv) {
+    if (dirtyDb) persistDirtyDb = true;
+    if (dirtyKv) persistDirtyKv = true;
+    if (persistTimer) return;
+    persistTimer = setTimeout(flushLocalPersistNow, 2500);
+  }
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('pagehide', flushLocalPersistNow);
+    window.addEventListener('beforeunload', flushLocalPersistNow);
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) flushLocalPersistNow();
+      });
+    }
+  }
+
   function persistAllLocal(dbOp, kvPatch) {
-    lsSetJson(DB_KEY, store);
-    lsSetJson(KV_KEY, kv);
-    writeWinName({ db: store, kv });
-    idbSet('bundle', { db: store, kv });
+    scheduleLocalPersist(true, !!kvPatch);
     if (dbOp || kvPatch) {
       const payload = {};
       if (dbOp) payload.dbOp = dbOp;
@@ -176,8 +209,8 @@
       try { localStorage.setItem(key, String(val)); } catch (_) {}
     }
     lsSetJson(KV_KEY, kv);
-    writeWinName({ db: store, kv });
-    idbSet('bundle', { db: store, kv });
+    writeWinName({ kv });
+    scheduleLocalPersist(false, true);
     if (!silentDisk) postDisk({ kv: { [key]: val === undefined ? null : (val === null ? null : String(val)) } });
   }
 
@@ -238,16 +271,30 @@
       }
     }
     if (changed) {
-      lsSetJson(DB_KEY, store);
-      lsSetJson(KV_KEY, kv);
-      writeWinName({ db: store, kv });
+      scheduleLocalPersist(true, true);
     }
     return changed;
   }
 
   const listeners = new Set();
-  function notifyAll() {
-    listeners.forEach(fn => { try { fn(); } catch (e) { console.error(e); } });
+  function listenerMatchesPaths(fn, paths) {
+    if (!paths) return true;
+    if (fn._docPath) {
+      for (let i = 0; i < paths.length; i++) if (paths[i] === fn._docPath) return true;
+      return false;
+    }
+    if (fn._prefix) {
+      for (let i = 0; i < paths.length; i++) if (paths[i].startsWith(fn._prefix)) return true;
+      return false;
+    }
+    return true;
+  }
+  function notifyAll(changedPaths) {
+    const paths = Array.isArray(changedPaths) ? changedPaths : (typeof changedPaths === 'string' ? [changedPaths] : null);
+    listeners.forEach(fn => {
+      if (!listenerMatchesPaths(fn, paths)) return;
+      try { fn(); } catch (e) { console.error(e); }
+    });
   }
 
   function isPrivatePath(path) {
@@ -271,7 +318,7 @@
 
     const diskOp = isPrivatePath(path) ? null : { op, path, data: store[path] };
     persistAllLocal(fromRemote ? null : diskOp, null);
-    notifyAll();
+    notifyAll(path);
 
     if (bcDB) { try { bcDB.postMessage({ tabId, op, path, data: store[path] }); } catch (_) {} }
     if (!fromRemote) {
@@ -590,7 +637,7 @@
     }
     if (changed) {
       persistAllLocal(null, null);
-      notifyAll();
+      notifyAll(Object.keys(changedDocs));
       if (!fromBC && bcDB) { try { bcDB.postMessage({ tabId, kind: 'snap', snap: changedDocs }); } catch (_) {} }
       return changedDocs;
     }
@@ -730,15 +777,19 @@
     conn.on('error', cleanup);
   }
 
-  function connectToAllSlots() {
+  function connectToAllSlots(forceAll) {
     if (!clientPeer || clientPeer.destroyed || !clientPeer.open) return;
+    if (typeof document !== 'undefined' && document.hidden && !forceAll) return;
+    // Battery saver: once connected to at least 1 hub peer (and not hosting a slot),
+    // don't keep dialing empty backup slots & waking mobile STUN/ICE radio every tick!
+    if (!forceAll && !myHubSlot && allOpenHubConns().length > 0) return;
     const now = Date.now();
     for (const slot of HUB_SLOTS) {
       if (slot === myHubSlot) continue;
       const existing = hubOutConns.get(slot);
       if (existing) {
         if (existing.open) continue;
-        if (now - (existing._createdAt || 0) < 4500) continue;
+        if (now - (existing._createdAt || 0) < 12000) continue;
         // Close & prune stuck half-open connection before dialing fresh!
         try { existing.close(); } catch (_) {}
         hubOutConns.delete(slot);
@@ -777,8 +828,8 @@
         // Drop any self-connection to our own slot, and bridge to all other slots
         const selfConn = hubOutConns.get(slot);
         if (selfConn) { try { selfConn.close(); } catch (_) {} hubOutConns.delete(slot); }
-        connectToAllSlots();
-        setTimeout(connectToAllSlots, 2000);
+        connectToAllSlots(true);
+        setTimeout(() => connectToAllSlots(true), 2500);
         fireHubConnect();
       });
       hp.on('disconnected', () => {
@@ -795,7 +846,7 @@
         hostPeer = null;
         if (err && err.type === 'unavailable-id') {
           // Slot already owned — connect to it and try claiming next backup slot if still isolated
-          connectToAllSlots();
+          connectToAllSlots(true);
           if (idx + 1 < HUB_SLOTS.length) {
             setTimeout(() => { if (!myHubSlot && allOpenHubConns().length === 0) claimFreeHubSlot(idx + 1); }, 450);
           }
@@ -804,7 +855,7 @@
     } catch (_) {}
   }
 
-  function ensureHubConnected() {
+  function ensureHubConnected(forceAll) {
     if (typeof global.Peer === 'undefined') return;
     if (!clientPeer || clientPeer.destroyed) {
       startPublicHub();
@@ -813,7 +864,7 @@
     if (clientPeer.disconnected) {
       try { clientPeer.reconnect(); } catch (_) {}
     } else if (clientPeer.open) {
-      connectToAllSlots();
+      connectToAllSlots(!!forceAll);
       if (!myHubSlot && allOpenHubConns().length === 0) scheduleClaimCheck(1800);
     }
   }
@@ -832,12 +883,12 @@
     if (typeof global.Peer === 'undefined') return;
     if (!hubGlobalWired && typeof window !== 'undefined') {
       hubGlobalWired = true;
-      window.addEventListener('online', () => { ensureHubConnected(); setTimeout(requestSync, 500); });
-      window.addEventListener('focus', () => { ensureHubConnected(); requestSync(); });
+      window.addEventListener('online', () => { ensureHubConnected(true); setTimeout(requestSync, 500); });
+      window.addEventListener('focus', () => { ensureHubConnected(false); requestSync(); });
       if (typeof document !== 'undefined') {
         document.addEventListener('visibilitychange', () => {
           if (document.visibilityState === 'visible') {
-            ensureHubConnected();
+            ensureHubConnected(false);
             setTimeout(requestSync, 400);
           }
         });
@@ -850,62 +901,71 @@
       window.addEventListener('pagehide', releasePeers);
       window.addEventListener('beforeunload', releasePeers);
     }
-    if (clientPeer && !clientPeer.destroyed) { ensureHubConnected(); return; }
+    if (clientPeer && !clientPeer.destroyed) { ensureHubConnected(false); return; }
     try {
       const p = new global.Peer(undefined, ICE_CFG);
       clientPeer = p;
       p.on('open', () => {
         if (p !== clientPeer) return;
-        connectToAllSlots();
+        connectToAllSlots(true);
         // Fast startup retries so brief ICE stalls never leave you isolated!
-        setTimeout(() => { if (p === clientPeer) connectToAllSlots(); }, 2200);
-        setTimeout(() => { if (p === clientPeer) { connectToAllSlots(); requestSync(); } }, 4800);
-        scheduleClaimCheck(2400);
+        setTimeout(() => { if (p === clientPeer && allOpenHubConns().length === 0) connectToAllSlots(true); }, 2500);
+        setTimeout(() => { if (p === clientPeer) { if (allOpenHubConns().length === 0) connectToAllSlots(true); requestSync(); } }, 5000);
+        scheduleClaimCheck(2600);
       });
       p.on('disconnected', () => {
         if (p === clientPeer && !p.destroyed) { try { p.reconnect(); } catch (_) {} }
       });
       p.on('close', () => {
-        if (p === clientPeer) { clientPeer = null; setTimeout(() => ensureHubConnected(), 1000); }
+        if (p === clientPeer) { clientPeer = null; setTimeout(() => ensureHubConnected(true), 2000); }
       });
       p.on('error', () => {
-        if (p === clientPeer && allOpenHubConns().length === 0 && !myHubSlot) scheduleClaimCheck(2000);
+        if (p === clientPeer && allOpenHubConns().length === 0 && !myHubSlot) scheduleClaimCheck(2500);
       });
     } catch (_) {}
 
     if (!hubWatchTimer) {
+      let hubTick = 0;
       hubWatchTimer = setInterval(() => {
+        if (typeof document !== 'undefined' && document.hidden) return;
+        hubTick++;
         const now = Date.now();
-        // Keepalive ping & stale-connection pruning
+        // Keepalive ping & stale-connection pruning (20s interval, 55s timeout)
         for (const c of allOpenHubConns()) {
-          if (now - (c._lastSeen || 0) > 22000) {
+          if (now - (c._lastSeen || 0) > 55000) {
             try { c.close(); } catch (_) {}
             continue;
           }
           try { c.send({ kind: 'ping', t: now }); } catch (_) {}
         }
-        // Anti-split-brain: if hosting a backup slot alone with 0 peers for 12s, release & re-probe primary slots
+        // Anti-split-brain: if hosting a backup slot alone with 0 peers for 25s, release & re-probe primary slots
         const conns = allOpenHubConns();
         if (conns.length > 0) {
           isolatedHostSince = 0;
-          const map = getPublicDigest();
-          for (const c of conns) {
-            try { c.send({ kind: 'digest', map }); } catch (_) {}
+          // Send full digest reconciliation once every 60s (live ops already push instantaneously!)
+          if (hubTick % 3 === 0) {
+            const map = getPublicDigest();
+            for (const c of conns) {
+              try { c.send({ kind: 'digest', map }); } catch (_) {}
+            }
           }
         } else if (myHubSlot && myHubSlot !== HUB_SLOTS[0]) {
           if (!isolatedHostSince) isolatedHostSince = now;
-          else if (now - isolatedHostSince > 12000) {
+          else if (now - isolatedHostSince > 25000) {
             isolatedHostSince = 0;
             try { if (hostPeer && !hostPeer.destroyed) hostPeer.destroy(); } catch (_) {}
             hostPeer = null;
             myHubSlot = null;
           }
         }
-        // Reconnect to any open slots or claim a free slot if isolated
-        ensureHubConnected();
-      }, 6000);
-      // Lightweight 2.5s pulse ONLY while an admin event is actively running (zero idle traffic!)
+        // Reconnect only if isolated (or once every 60s if hosting)
+        if (conns.length === 0 || (myHubSlot && hubTick % 3 === 0)) {
+          ensureHubConnected(conns.length === 0);
+        }
+      }, 20000);
+      // Lightweight 3s pulse ONLY while an admin event is actively running (zero idle traffic!)
       setInterval(() => {
+        if (typeof document !== 'undefined' && document.hidden) return;
         const conns = allOpenHubConns();
         if (!conns.length) return;
         const now = Date.now();
@@ -913,12 +973,12 @@
           if (!k.startsWith('admin_events/') || !v || v._deleted) continue;
           if (isExpiredAdminDoc(k, v, now)) { delete store[k]; continue; }
           const wire = prepWireDoc(k, v, now);
-          const msg = { kind: 'tr', ch: 'admin_ev_live', d: wire, id: tabId + '_ep_' + (v.id || k) + '_' + Math.floor(now / 2500) };
+          const msg = { kind: 'tr', ch: 'admin_ev_live', d: wire, id: tabId + '_ep_' + (v.id || k) + '_' + Math.floor(now / 3000) };
           for (const c of conns) {
             try { if (c.open) c.send(msg); } catch (_) {}
           }
         }
-      }, 2500);
+      }, 3000);
     }
   }
 
@@ -1293,6 +1353,7 @@
           const j = JSON.stringify(snap.exists ? snap.data() : null);
           if (j !== lastJson) { lastJson = j; cb(snap); }
         };
+        fire._docPath = path;
         listeners.add(fire); setTimeout(fire, 0);
         return () => listeners.delete(fire);
       }
@@ -1311,6 +1372,7 @@
           const j = JSON.stringify(qs.docs.map(d => [d.id, d.data()]));
           if (j !== lastJson) { lastJson = j; cb(qs); }
         };
+        fire._prefix = path + '/';
         listeners.add(fire); setTimeout(fire, 0);
         return () => listeners.delete(fire);
       }
@@ -1332,6 +1394,7 @@
         const j = JSON.stringify(docs);
         if (j !== lastJson) { lastJson = j; cb(docs); }
       };
+      fire._prefix = prefix;
       listeners.add(fire); setTimeout(fire, 0);
       return () => listeners.delete(fire);
     }
