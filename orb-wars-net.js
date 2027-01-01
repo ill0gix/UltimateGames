@@ -63,7 +63,7 @@
     idbPromise = new Promise((resolve) => {
       let done = false;
       const finish = (v) => { if (!done) { done = true; clearTimeout(tm); resolve(v); } };
-      const tm = setTimeout(() => finish(null), 900);
+      const tm = setTimeout(() => finish(null), 4500);
       try {
         if (!global.indexedDB) return finish(null);
         const req = global.indexedDB.open(IDB_NAME, 1);
@@ -86,7 +86,7 @@
       return new Promise(res => {
         let done = false;
         const finish = (v) => { if (!done) { done = true; clearTimeout(tm); res(v); } };
-        const tm = setTimeout(() => finish(null), 900);
+        const tm = setTimeout(() => finish(null), 4500);
         try {
           const tx = d.transaction('state', 'readonly');
           const r = tx.objectStore('state').get(key);
@@ -106,12 +106,32 @@
     });
   }
 
-  // ---- Layer B: localStorage helpers ----
+  // ---- Layer B: localStorage helpers (with QuotaExceededError-safe compact fallback!) ----
   function lsGetJson(k, def) {
     try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def; } catch (_) { return def; }
   }
   function lsSetJson(k, v) {
-    try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {}
+    try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (_) { return false; }
+  }
+  function lsSetStoreSafe(fullStore) {
+    if (lsSetJson(DB_KEY, fullStore)) return;
+    // If localStorage hits ~5MB quota, keep ALL critical data (accounts, chat, user_games, levels) and drop old play_events!
+    try {
+      const compact = {};
+      for (const [k, v] of Object.entries(fullStore)) {
+        if (!v || k.startsWith('play_events/') || k.startsWith('admin_sfx/')) continue;
+        compact[k] = v;
+      }
+      if (lsSetJson(DB_KEY, compact)) return;
+      // Ultra-compact fallback if still over 5MB: prioritize accounts, names, chat, DMs, votes, follows (IndexedDB keeps 100%!)
+      const core = {};
+      for (const [k, v] of Object.entries(compact)) {
+        if (k.startsWith('profiles/') || k.startsWith('names/') || k.startsWith('ug_chat_global/') || k.startsWith('dms/') || k.startsWith('ug_votes/') || k.startsWith('follows/') || k.startsWith('gp_tx/')) {
+          core[k] = v;
+        }
+      }
+      lsSetJson(DB_KEY, core);
+    } catch (_) {}
   }
 
   // ---- Layer A: Optional disk API (/api/ow-store on Arcade server; gracefully disabled on static hosts) ----
@@ -165,7 +185,7 @@
     const doKv = persistDirtyKv;
     persistDirtyDb = false;
     persistDirtyKv = false;
-    if (doDb) lsSetJson(DB_KEY, store);
+    if (doDb) lsSetStoreSafe(store);
     if (doKv) {
       lsSetJson(KV_KEY, kv);
       writeWinName({ kv });
@@ -533,55 +553,82 @@
     return out;
   }
 
+  const bigDocParts = new Map();
   function sendSnapChunked(conn, baseSid, snap) {
     if (!conn || !conn.open || !snap || typeof snap !== 'object') return;
     const entries = Object.entries(snap);
     if (!entries.length) return;
-    // Always send admin_events/, admin_sfx/, online/, ug_chat_global/, dms/, names/, and profiles/ FIRST
-    const prio = [], rest = [];
+    // 3-tier priority: (1) Live/Accounts/Chat -> (2) User Games & Levels -> (3) Play Events & misc
+    const prio1 = [], prio2 = [], rest = [];
     for (const e of entries) {
       const k = e[0];
       if (k.startsWith('admin_events/') || k.startsWith('admin_sfx/') || k.startsWith('online/') || k.startsWith('ug_chat_global/') || k.startsWith('dms/') || k.startsWith('names/') || k.startsWith('profiles/') || k.startsWith('ug_mp_')) {
-        prio.push(e);
+        prio1.push(e);
+      } else if (k.startsWith('user_games/') || k.startsWith('ug_votes/') || k.startsWith('bb_levels/') || k.startsWith('gr_levels/') || k.startsWith('follows/') || k.startsWith('gp_tx/')) {
+        prio2.push(e);
       } else {
         rest.push(e);
       }
     }
-    const ordered = prio.concat(rest);
-    const MAX_CHUNK_BYTES = 10000;
-    const chunks = [];
+    const ordered = prio1.concat(prio2, rest);
+    const MAX_CHUNK_BYTES = 12000;
+    const packets = [];
     let chunk = {}, chunkSize = 2;
     const pushChunk = () => {
       if (!Object.keys(chunk).length) return;
-      chunks.push(chunk);
+      packets.push({ kind: 'sync', snap: chunk });
       chunk = {}; chunkSize = 2;
     };
     for (const [k, v] of ordered) {
-      let sz = 256;
-      try { sz = k.length + JSON.stringify(v).length + 8; } catch (_) {}
+      let jsonStr = '';
+      try { jsonStr = JSON.stringify(v); } catch (_) { continue; }
+      const sz = k.length + jsonStr.length + 8;
+      if (sz > MAX_CHUNK_BYTES) {
+        // Split large docs (user games HTML, levels with audio, avatars) into safe 12KB WebRTC pieces!
+        pushChunk();
+        const total = Math.ceil(jsonStr.length / MAX_CHUNK_BYTES);
+        const bid = baseSid + '_b' + packets.length;
+        for (let i = 0; i < total; i++) {
+          packets.push({
+            kind: 'bigdoc',
+            bid,
+            path: k,
+            idx: i,
+            total,
+            part: jsonStr.slice(i * MAX_CHUNK_BYTES, (i + 1) * MAX_CHUNK_BYTES)
+          });
+        }
+        continue;
+      }
       if (chunkSize > 2 && chunkSize + sz > MAX_CHUNK_BYTES) pushChunk();
       chunk[k] = v;
       chunkSize += sz;
       if (chunkSize >= MAX_CHUNK_BYTES) pushChunk();
     }
     pushChunk();
-    // Paced with WebRTC DataChannel backpressure so laggy/mobile devices NEVER clog behind big syncs!
+
+    // Paced with WebRTC DataChannel backpressure so laggy/mobile devices NEVER drop big syncs!
     let idx = 0;
     const pump = () => {
       if (!conn || !conn.open) return;
       const dc = conn.dataChannel || conn._dc;
       if (dc && typeof dc.bufferedAmount === 'number' && dc.bufferedAmount > 65536) {
-        setTimeout(pump, 60);
+        setTimeout(pump, 55);
         return;
       }
       const batch = (idx === 0) ? 3 : 2;
-      const limit = Math.min(chunks.length, idx + batch);
+      const limit = Math.min(packets.length, idx + batch);
       for (; idx < limit; idx++) {
-        const sid = baseSid + '_p' + idx;
-        rememberId(seenSyncIds, sid);
-        try { if (conn.open) conn.send({ kind: 'sync', sid, snap: chunks[idx] }); } catch (_) {}
+        const pkt = packets[idx];
+        if (pkt.kind === 'sync') {
+          const sid = baseSid + '_p' + idx;
+          rememberId(seenSyncIds, sid);
+          try { if (conn.open) conn.send({ kind: 'sync', sid, snap: pkt.snap }); } catch (_) {}
+        } else if (pkt.kind === 'bigdoc') {
+          try { if (conn.open) conn.send(pkt); } catch (_) {}
+        }
       }
-      if (idx < chunks.length) setTimeout(pump, 35);
+      if (idx < packets.length) setTimeout(pump, 30);
     };
     pump();
   }
@@ -650,7 +697,13 @@
     const now = Date.now();
     for (const pkt of copy) {
       if (pkt && pkt.op !== 'delete' && isExpiredAdminDoc(pkt.path, pkt.data, now)) continue;
-      try { conn.send({ kind: 'dbop', pkt }); } catch (_) {}
+      let sz = 0;
+      try { sz = JSON.stringify(pkt.data || null).length; } catch (_) {}
+      if (sz > 12000 && pkt.path) {
+        sendSnapChunked(conn, tabId + '_op_' + (++syncSeq), { [pkt.path]: pkt.data });
+      } else {
+        try { conn.send({ kind: 'dbop', pkt }); } catch (_) {}
+      }
     }
   }
 
@@ -667,6 +720,13 @@
       pendingHubOps.push(pkt);
       if (pendingHubOps.length > 200) pendingHubOps.shift();
       ensureHubConnected();
+      return;
+    }
+    let sz = 0;
+    try { sz = JSON.stringify(pkt.data || null).length; } catch (_) {}
+    if (sz > 12000 && pkt.path) {
+      const sid = tabId + '_op_' + (++syncSeq);
+      for (const c of conns) sendSnapChunked(c, sid, { [pkt.path]: pkt.data });
       return;
     }
     for (const c of conns) {
@@ -688,6 +748,38 @@
       emitTransient(msg.ch, msg.d);
       for (const c of allOpenHubConns()) {
         if (c !== conn && c.open) try { c.send(msg); } catch (_) {}
+      }
+      return;
+    }
+    if (msg.kind === 'bigdoc' && msg.bid && msg.path && typeof msg.idx === 'number' && msg.total > 0) {
+      if (rememberId(seenSyncIds, msg.bid + '_done')) return;
+      let st = bigDocParts.get(msg.bid);
+      if (!st || st.total !== msg.total) {
+        st = { path: msg.path, total: msg.total, parts: new Array(msg.total), got: 0, t: now };
+        bigDocParts.set(msg.bid, st);
+        if (bigDocParts.size > 40) {
+          for (const [bk, bv] of bigDocParts) {
+            if (now - bv.t > 30000) bigDocParts.delete(bk);
+          }
+        }
+      }
+      if (st.parts[msg.idx] === undefined) {
+        st.parts[msg.idx] = String(msg.part || '');
+        st.got++;
+      }
+      if (st.got >= st.total) {
+        bigDocParts.delete(msg.bid);
+        rememberId(seenSyncIds, msg.bid + '_done');
+        try {
+          const parsed = JSON.parse(st.parts.join(''));
+          const changedDocs = mergeSnapshot({ [st.path]: parsed }, false);
+          if (changedDocs && Object.keys(changedDocs).length) {
+            const relaySid = msg.bid + '_r';
+            for (const c of allOpenHubConns()) {
+              if (c !== conn && c.open) sendSnapChunked(c, relaySid, changedDocs);
+            }
+          }
+        } catch (_) {}
       }
       return;
     }
@@ -908,9 +1000,9 @@
       p.on('open', () => {
         if (p !== clientPeer) return;
         connectToAllSlots(true);
-        // Fast startup retries so brief ICE stalls never leave you isolated!
-        setTimeout(() => { if (p === clientPeer && allOpenHubConns().length === 0) connectToAllSlots(true); }, 2500);
-        setTimeout(() => { if (p === clientPeer) { if (allOpenHubConns().length === 0) connectToAllSlots(true); requestSync(); } }, 5000);
+        // Fast startup retries so brief ICE stalls or single empty peers never leave you missing data!
+        setTimeout(() => { if (p === clientPeer) connectToAllSlots(true); }, 2500);
+        setTimeout(() => { if (p === clientPeer) { connectToAllSlots(true); requestSync(); } }, 5000);
         scheduleClaimCheck(2600);
       });
       p.on('disconnected', () => {
@@ -1407,7 +1499,7 @@
       // 1. Hydrate from IndexedDB (bounded by strict timeout in openIDB/idbGet)
       try {
         const idbBundle = await idbGet('bundle');
-        if (idbBundle) applyHydrated(idbBundle.db, idbBundle.kv);
+        if (idbBundle && applyHydrated(idbBundle.db, idbBundle.kv)) notifyAll();
       } catch (_) {}
 
       // 2. Hydrate from Arcade server disk API only when not on static hosts, with strict timeout
@@ -1428,7 +1520,7 @@
             if (res && res.ok) {
               diskApiAvailable = true;
               const disk = await res.json();
-              if (disk) applyHydrated(disk.db, disk.kv);
+              if (disk && applyHydrated(disk.db, disk.kv)) notifyAll();
             } else {
               diskApiAvailable = false;
             }

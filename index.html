@@ -1026,8 +1026,8 @@
   }
 </style>
 <script src="./vendor/peerjs.min.js"></script>
-<script src="./orb-wars-net.js?v=20270101h"></script>
-<script src="./ug-account.js?v=20270101h"></script>
+<script src="./orb-wars-net.js?v=20270101i"></script>
+<script src="./ug-account.js?v=20270101i"></script>
 </head>
 <body>
 <div class="bg-stage" aria-hidden="true">
@@ -1072,7 +1072,7 @@
       <div class="header-actions">
         <span class="pill-stat" id="count-pill">8 Playable Games</span>
         <span class="rgb-btn-shell" id="ug-admin-shell" style="display:none">
-          <a class="icon-btn" id="ug-admin-btn" href="./admin.html?v=20270101h" style="text-decoration:none;color:#fca5a5;border-color:rgba(248,113,113,.55)">Admin</a>
+          <a class="icon-btn" id="ug-admin-btn" href="./admin.html?v=20270101i" style="text-decoration:none;color:#fca5a5;border-color:rgba(248,113,113,.55)">Admin</a>
         </span>
         <span class="rgb-btn-shell">
           <button class="ug-acc-btn" id="ug-acc-btn" type="button">Account / Sign In</button>
@@ -1161,7 +1161,7 @@
         <span class="ug-div-line" aria-hidden="true"></span>
         <span class="ug-div-title">✨ User Made Games</span>
         <a class="ug-div-btn" href="./studio.html?new=1&v=20261227e">+ Create Game</a>
-        <a class="ug-div-btn sec" href="./studio.html?v=20270101h">🛠 My Studio</a>
+        <a class="ug-div-btn sec" href="./studio.html?v=20270101i">🛠 My Studio</a>
         <span class="ug-div-line" aria-hidden="true"></span>
       </div>
       <div class="grid" id="user-games-grid"></div>
@@ -1171,7 +1171,7 @@
 
     <aside class="footnote">
       <div class="footnote-inner">
-        <strong>UltimateGames:</strong> <strong>Orb Wars</strong> includes live Online multiplayer (Public &amp; Private rooms, 5s Grace Period, Accounts, Badges &amp; Admin) alongside Offline AI play, while all other 7 games are pure single-player. Every file uses relative paths for instant play on <strong>GitHub Pages</strong> or <strong>itch.io</strong>.
+        <strong>UltimateGames:</strong> Includes <strong>9 Official Games</strong> (with live Online Multiplayer in <strong>Orb Wars</strong>, <strong>Grid Runner</strong> &amp; <strong>BeatBash</strong>), <strong>User-Made Games</strong> with a built-in HTML Studio, Accounts, Badges, GamePoints, VIP &amp; <strong>UltimateChat</strong>. Every file uses relative paths for instant play on <strong>GitHub Pages</strong> or <strong>itch.io</strong>.
       </div>
     </aside>
   </div>
@@ -1185,8 +1185,8 @@ const GAMES = [
     file: 'orb-wars.html',
     unified: true,
     genre: 'Strategy',
-    desc: 'Unified Online (Public & Private matches with room codes, 5s grace period, Accounts, VIP/Verified/Admin badges, Vault, DMs & Feedback) + Offline (1–99 AI rivals, Bombs, Tutorial & Stats).',
-    tags: ['Online & Solo', '5s Grace Period', 'Badges & Admin', '1–99 AI'],
+    desc: 'Unified Online (Public & Private matches with room codes, 5s grace period, Winner GP, VIP Rainbow Color Picker, GP Shop & Badges) + Offline (1–99 AI rivals, Bombs, Tutorial & Stats).',
+    tags: ['Online & Solo', 'VIP Rainbow Color', 'GP Shop', '1–99 AI'],
     controls: 'Online + Offline built in · Drag cell to attack · Send ALL · Bombs',
     cover: `<svg viewBox="0 0 320 180" xmlns="http://www.w3.org/2000/svg">
       <rect width="320" height="180" fill="#05070c"/>
@@ -1302,10 +1302,11 @@ const GAMES = [
     id: 'grid-runner',
     title: 'Grid Runner',
     file: 'grid-runner.html',
+    unified: true,
     genre: 'Action',
-    desc: 'High-speed vertical grid survival dodging red blocks, movers, and 10x portals. Includes 7 levels featuring Verity & the human-limit Final Challenge, custom Level Builder & AI Bot.',
-    tags: ['7 Levels + Final Challenge', 'Level Builder', 'AI Bot', '10x Portals'],
-    controls: 'A/D or Left/Right or Touch · Build Custom Levels',
+    desc: 'High-speed vertical grid survival dodging red blocks, movers, and 10x portals. Includes 9 handcrafted levels (Verity, Kinetic, Echoes & Final Challenge), Online Multiplayer, Rated Online Levels, Custom Song Level Builder & AI Bot.',
+    tags: ['9 Main Levels', 'Online Matches', 'Rated Online Levels', 'Level Builder'],
+    controls: 'A/D or Left/Right or Touch · Build & Share Custom Levels',
     cover: `<svg viewBox="0 0 320 180" xmlns="http://www.w3.org/2000/svg">
       <rect width="320" height="180" fill="#07080b"/>
       <g stroke="#ffffff" stroke-opacity="0.22" stroke-width="1">
@@ -1327,10 +1328,11 @@ const GAMES = [
     id: 'beatbash',
     title: 'BeatBash',
     file: 'beatbash.html',
+    unified: true,
     genre: 'Action',
-    desc: 'osu!-style rhythm basher with 5 handcrafted beatmaps synced to real songs! Tap glowing circles within 1 second, drag arrow sliders along the track, build insane combos, and survive with 5 lives.',
-    tags: ['5 Real Songs', 'osu! Rhythm', 'Tap & Sliders', '5 Misses Limit'],
-    controls: 'Mouse / Touch · Tap Circles & Drag Arrow Sliders',
+    desc: 'osu!-style rhythm basher with 6 handcrafted beatmaps (including Verity!), Online Multiplayer with live scoreboards, Custom Song & Light Pulse Level Builder, Rated Online Levels, and clean note-slice animations.',
+    tags: ['6 Main Levels', 'Online Matches', 'Light Pulse Editor', 'Custom Songs'],
+    controls: 'Mouse / Touch · Slice Circles & Drag Arrow Sliders',
     cover: `<svg viewBox="0 0 320 180" xmlns="http://www.w3.org/2000/svg">
       <defs>
         <radialGradient id="bbBg" cx="50%" cy="50%" r="70%">
@@ -1388,8 +1390,8 @@ const GAMES = [
     file: 'chance-lab.html',
     soloOnly: true,
     genre: 'RNG',
-    desc: 'Coin flipper, % tally pie chart, weighted wheel spinner, custom dice, and high-speed RNG roll hunter (up to 200 rolls/sec) with Legendary/Mythic/Godly rarities, persistent saves, credits & story.',
-    tags: ['Coin & % Pie', 'Weighted Wheel', '200/s RNG Rolls', 'Auto-Saved History'],
+    desc: 'Coin flipper, % tally pie chart, weighted wheel spinner, custom dice, and high-speed RNG roll hunter (up to 200 rolls/sec) with Godlys awarding 5 GP, in-game GP Credits Shop, persistent saves & story.',
+    tags: ['Coin & % Pie', 'Godlys = 5 GP', 'GP Credits Shop', '200/s RNG Rolls'],
     controls: 'Click / Tap across all 5 lab modes + Auto-Roll',
     cover: `<svg viewBox="0 0 320 180" xmlns="http://www.w3.org/2000/svg">
       <rect width="320" height="180" fill="#181226"/>
@@ -1527,7 +1529,7 @@ function renderGameGraph() {
   }
   const gTitle = officialG ? officialG.title : ugObj.name;
   const gGenre = officialG ? officialG.genre : ('User Game · by @' + (ugObj.authorUser || 'creator'));
-  const gUrl = officialG ? ('./' + officialG.file + '?v=20270101h') : ('./play-user-game.html?id=' + encodeURIComponent(ugObj.id) + '&v=20261227e');
+  const gUrl = officialG ? ('./' + officialG.file + '?v=20270101i') : ('./play-user-game.html?id=' + encodeURIComponent(ugObj.id) + '&v=20261227e');
   const gCover = officialG
     ? officialG.cover
     : (ugObj.icon && ugObj.icon.startsWith('data:image/')
@@ -1988,7 +1990,7 @@ function renderTrending() {
     .map(g => {
       const ps = getGamePlays(g.id);
       const live = (window.UGAccount && UGAccount.getLiveGamePlayers) ? UGAccount.getLiveGamePlayers(g.id) : (ps.live || 0);
-      return { id: g.id, title: g.title, genre: g.genre, cover: g.cover, url: './' + g.file + '?v=20270101h', winCount: ps[trendWin] || 0, total: ps.total || 0, live, isUser: false, rating: '' };
+      return { id: g.id, title: g.title, genre: g.genre, cover: g.cover, url: './' + g.file + '?v=20270101i', winCount: ps[trendWin] || 0, total: ps.total || 0, live, isUser: false, rating: '' };
     });
   const userGames = (window.UGAccount && UGAccount.getUserGames) ? UGAccount.getUserGames() : [];
   const userItems = userGames
@@ -2226,7 +2228,7 @@ function render() {
 
   grid.innerHTML = '';
   list.forEach((g, idx) => {
-    const soloUrl = './' + g.file + '?v=20270101h';
+    const soloUrl = './' + g.file + '?v=20270101i';
     const ps = getGamePlays(g.id);
     const card = document.createElement('article');
     card.className = useIntro ? 'card card-intro' : 'card';
