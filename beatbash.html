@@ -784,6 +784,18 @@
   <button class="ed-btn" id="ed-tool-slider" type="button" title="Drag across screen to place an arrow slider">⟿ SLIDER</button>
   <button class="ed-btn" id="ed-tool-light" type="button" title="Tap anywhere while listening to place a Light Pulse (color flash + shake + zoom bulge)">💡 LIGHT</button>
   <input type="color" id="ed-light-col" value="#ff2bd6" title="Light Pulse Color" style="width:28px;height:28px;padding:0;border:2px solid #ff2bd6;border-radius:8px;background:transparent;cursor:pointer;vertical-align:middle">
+  <button class="ed-btn" id="ed-tool-lazers" type="button" title="Press to START Disco Lazers at current song time, press again to STOP">🪩 LAZERS</button>
+  <select class="ed-btn" id="ed-laser-speed" title="Disco Lazers speed for this section" style="padding:5px 7px;background:#0f172a;color:#f9a8d4;border-color:rgba(244,114,182,0.55);font-weight:900;cursor:pointer">
+    <option value="0.25">0.25× Slowest</option>
+    <option value="0.5">0.5× Slow</option>
+    <option value="0.75">0.75×</option>
+    <option value="1" selected>1× Normal</option>
+    <option value="1.5">1.5× Fast</option>
+    <option value="2">2× Hyper</option>
+    <option value="3">3× Insane</option>
+    <option value="4">4× Turbo</option>
+    <option value="5">5× MAX</option>
+  </select>
   <button class="ed-btn" id="ed-tool-erase" type="button" title="Click a block to delete it (or right-click)">✕ ERASE</button>
   <div class="ed-sep"></div>
   <button class="ed-btn" id="ed-undo" type="button" title="Undo last block">↶ UNDO</button>
@@ -913,9 +925,9 @@
 </div>
 
 <script src="./vendor/peerjs.min.js"></script>
-<script src="./orb-wars-net.js?v=20270101i"></script>
-<script src="./ug-account.js?v=20270101i"></script>
-<script src="./beatbash-songs.js?v=20270101i"></script>
+<script src="./orb-wars-net.js?v=20270101j"></script>
+<script src="./ug-account.js?v=20270101j"></script>
+<script src="./beatbash-songs.js?v=20270101j"></script>
 <script>
 (() => {
   'use strict';
@@ -1021,7 +1033,7 @@
       diff: 'SPECIAL',
       stars: 4,
       col: '#b84dff',
-      src: './audio/beatbash/lv6_verity.mp3?v=20270101i',
+      src: './audio/beatbash/lv6_verity.mp3?v=20270101j',
       bpm: 126.0,
       offset: 0.37,
       dur: 120.87,
@@ -1699,6 +1711,15 @@
   let shake = 0, redFlash = 0, beatPulse = 0;
   let pulseZoom = 0, pulseFlash = 0, pulseBulge = 0, pulseCol = '#ff2bd6';
   let levelPulses = [], edPulses = [], edLightCol = '#ff2bd6', edUndoStack = [], edPrevTime = -1;
+  let levelLazers = [], edLazers = [], edLaserStart = null, edLaserSpeed = 1;
+  function getActiveLaserSeg(list, t) {
+    if (!list || !list.length) return null;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const s = list[i];
+      if (t >= s.start && t <= s.end) return s;
+    }
+    return null;
+  }
   function triggerLightPulse(col) {
     pulseCol = col || '#ff2bd6';
     pulseZoom = Math.min(0.095, pulseZoom + 0.068);
@@ -2383,6 +2404,12 @@
     levelPulses = Array.isArray(lv.pulses)
       ? lv.pulses.map(p => ({ time: Math.max(0, +p.time || 0), col: p.col || '#ff2bd6', fired: false })).sort((a, b) => a.time - b.time)
       : [];
+    levelLazers = Array.isArray(lv.lazers)
+      ? lv.lazers
+          .map(l => ({ start: Math.max(0, +l.start || 0), end: Math.max(0, +l.end || 0), speed: Math.max(0.15, Math.min(8, +l.speed || 1)) }))
+          .filter(l => l.end > l.start + 0.05)
+          .sort((a, b) => a.start - b.start)
+      : [];
     particles = []; popups = []; shockwaves = []; cursorTrail = []; slicedNotes = [];
     activeDragNote = null;
     runUsedBot = botMode;
@@ -2489,6 +2516,7 @@
       offset: 0,
       radius: clv.radius || 46,
       pulses: Array.isArray(clv.pulses) ? clv.pulses : [],
+      lazers: Array.isArray(clv.lazers) ? clv.lazers : [],
       gp: 0,
       isCustom: true,
       customObj: clv,
@@ -2647,6 +2675,18 @@
     document.getElementById('ed-tool-erase').classList.toggle('on', t === 'erase');
   }
 
+  function edUpdateLaserBtn() {
+    const btn = document.getElementById('ed-tool-lazers');
+    if (!btn) return;
+    const rec = edLaserStart !== null;
+    btn.classList.toggle('on', rec);
+    btn.textContent = rec ? `⏹ STOP LAZERS (${edLaserSpeed}×)` : '🪩 LAZERS';
+    btn.style.borderColor = rec ? '#f472b6' : '';
+    btn.style.background = rec ? 'rgba(244,114,182,0.32)' : '';
+    btn.style.boxShadow = rec ? '0 0 14px rgba(244,114,182,0.65)' : '';
+    btn.style.color = rec ? '#ffffff' : '';
+  }
+
   function edUpdateBar() {
     const dur = Math.max(1, (edSong && edSong.dur) || 60);
     const pct = Math.max(0, Math.min(100, (edTime / dur) * 100));
@@ -2654,10 +2694,21 @@
     edHeadEl.style.left = pct.toFixed(2) + '%';
     edTimeEl.textContent = `${fmtTime(edTime)} / ${fmtTime(dur)}`;
     const pTxt = edPulses.length ? ` · 💡 ${edPulses.length}` : '';
-    edCountEl.textContent = `${edBlocks.length} block${edBlocks.length === 1 ? '' : 's'} · ${(edBlocks.length / dur).toFixed(2)} blk/s${pTxt}`;
+    const lTxt = edLazers.length ? ` · 🪩 ${edLazers.length}` : '';
+    edCountEl.textContent = `${edBlocks.length} block${edBlocks.length === 1 ? '' : 's'} · ${(edBlocks.length / dur).toFixed(2)} blk/s${pTxt}${lTxt}`;
     edPlayBtn.textContent = edPlaying ? '⏸ PAUSE' : '▶ PLAY SONG';
     edPlayBtn.classList.toggle('go', !edPlaying);
     edPlayBtn.classList.toggle('on', edPlaying);
+    if (edLaserStart !== null) {
+      const liveEl = edTicksEl.querySelector('.ed-tick-lz-live');
+      const a = Math.min(edLaserStart, edTime), b = Math.max(edLaserStart, edTime);
+      const lPct = Math.max(0, Math.min(100, (a / dur) * 100));
+      const wPct = Math.max(0.6, Math.min(100 - lPct, ((b - a) / dur) * 100));
+      if (liveEl) {
+        liveEl.style.left = lPct.toFixed(2) + '%';
+        liveEl.style.width = wPct.toFixed(2) + '%';
+      }
+    }
   }
 
   function edRenderTicks() {
@@ -2673,7 +2724,20 @@
       const c = lp.col || '#ff2bd6';
       return `<span class="ed-tick" style="left:${p.toFixed(2)}%;width:4px;top:52%;height:48%;background:${c};box-shadow:0 0 8px ${c}"></span>`;
     }).join('');
-    edTicksEl.innerHTML = noteTicks + pulseTicks;
+    const laserTicks = edLazers.map(lz => {
+      const p = Math.max(0, Math.min(100, (lz.start / dur) * 100));
+      const w = Math.max(0.8, Math.min(100 - p, ((lz.end - lz.start) / dur) * 100));
+      return `<span class="ed-tick" title="🪩 Lazers ${fmtTime(lz.start)}–${fmtTime(lz.end)} (${lz.speed}×)" style="left:${p.toFixed(2)}%;width:${w.toFixed(2)}%;top:0;height:34%;background:linear-gradient(90deg,#f472b6,#a855f7,#00e5ff);opacity:0.9;box-shadow:0 0 8px rgba(244,114,182,0.75);border-radius:3px"></span>`;
+    }).join('');
+    let liveLaserTick = '';
+    if (edLaserStart !== null) {
+      const a = Math.min(edLaserStart, edTime), b = Math.max(edLaserStart, edTime);
+      const p = Math.max(0, Math.min(100, (a / dur) * 100));
+      const w = Math.max(0.6, Math.min(100 - p, ((b - a) / dur) * 100));
+      liveLaserTick = `<span class="ed-tick ed-tick-lz-live" style="left:${p.toFixed(2)}%;width:${w.toFixed(2)}%;top:0;height:36%;background:#f472b6;box-shadow:0 0 12px #f472b6;border-radius:3px"></span>`;
+    }
+    edTicksEl.innerHTML = laserTicks + liveLaserTick + noteTicks + pulseTicks;
+    edUpdateLaserBtn();
     edUpdateBar();
   }
 
@@ -2776,14 +2840,18 @@
       edNameEl.value = existingCustom.name || 'My Custom Level';
       edBlocks = (existingCustom.blocks || []).map(b => Object.assign({}, b));
       edPulses = Array.isArray(existingCustom.pulses) ? existingCustom.pulses.map(p => Object.assign({}, p)) : [];
+      edLazers = Array.isArray(existingCustom.lazers) ? existingCustom.lazers.map(l => Object.assign({}, l)) : [];
       edSong = Object.assign({}, existingCustom.song || (window.BeatBashSongs ? BeatBashSongs.REAL_INSTRUMENTALS[0] : LEVELS[0]));
     } else if (!edSong) {
       edId = 'bb_' + Date.now().toString(36);
       edNameEl.value = 'My Custom Level';
       edBlocks = [];
       edPulses = [];
+      edLazers = [];
       edSong = Object.assign({}, window.BeatBashSongs ? BeatBashSongs.REAL_INSTRUMENTALS[0] : LEVELS[0]);
     }
+    edLaserStart = null;
+    edUpdateLaserBtn();
     edUndoStack = [];
     edPrevTime = -1;
     pulseZoom = 0; pulseFlash = 0; pulseBulge = 0;
@@ -2877,10 +2945,28 @@
       spawnPopup(clampX(vx), clampY(vy), 'ERASED PULSE', remP.col || '#ff3b5c', false);
       playHitSound('tick', 1);
       edRenderTicks();
+      return;
+    }
+    // If no note or pulse is nearby, erase laser section at current playhead time
+    let lzIdx = -1;
+    for (let i = edLazers.length - 1; i >= 0; i--) {
+      if (edTime >= edLazers[i].start - 0.15 && edTime <= edLazers[i].end + 0.15) { lzIdx = i; break; }
+    }
+    if (lzIdx >= 0) {
+      edLazers.splice(lzIdx, 1);
+      spawnPopup(clampX(vx), clampY(vy), 'ERASED LAZERS', '#f472b6', false);
+      playHitSound('tick', 1);
+      edRenderTicks();
     }
   }
 
   function buildCustomObj() {
+    if (edLaserStart !== null && Math.abs(edTime - edLaserStart) >= 0.15) {
+      const a = Math.min(edLaserStart, edTime), b = Math.max(edLaserStart, edTime);
+      edLazers.push({ start: +a.toFixed(2), end: +b.toFixed(2), speed: edLaserSpeed });
+      edLaserStart = null;
+      edRenderTicks();
+    }
     const name = (edNameEl.value || 'My Custom Level').trim().slice(0, 28) || 'My Custom Level';
     const songCopy = {
       id: edSong.id, name: edSong.name, artist: edSong.artist || '',
@@ -2900,6 +2986,7 @@
       radius: 46,
       blocks: edBlocks.slice().sort((a, b) => a.hitTime - b.hitTime),
       pulses: edPulses.slice().sort((a, b) => a.time - b.time),
+      lazers: edLazers.slice().sort((a, b) => a.start - b.start),
       updatedAt: Date.now()
     };
   }
@@ -3053,11 +3140,53 @@
       if (edTool !== 'light') edSetTool('light');
     };
   }
+  const edLaserBtn = document.getElementById('ed-tool-lazers');
+  const edLaserSpeedEl = document.getElementById('ed-laser-speed');
+  if (edLaserSpeedEl) {
+    edLaserSpeedEl.onchange = () => {
+      edLaserSpeed = Math.max(0.15, Math.min(8, parseFloat(edLaserSpeedEl.value) || 1));
+      edUpdateLaserBtn();
+    };
+  }
+  if (edLaserBtn) {
+    edLaserBtn.onclick = () => {
+      if (edLaserStart === null) {
+        edLaserStart = +edTime.toFixed(2);
+        spawnPopup(VW / 2, VH * 0.24, `🪩 LAZERS START (${edLaserSpeed}×)`, '#f472b6', true);
+        playHitSound('tick', 2);
+        edRenderTicks();
+      } else {
+        const a = Math.min(edLaserStart, edTime);
+        const b = Math.max(edLaserStart, edTime);
+        if (b - a < 0.15) {
+          edLaserStart = null;
+          spawnPopup(VW / 2, VH * 0.24, 'LAZERS CANCELLED', '#94a3b8', false);
+          edRenderTicks();
+          return;
+        }
+        const seg = { start: +a.toFixed(2), end: +b.toFixed(2), speed: edLaserSpeed };
+        edLazers.push(seg);
+        edUndoStack.push({ kind: 'lazer', ref: seg });
+        edLaserStart = null;
+        spawnPopup(VW / 2, VH * 0.24, `🪩 LAZERS ${fmtTime(a)}–${fmtTime(b)} (${seg.speed}×)`, '#00e5ff', true);
+        playHitSound('sliderClear', 4);
+        edRenderTicks();
+      }
+    };
+  }
   document.getElementById('ed-tool-erase').onclick = () => edSetTool('erase');
   document.getElementById('ed-undo').onclick = () => {
+    if (edLaserStart !== null) {
+      edLaserStart = null;
+      edRenderTicks();
+      return;
+    }
     while (edUndoStack.length) {
       const last = edUndoStack.pop();
-      if (last.kind === 'pulse') {
+      if (last.kind === 'lazer') {
+        const idx = edLazers.indexOf(last.ref);
+        if (idx >= 0) { edLazers.splice(idx, 1); edRenderTicks(); return; }
+      } else if (last.kind === 'pulse') {
         const idx = edPulses.indexOf(last.ref);
         if (idx >= 0) { edPulses.splice(idx, 1); edRenderTicks(); return; }
       } else if (last.kind === 'block') {
@@ -3067,6 +3196,7 @@
     }
     if (edBlocks.length) { edBlocks.pop(); edRenderTicks(); }
     else if (edPulses.length) { edPulses.pop(); edRenderTicks(); }
+    else if (edLazers.length) { edLazers.pop(); edRenderTicks(); }
   };
   function confirmDeleteModal(title, bodyHtml, onConfirm, yesLabel) {
     modalCard.innerHTML = `
@@ -3084,11 +3214,16 @@
     };
   }
   document.getElementById('ed-clear').onclick = () => {
-    if (!edBlocks.length && !edPulses.length) return;
-    const pTxt = edPulses.length ? ` and <b>${edPulses.length}</b> light pulses` : '';
-    confirmDeleteModal('CLEAR LEVEL?', `Are you sure you want to clear all <b>${edBlocks.length}</b> blocks${pTxt} from this level?`, () => {
+    if (!edBlocks.length && !edPulses.length && !edLazers.length && edLaserStart === null) return;
+    const extras = [];
+    if (edPulses.length) extras.push(`<b>${edPulses.length}</b> light pulses`);
+    if (edLazers.length) extras.push(`<b>${edLazers.length}</b> lazer sections`);
+    const extraTxt = extras.length ? ' and ' + extras.join(' + ') : '';
+    confirmDeleteModal('CLEAR LEVEL?', `Are you sure you want to clear all <b>${edBlocks.length}</b> blocks${extraTxt} from this level?`, () => {
       edBlocks = [];
       edPulses = [];
+      edLazers = [];
+      edLaserStart = null;
       edUndoStack = [];
       edRenderTicks();
     }, '🗑 YES, CLEAR');
@@ -3316,6 +3451,7 @@
       radius: obj.radius || 46,
       blocks: obj.blocks,
       pulses: obj.pulses || [],
+      lazers: obj.lazers || [],
       authorUid: stA.uid,
       authorUser: stA.user,
       authorDisp: stA.disp || stA.user,
@@ -3367,6 +3503,7 @@
       radius: obj.radius || 46,
       blocks: obj.blocks,
       pulses: obj.pulses || [],
+      lazers: obj.lazers || [],
       status: nextStatus,
       reviewedBy: alsoApprove ? stA.user : (adminEditDoc.reviewedBy || ''),
       t: Date.now()
@@ -3653,7 +3790,7 @@
       if (doc) {
         return {
           kind: 'online', id: doc.id, name: doc.name,
-          data: { id: doc.id, name: doc.name, song: doc.song, radius: doc.radius || 46, blocks: doc.blocks, pulses: doc.pulses || [] }
+          data: { id: doc.id, name: doc.name, song: doc.song, radius: doc.radius || 46, blocks: doc.blocks, pulses: doc.pulses || [], lazers: doc.lazers || [] }
         };
       }
     }
@@ -3665,7 +3802,7 @@
         if (sCopy.blobUrl && sCopy.blobUrl.length > 160000) delete sCopy.blobUrl;
         return {
           kind: 'custom', id: cl.id, name: cl.name,
-          data: { id: cl.id, name: cl.name, song: sCopy, radius: cl.radius || 46, blocks: cl.blocks, pulses: cl.pulses || [] }
+          data: { id: cl.id, name: cl.name, song: sCopy, radius: cl.radius || 46, blocks: cl.blocks, pulses: cl.pulses || [], lazers: cl.lazers || [] }
         };
       }
     }
@@ -5099,7 +5236,86 @@
       ctx.restore();
     }
 
+    function drawDiscoLazers(tSec, speed) {
+      const sp = Math.max(0.15, Math.min(8, +speed || 1));
+      const ts = tSec * sp;
+      const W = CW, H = CH;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const beamColors = ['#00e5ff', '#ff0080', '#39ff14', '#a855f7', '#ffd400', '#38bdf8', '#fb7185', '#00ffc8'];
+      const emitters = [
+        [0, 0], [W, 0], [W * 0.5, 0], [0, H * 0.45], [W, H * 0.45],
+        [W * 0.25, 0], [W * 0.75, 0], [0, H], [W, H]
+      ];
+      const diag = Math.hypot(W, H) * 1.15;
+      for (let i = 0; i < emitters.length; i++) {
+        const [ex, ey] = emitters[i];
+        const baseAng = Math.atan2(H * 0.5 - ey, W * 0.5 - ex);
+        const sweep = Math.sin(ts * (1.25 + (i % 4) * 0.42) + i * 1.35) * 0.78
+                    + Math.cos(ts * (0.7 + (i % 3) * 0.31) + i * 2.1) * 0.28;
+        const ang = baseAng + sweep;
+        const tx = ex + Math.cos(ang) * diag;
+        const ty = ey + Math.sin(ang) * diag;
+        const col = beamColors[(i + Math.floor(Math.abs(ts) * 0.8)) % beamColors.length];
+        const pulse = 0.55 + 0.45 * Math.sin(ts * 5.2 + i * 1.7);
+
+        // Soft outer laser cone
+        const coneW = 24 + 14 * pulse;
+        const nx = -Math.sin(ang) * coneW, ny = Math.cos(ang) * coneW;
+        const grad = ctx.createLinearGradient(ex, ey, tx, ty);
+        grad.addColorStop(0, col);
+        grad.addColorStop(0.65, col + '55');
+        grad.addColorStop(1, col + '00');
+        ctx.fillStyle = grad;
+        ctx.globalAlpha = 0.20 * pulse;
+        ctx.beginPath();
+        ctx.moveTo(ex, ey);
+        ctx.lineTo(tx + nx, ty + ny);
+        ctx.lineTo(tx - nx, ty - ny);
+        ctx.closePath();
+        ctx.fill();
+
+        // Crisp glowing laser core
+        ctx.globalAlpha = 0.72 * pulse;
+        ctx.strokeStyle = col;
+        ctx.shadowColor = col;
+        ctx.shadowBlur = 16;
+        ctx.lineWidth = 3.0;
+        ctx.beginPath();
+        ctx.moveTo(ex, ey);
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
+
+        // White-hot center line
+        ctx.globalAlpha = 0.60 * pulse;
+        ctx.strokeStyle = '#ffffff';
+        ctx.shadowBlur = 6;
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(ex, ey);
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
+
+        // Emitter flare
+        ctx.globalAlpha = 0.85;
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowColor = col;
+        ctx.shadowBlur = 18;
+        ctx.beginPath();
+        ctx.arc(ex, ey, 4.5 + 2.5 * pulse, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
     if (state === 'build') {
+      const activeEdLz = edLaserStart !== null
+        ? { start: edLaserStart, speed: edLaserSpeed }
+        : getActiveLaserSeg(edLazers, edTime);
+      if (activeEdLz) {
+        const animT = edPlaying ? (edTime - activeEdLz.start) : (performance.now() * 0.001);
+        drawDiscoLazers(animT, activeEdLz.speed);
+      }
       ctx.save();
       const bsx = shake > 0 ? (Math.sin(performance.now() * 0.09) * shake) : 0;
       const bsy = shake > 0 ? (Math.cos(performance.now() * 0.11) * shake) : 0;
@@ -5210,6 +5426,11 @@
     }
 
     if (state !== 'play' && state !== 'pause' && state !== 'spectate') return;
+
+    const activePlayLz = getActiveLaserSeg(levelLazers, songTime);
+    if (activePlayLz) {
+      drawDiscoLazers(songTime - activePlayLz.start, activePlayLz.speed);
+    }
 
     // Apply micro-shake, pulse zoom/bulge kick & playfield transform
     ctx.save();
@@ -5546,9 +5767,11 @@
     openBuilder,
     getBuilderState: () => ({
       state, edTime, edPlaying, edTool, edLightCol,
+      edLaserStart, edLaserSpeed,
       song: edSong,
       blocks: edBlocks.slice(),
       pulses: edPulses.slice(),
+      lazers: edLazers.slice(),
       pulseZoom, pulseFlash, pulseBulge,
       customCount: customLevels.length
     }),
@@ -5561,10 +5784,12 @@
       noteCount: notes.length,
       sliders: notes.filter(n => n.type === 'slider').length,
       circles: notes.filter(n => n.type === 'circle').length,
-      activeDrag: !!activeDragNote
+      activeDrag: !!activeDragNote,
+      lazers: levelLazers.slice()
     }),
     getNotes: () => notes,
     getHitboxScale,
+    setEdTimeForTest: t => edSetTime(t),
     setSongTimeForTest: t => { useFallbackClock = true; fallbackStartPerf = performance.now() - t * 1000; songTime = t; },
     simPress: (x, y, id, pt) => handlePress(x, y, id || 1, pt),
     simMove: (x, y, id, pt) => handleMove(x, y, id || 1, pt),
