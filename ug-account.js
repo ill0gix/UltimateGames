@@ -6050,11 +6050,11 @@
         softGlowOnly: true
       },
       epic: {
-        pad: 34, spikeStep: 46, maxH: 26, minH: 10, glow: 18, wisps: 5,
+        pad: 22, spikeStep: 56, maxH: 13, minH: 5, glow: 12, wisps: 2,
         cOuter: '#b81dff', cMid: '#f042ff', cRim: '#ffb8ff', cCore: '#ffffff'
       },
       legendary: {
-        pad: 42, spikeStep: 42, maxH: 33, minH: 13, glow: 22, wisps: 7,
+        pad: 32, spikeStep: 46, maxH: 23, minH: 9, glow: 17, wisps: 4,
         cOuter: '#0095ff', cMid: '#26e8ff', cRim: '#c4f8ff', cCore: '#ffffff'
       },
       mythic: {
