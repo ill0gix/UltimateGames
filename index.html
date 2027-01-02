@@ -1026,8 +1026,8 @@
   }
 </style>
 <script src="./vendor/peerjs.min.js"></script>
-<script src="./orb-wars-net.js?v=20270101o"></script>
-<script src="./ug-account.js?v=20270101o"></script>
+<script src="./orb-wars-net.js?v=20270101p"></script>
+<script src="./ug-account.js?v=20270101p"></script>
 </head>
 <body>
 <div class="bg-stage" aria-hidden="true">
@@ -1072,7 +1072,7 @@
       <div class="header-actions">
         <span class="pill-stat" id="count-pill">8 Playable Games</span>
         <span class="rgb-btn-shell" id="ug-admin-shell" style="display:none">
-          <a class="icon-btn" id="ug-admin-btn" href="./admin.html?v=20270101o" style="text-decoration:none;color:#fca5a5;border-color:rgba(248,113,113,.55)">Admin</a>
+          <a class="icon-btn" id="ug-admin-btn" href="./admin.html?v=20270101p" style="text-decoration:none;color:#fca5a5;border-color:rgba(248,113,113,.55)">Admin</a>
         </span>
         <span class="rgb-btn-shell">
           <button class="ug-acc-btn" id="ug-acc-btn" type="button">Account / Sign In</button>
@@ -1161,7 +1161,7 @@
         <span class="ug-div-line" aria-hidden="true"></span>
         <span class="ug-div-title">✨ User Made Games</span>
         <a class="ug-div-btn" href="./studio.html?new=1&v=20261227e">+ Create Game</a>
-        <a class="ug-div-btn sec" href="./studio.html?v=20270101o">🛠 My Studio</a>
+        <a class="ug-div-btn sec" href="./studio.html?v=20270101p">🛠 My Studio</a>
         <span class="ug-div-line" aria-hidden="true"></span>
       </div>
       <div class="grid" id="user-games-grid"></div>
@@ -1171,7 +1171,7 @@
 
     <aside class="footnote">
       <div class="footnote-inner">
-        <strong>UltimateGames:</strong> Includes <strong>9 Official Games</strong> (with live Online Multiplayer in <strong>Orb Wars</strong>, <strong>Grid Runner</strong> &amp; <strong>BeatBash</strong>), <strong>User-Made Games</strong> with a built-in HTML Studio, Accounts, Badges, GamePoints, VIP &amp; <strong>UltimateChat</strong>. Every file uses relative paths for instant play on <strong>GitHub Pages</strong> or <strong>itch.io</strong>.
+        <strong>UltimateGames:</strong> Includes <strong>10 Official Games</strong> (with live Online Multiplayer in <strong>Orb Wars</strong>, <strong>Grid Runner</strong> &amp; <strong>BeatBash</strong>), <strong>User-Made Games</strong> with a built-in HTML Studio, Accounts, Badges, GamePoints, VIP &amp; <strong>UltimateChat</strong>. Every file uses relative paths for instant play on <strong>GitHub Pages</strong> or <strong>itch.io</strong>.
       </div>
     </aside>
   </div>
@@ -1361,6 +1361,42 @@ const GAMES = [
     </svg>`
   },
   {
+    id: 'notemaster',
+    title: 'NoteMaster',
+    file: 'notemaster.html',
+    genre: 'Action',
+    desc: 'Two-hand 8-lane FNF-style rhythm game! Smash falling neon squares inside a 0.30s click area to 5 real songs (including Camellia!) across 5 difficulty levels, with customizable keybinds (1234 + 5678) & multi-touch mobile support.',
+    tags: ['8-Lane 2 Hands', '5 Real Songs', '5 Difficulties', 'Custom Keybinds'],
+    controls: '1234 (Left) & 5678 (Right) · Adjustable Keys · Multi-Touch Mobile',
+    cover: `<svg viewBox="0 0 320 180" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <radialGradient id="nmBg" cx="50%" cy="30%" r="75%">
+          <stop offset="0%" stop-color="#1e1042"/>
+          <stop offset="100%" stop-color="#060914"/>
+        </radialGradient>
+      </defs>
+      <rect width="320" height="180" fill="url(#nmBg)"/>
+      <rect x="28" y="16" width="122" height="150" rx="10" fill="#090f22" stroke="#00e5ff" stroke-opacity="0.45" stroke-width="1.8"/>
+      <rect x="170" y="16" width="122" height="150" rx="10" fill="#090f22" stroke="#39ff14" stroke-opacity="0.45" stroke-width="1.8"/>
+      <rect x="35" y="128" width="24" height="24" rx="5" fill="none" stroke="#00e5ff" stroke-width="2.2"/>
+      <rect x="64" y="128" width="24" height="24" rx="5" fill="none" stroke="#38bdf8" stroke-width="2.2"/>
+      <rect x="93" y="128" width="24" height="24" rx="5" fill="none" stroke="#a855f7" stroke-width="2.2"/>
+      <rect x="122" y="128" width="24" height="24" rx="5" fill="none" stroke="#ff2bd6" stroke-width="2.2"/>
+      <rect x="177" y="128" width="24" height="24" rx="5" fill="none" stroke="#39ff14" stroke-width="2.2"/>
+      <rect x="206" y="128" width="24" height="24" rx="5" fill="none" stroke="#ffd400" stroke-width="2.2"/>
+      <rect x="235" y="128" width="24" height="24" rx="5" fill="none" stroke="#fb923c" stroke-width="2.2"/>
+      <rect x="264" y="128" width="24" height="24" rx="5" fill="none" stroke="#ff3b5c" stroke-width="2.2"/>
+      <rect x="35" y="42" width="24" height="24" rx="5" fill="#00e5ff" stroke="#fff" stroke-width="1.5"/>
+      <rect x="93" y="84" width="24" height="24" rx="5" fill="#a855f7" stroke="#fff" stroke-width="1.5"/>
+      <rect x="122" y="124" width="24" height="24" rx="5" fill="#ff2bd6" stroke="#fff" stroke-width="2"/>
+      <rect x="177" y="64" width="24" height="24" rx="5" fill="#39ff14" stroke="#fff" stroke-width="1.5"/>
+      <rect x="206" y="124" width="24" height="24" rx="5" fill="#ffd400" stroke="#fff" stroke-width="2"/>
+      <rect x="264" y="34" width="24" height="24" rx="5" fill="#ff3b5c" stroke="#fff" stroke-width="1.5"/>
+      <text x="89" y="29" text-anchor="middle" fill="#00e5ff" font-family="sans-serif" font-weight="900" font-size="9">1 2 3 4</text>
+      <text x="231" y="29" text-anchor="middle" fill="#39ff14" font-family="sans-serif" font-weight="900" font-size="9">5 6 7 8</text>
+    </svg>`
+  },
+  {
     id: 'cubeworld',
     title: 'Cubeworld: Crown of Ten Thousand',
     file: 'cubeworld.html',
@@ -1529,7 +1565,7 @@ function renderGameGraph() {
   }
   const gTitle = officialG ? officialG.title : ugObj.name;
   const gGenre = officialG ? officialG.genre : ('User Game · by @' + (ugObj.authorUser || 'creator'));
-  const gUrl = officialG ? ('./' + officialG.file + '?v=20270101o') : ('./play-user-game.html?id=' + encodeURIComponent(ugObj.id) + '&v=20261227e');
+  const gUrl = officialG ? ('./' + officialG.file + '?v=20270101p') : ('./play-user-game.html?id=' + encodeURIComponent(ugObj.id) + '&v=20261227e');
   const gCover = officialG
     ? officialG.cover
     : (ugObj.icon && ugObj.icon.startsWith('data:image/')
@@ -1990,7 +2026,7 @@ function renderTrending() {
     .map(g => {
       const ps = getGamePlays(g.id);
       const live = (window.UGAccount && UGAccount.getLiveGamePlayers) ? UGAccount.getLiveGamePlayers(g.id) : (ps.live || 0);
-      return { id: g.id, title: g.title, genre: g.genre, cover: g.cover, url: './' + g.file + '?v=20270101o', winCount: ps[trendWin] || 0, total: ps.total || 0, live, isUser: false, rating: '' };
+      return { id: g.id, title: g.title, genre: g.genre, cover: g.cover, url: './' + g.file + '?v=20270101p', winCount: ps[trendWin] || 0, total: ps.total || 0, live, isUser: false, rating: '' };
     });
   const userGames = (window.UGAccount && UGAccount.getUserGames) ? UGAccount.getUserGames() : [];
   const userItems = userGames
@@ -2228,7 +2264,7 @@ function render() {
 
   grid.innerHTML = '';
   list.forEach((g, idx) => {
-    const soloUrl = './' + g.file + '?v=20270101o';
+    const soloUrl = './' + g.file + '?v=20270101p';
     const ps = getGamePlays(g.id);
     const card = document.createElement('article');
     card.className = useIntro ? 'card card-intro' : 'card';
