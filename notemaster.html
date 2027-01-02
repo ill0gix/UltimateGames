@@ -421,7 +421,7 @@
 <div id="menu-screen">
   <div class="nm-wrap">
     <div class="nm-top">
-      <a class="nm-back" href="./index.html?v=20270101v">← UltimateGames</a>
+      <a class="nm-back" href="./index.html?v=20270101w">← UltimateGames</a>
       <div id="nm-acc-wrap"></div>
     </div>
 
@@ -477,8 +477,8 @@
 </div>
 
 <script src="./vendor/peerjs.min.js"></script>
-<script src="./orb-wars-net.js?v=20270101v"></script>
-<script src="./ug-account.js?v=20270101v"></script>
+<script src="./orb-wars-net.js?v=20270101w"></script>
+<script src="./ug-account.js?v=20270101w"></script>
 <script>
 (function () {
   'use strict';
@@ -1068,6 +1068,10 @@
   let geo = { laneX: [], laneW: 60, hitY: 500, topY: 72, boardBottom: 600, miniAreaY: 0, padH: 64, totalW: 600, startX: 100, gap: 22 };
   let mpActiveId = '';
   let mpSpectating = false;
+  let mpSpecTargetUid = '';
+  let mpSpecLastMask = 0;
+  let mpSpecLastSeek = 0;
+  let mpMiniRects = [];
   function isMatchView() { return !!mpActiveId && (state === 'play' || state === 'pause'); }
 
   function resize() {
@@ -1560,7 +1564,16 @@
       else edPlaceNote(lane);
       return;
     }
-    if (state !== 'play' || mpSpectating) return;
+    if (state !== 'play') return;
+    if (mpSpectating) {
+      for (const r of mpMiniRects) {
+        if (e.clientX >= r.x && e.clientX <= r.x + r.w && e.clientY >= r.y && e.clientY <= r.y + r.h) {
+          mpSetSpecTarget(r.uid);
+          return;
+        }
+      }
+      return;
+    }
     e.preventDefault();
     const lane = laneFromClientX(e.clientX);
     if (lane >= 0) {
@@ -1798,15 +1811,20 @@
   }
 
   function drawOpponentMiniGrids() {
+    mpMiniRects = [];
     if (!mpActiveId) return;
-    const opps = mpGetOpponents();
+    let opps = mpGetOpponents();
+    const specP = mpSpectating ? mpGetSpectatedPlayer() : null;
+    if (mpSpectating && specP) {
+      opps = opps.filter(o => o.uid !== specP.uid);
+    }
     const y0 = geo.miniAreaY;
     const areaH = CH - y0 - 8;
     if (areaH < 56) return;
 
     const totalAvailW = CW - 20;
     if (!opps.length) {
-      // Show subtle waiting bar along bottom if playing solo in a match room
+      // Show subtle status bar along bottom
       ctx.save();
       ctx.fillStyle = 'rgba(8, 13, 28, 0.72)';
       ctx.strokeStyle = 'rgba(0, 229, 255, 0.25)';
@@ -1817,7 +1835,10 @@
       ctx.fillStyle = 'rgba(148, 163, 184, 0.85)';
       ctx.font = '800 13px system-ui, sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('⚔️ LIVE MATCH — Other players\' mini-grids appear here as they join!', CW * 0.5, y0 + areaH * 0.5);
+      const emptyMsg = mpSpectating
+        ? (specP ? `👁 SPECTATING ${specP.name} LIVE — Other players will appear here when multiple players are in the match!` : '👁 Waiting for live player data from the match...')
+        : '⚔️ LIVE MATCH — Other players\' mini-grids appear here as they join!';
+      ctx.fillText(emptyMsg, CW * 0.5, y0 + areaH * 0.5);
       ctx.restore();
       return;
     }
@@ -1831,6 +1852,7 @@
     for (let oi = 0; oi < show.length; oi++) {
       const op = show[oi];
       const cx0 = startX + oi * (cardW + cardGap);
+      mpMiniRects.push({ uid: op.uid, x: cx0, y: y0, w: cardW, h: areaH });
       const headerH = 22;
       const innerX = cx0 + 6;
       const innerW = cardW - 12;
@@ -1935,6 +1957,53 @@
       const beatSec = 60 / (curSong.bpm || 120);
       const ph = ((songTime - (curSong.offset || 0)) / beatSec);
       beatPulse = Math.pow(Math.max(0, 1 - (ph - Math.floor(ph)) * 3.2), 2);
+
+      // Live Spectator Sync: lock song clock, audio, lane presses, and HUD to the watched player!
+      if (mpSpectating) {
+        const sp = mpGetSpectatedPlayer();
+        if (sp) {
+          if (sp.songTime > 0) {
+            if (Math.abs(songTime - sp.songTime) > 0.45) {
+              songTime = sp.songTime;
+              fallbackStartPerf = now - songTime * 1000;
+            }
+            if (!useFallbackClock && audioEl && !audioEl.paused && Math.abs(audioEl.currentTime - sp.songTime) > 0.85 && (now - mpSpecLastSeek > 1800)) {
+              mpSpecLastSeek = now;
+              try { audioEl.currentTime = Math.max(0, sp.songTime); } catch (_) {}
+            }
+          }
+          const mask = sp.laneMask || 0;
+          for (let l = 0; l < 8; l++) {
+            const on = !!(mask & (1 << l));
+            const wasOn = !!(mpSpecLastMask & (1 << l));
+            laneDown[l] = on;
+            if (on && !wasOn) {
+              laneFlash[l] = 1;
+              laneBounce[l] = 1;
+              if (l < 4) { leftPose.dir = l; leftPose.timer = 0.22; leftPose.col = LANE_COLORS[l]; }
+              else { rightPose.dir = l - 4; rightPose.timer = 0.22; rightPose.col = LANE_COLORS[l]; }
+              // Visual hit burst on the closest note in that lane
+              for (let ni = 0; ni < notes.length; ni++) {
+                const nn = notes[ni];
+                if (nn.lane === l && nn.state === 'pending' && Math.abs(nn.time - songTime) <= 0.28) {
+                  nn.state = 'hit';
+                  if (geo.laneX[l] !== undefined) spawnSquareBurst(geo.laneX[l] + geo.laneW * 0.5, geo.hitY, LANE_COLORS[l], 10);
+                  break;
+                }
+              }
+            }
+          }
+          mpSpecLastMask = mask;
+          document.getElementById('hud-score').textContent = (sp.score || 0).toLocaleString();
+          document.getElementById('hud-combo').textContent = sp.combo || 0;
+          document.getElementById('hud-acc').textContent = sp.finished ? 'DONE' : 'LIVE';
+        }
+        // Clear notes that have already scrolled past the receptor while spectating
+        for (let i = 0; i < notes.length; i++) {
+          const n = notes[i];
+          if (n.state === 'pending' && songTime - n.time > 0.14) n.state = 'miss';
+        }
+      }
 
       // Auto-play Bot (Public BOT = crisp perfect + top badge; Admin Optimal Mode idk = subtle human timing + ZERO indicator!)
       if (!mpSpectating && botMode !== 'off') {
@@ -2054,12 +2123,14 @@
       ctx.fill(); ctx.stroke();
 
       // Hand headers
+      const specHeadP = mpSpectating ? mpGetSpectatedPlayer() : null;
+      const specPrefix = specHeadP ? `👁 ${String(specHeadP.name || 'Player').slice(0, 14).toUpperCase()} — ` : '👁 SPECTATING — ';
       ctx.font = '900 11px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = 'rgba(0, 229, 255, 0.82)';
-      ctx.fillText(inMatch ? 'YOUR LEFT HAND' : 'LEFT HAND', laneX[0] + handW * 0.5, topY + 4);
+      ctx.fillText(mpSpectating ? (specPrefix + 'LEFT HAND') : (inMatch ? 'YOUR LEFT HAND' : 'LEFT HAND'), laneX[0] + handW * 0.5, topY + 4);
       ctx.fillStyle = 'rgba(57, 255, 20, 0.82)';
-      ctx.fillText(inMatch ? 'YOUR RIGHT HAND' : 'RIGHT HAND', laneX[4] + handW * 0.5, topY + 4);
+      ctx.fillText(mpSpectating ? (specPrefix + 'RIGHT HAND') : (inMatch ? 'YOUR RIGHT HAND' : 'RIGHT HAND'), laneX[4] + handW * 0.5, topY + 4);
 
       // Lane guides & active press light beams
       for (let i = 0; i < 8; i++) {
@@ -2945,16 +3016,65 @@
     const out = new Map();
     if (m && m.players) {
       for (const [uid, p] of Object.entries(m.players)) {
-        if (uid === me) continue;
+        if (!mpSpectating && uid === me) continue;
         out.set(uid, { uid, name: p.name || 'Player', score: p.score || 0, combo: p.combo || 0, laneMask: 0, songTime: 0, finished: !!p.finished });
       }
     }
     const now = Date.now();
     for (const [uid, st] of mpLiveStates.entries()) {
-      if (uid === me || st.matchId !== mpActiveId || now - st.ts > 20000) continue;
+      if ((!mpSpectating && uid === me) || st.matchId !== mpActiveId || now - st.ts > 20000) continue;
       out.set(uid, Object.assign(out.get(uid) || {}, st));
     }
     return Array.from(out.values()).sort((a, b) => (b.score || 0) - (a.score || 0));
+  }
+
+  function mpGetSpectatedPlayer() {
+    const list = mpGetOpponents();
+    if (!list.length) return null;
+    if (mpSpecTargetUid) {
+      const found = list.find(p => p.uid === mpSpecTargetUid);
+      if (found) return found;
+    }
+    mpSpecTargetUid = list[0].uid;
+    return list[0];
+  }
+
+  function mpUpdateSpecBar() {
+    if (!mpSpectating || !mpActiveId) {
+      specBarEl.classList.add('hide');
+      return;
+    }
+    const m = mpMatches.find(x => x.id === mpActiveId);
+    const list = mpGetOpponents();
+    const sp = mpGetSpectatedPlayer();
+    const title = m ? m.title : (curSong ? curSong.name : 'Match');
+    const who = sp ? sp.name : 'Waiting for players...';
+    specBarEl.innerHTML = `
+      <span>👁 SPECTATING: <b style="color:#fff">${escHtml(who)}</b> <span style="opacity:.75">(${escHtml(title)})</span></span>
+      ${list.length > 1 ? '<button class="ed-btn" id="sp-prev" type="button" title="Previous player">◀</button><button class="ed-btn" id="sp-next" type="button" title="Next player">▶</button>' : ''}
+      <button class="ed-btn warn" id="sp-leave" type="button">LEAVE</button>`;
+    specBarEl.classList.remove('hide');
+    const pv = document.getElementById('sp-prev');
+    const nx = document.getElementById('sp-next');
+    if (pv) pv.onclick = () => mpCycleSpecTarget(-1);
+    if (nx) nx.onclick = () => mpCycleSpecTarget(1);
+    const lv = document.getElementById('sp-leave');
+    if (lv) lv.onclick = backToMenu;
+  }
+
+  function mpSetSpecTarget(uid) {
+    mpSpecTargetUid = uid || '';
+    mpSpecLastMask = 0;
+    mpUpdateSpecBar();
+    mpRenderLiveRanks();
+  }
+
+  function mpCycleSpecTarget(dir) {
+    const list = mpGetOpponents();
+    if (list.length < 2) return;
+    const idx = Math.max(0, list.findIndex(p => p.uid === mpSpecTargetUid));
+    const next = list[(idx + dir + list.length) % list.length];
+    if (next) mpSetSpecTarget(next.uid);
   }
 
   function mpRenderLiveRanks() {
@@ -2968,12 +3088,22 @@
       list.push({ uid: me.uid, name: me.name, score, combo, isMe: true });
     }
     list.sort((a, b) => (b.score || 0) - (a.score || 0));
-    liveRanksEl.innerHTML = `<div class="lr-title">🏆 LIVE SCORES</div>` + list.map((p, i) => `
-      <div class="lr-row${p.isMe ? ' me' : ''}">
+    const sp = mpSpectating ? mpGetSpectatedPlayer() : null;
+    liveRanksEl.innerHTML = `<div class="lr-title">${mpSpectating ? '👁 LIVE PLAYERS (Click to Watch)' : '🏆 LIVE SCORES'}</div>` + list.map((p, i) => {
+      const isWatched = mpSpectating && sp && p.uid === sp.uid;
+      return `
+      <div class="lr-row${(p.isMe || isWatched) ? ' me' : ''}" data-spec-uid="${escHtml(p.uid)}" style="${mpSpectating ? 'cursor:pointer' : ''}">
         <span class="lr-rank">#${i + 1}</span>
-        <span class="lr-name">${escHtml(p.name)}</span>
+        <span class="lr-name">${isWatched ? '👁 ' : ''}${escHtml(p.name)}</span>
         <span class="lr-score">${(p.score || 0).toLocaleString()}</span>
-      </div>`).join('');
+      </div>`;
+    }).join('');
+    if (mpSpectating) {
+      liveRanksEl.querySelectorAll('[data-spec-uid]').forEach(el => {
+        el.onclick = () => mpSetSpecTarget(el.dataset.specUid);
+      });
+      mpUpdateSpecBar();
+    }
     liveRanksEl.classList.remove('hide');
   }
 
@@ -2993,13 +3123,14 @@
   }
 
   async function mpSubmitFinalScore(finalScore, acc, mCombo) {
+    if (mpSpectating) return;
     const db = (window.UGAccount && UGAccount.getDb && UGAccount.getDb()) || (window.AGOrbNet && AGOrbNet.db);
     const me = mpMyInfo();
     if (window.AGOrbNet && AGOrbNet.broadcastTransient) {
       try { AGOrbNet.broadcastTransient('nm_m_state', { matchId: mpActiveId, uid: me.uid, name: me.name, score: finalScore, combo: mCombo, laneMask: 0, songTime, finished: true, ts: Date.now() }); } catch (_) {}
     }
     const m = mpMatches.find(x => x.id === mpActiveId);
-    if (m && db && !mpSpectating) {
+    if (m && db) {
       const players = Object.assign({}, m.players || {});
       players[me.uid] = { uid: me.uid, name: me.name, score: finalScore, acc, maxCombo: mCombo, finished: true };
       await db.doc('nm_matches/' + mpActiveId).update({ players, t: Date.now() }).catch(() => {});
@@ -3017,9 +3148,12 @@
         <span style="font-weight:950;color:${i === 0 ? '#ffd400' : '#94a3b8'}">#${i + 1} ${escHtml(p.name)} ${i === 0 ? '👑' : ''}</span>
         <span style="font-weight:950;color:#67e8f9">${(p.score || 0).toLocaleString()}</span>
       </div>`).join('');
+    const subLine = mpSpectating
+      ? `Winner: <b style="color:#39ff14">${escHtml(winner ? winner.name : 'Player')}</b> · 👁 Spectator View`
+      : `Winner: <b style="color:#39ff14">${escHtml(winner ? winner.name : me.name)}</b> · Your Rank: <b style="color:${rCol}">${rank}</b> (${acc.toFixed(1)}%)`;
     modalCard.innerHTML = `
       <h2 style="color:#ffd400">🏆 MATCH COMPLETE!</h2>
-      <p>Winner: <b style="color:#39ff14">${escHtml(winner ? winner.name : me.name)}</b> · Your Rank: <b style="color:${rCol}">${rank}</b> (${acc.toFixed(1)}%)</p>
+      <p>${subLine}</p>
       <div style="display:flex;flex-direction:column;gap:6px;margin:12px 0">${rows}</div>
       <div class="modal-btns"><button class="nm-btn pri" id="mp-done-btn" type="button">← BACK TO MATCHES</button></div>`;
     modalBg.classList.remove('hide');
@@ -3030,27 +3164,68 @@
     if (mpCountdownTimer) { clearInterval(mpCountdownTimer); mpCountdownTimer = 0; }
     mpActiveId = '';
     mpSpectating = false;
+    mpSpecTargetUid = '';
+    mpSpecLastMask = 0;
+    mpMiniRects = [];
     liveRanksEl.classList.add('hide');
     specBarEl.classList.add('hide');
+  }
+
+  function mpResolveSpec(m) {
+    if (m && m.spec) return m.spec;
+    // Fallback: match song & diff from title so we never accidentally load Back On Track
+    const t = String((m && m.title) || '').toLowerCase();
+    for (const s of SONGS) {
+      if (t.includes(s.name.toLowerCase())) {
+        let dId = 0;
+        for (const d of DIFFS) if (t.includes(d.name.toLowerCase())) dId = d.id;
+        return { kind: 'main', songId: s.id, diffId: dId };
+      }
+    }
+    return { kind: 'main', songId: SONGS[0].id, diffId: 0 };
   }
 
   async function mpLaunchMatchDoc(m, spectate) {
     mpActiveId = m.id;
     mpSpectating = !!spectate;
-    mpLiveStates.clear();
-    if (mpSpectating) {
-      specBarEl.innerHTML = `👁 SPECTATING: ${escHtml(m.title)} <button class="ed-btn warn" id="sp-leave" type="button">LEAVE</button>`;
-      specBarEl.classList.remove('hide');
-      document.getElementById('sp-leave').onclick = backToMenu;
-    } else {
-      specBarEl.classList.add('hide');
+    mpSpecTargetUid = '';
+    mpSpecLastMask = 0;
+    mpSpecLastSeek = 0;
+    // Keep already-received live states for THIS match so spectating syncs instantly!
+    for (const [uid, st] of mpLiveStates.entries()) {
+      if (!st || st.matchId !== m.id) mpLiveStates.delete(uid);
     }
-    const spec = m.spec || { kind: 'main', songId: SONGS[0].id, diffId: 0 };
+    if (mpSpectating) mpUpdateSpecBar();
+    else specBarEl.classList.add('hide');
+
+    const spec = mpResolveSpec(m);
     if (spec.kind === 'custom' && spec.data) {
       await startCustomLevel(spec.data, false);
     } else {
       const s = SONGS.find(x => x.id === spec.songId) || SONGS[0];
       await startSong(s, spec.diffId || 0);
+    }
+
+    // If spectating an already-running match, immediately jump to where the players currently are!
+    if (mpSpectating) {
+      const sp = mpGetSpectatedPlayer();
+      let liveT = (sp && sp.songTime > 0) ? sp.songTime : 0;
+      if (!liveT && m.startAt > 0) {
+        const elapsed = (Date.now() - m.startAt) / 1000;
+        if (elapsed > 0.5 && elapsed < (curActualDur || 300) - 1) liveT = elapsed;
+      }
+      if (liveT > 0.5) {
+        songTime = liveT;
+        fallbackStartPerf = performance.now() - liveT * 1000;
+        if (!useFallbackClock && audioEl) {
+          try { audioEl.currentTime = liveT; } catch (_) {}
+        }
+        // Mark earlier notes as already passed so they don't flood the screen
+        for (let i = 0; i < notes.length; i++) {
+          if (notes[i].time < liveT - 0.14) notes[i].state = 'miss';
+        }
+      }
+      mpUpdateSpecBar();
     }
     mpRenderLiveRanks();
     resize();
@@ -3220,8 +3395,7 @@
             <div style="font-size:12px;color:#67e8f9">Host: ${escHtml(m.hostName || 'Player')} · 👥 ${pCount} · ${stTxt}</div>
           </div>
           <div style="display:flex;gap:6px">
-            <button class="nm-btn pri" data-mjoin="${m.id}" type="button">⚔️ JOIN</button>
-            ${(!isWait && !isCd) ? `<button class="nm-btn" data-mspec="${m.id}" type="button">👁 SPECTATE</button>` : ''}
+            ${(isWait || isCd) ? `<button class="nm-btn pri" data-mjoin="${m.id}" type="button">⚔️ JOIN</button>` : `<button class="nm-btn" data-mspec="${m.id}" type="button">👁 SPECTATE</button>`}
           </div>
         </div>`;
     }).join('') : `<div style="text-align:center;color:#94a3b8;padding:14px">No matches right now — create a Waiting Room above! Everyone gets their own huge 2 grids on top, opponents' little grids at the bottom, and a live scoreboard on the right!</div>`;
@@ -3250,6 +3424,11 @@
     mpPanel.querySelectorAll('[data-mjoin]').forEach(b => b.onclick = async () => {
       const m = mpMatches.find(x => x.id === b.dataset.mjoin);
       if (!m) return;
+      // If match already started before click, spectate instead of joining mid-song
+      if (m.status !== 'waiting' && !(m.status === 'countdown' && m.startAt > Date.now())) {
+        mpLaunchMatchDoc(m, true);
+        return;
+      }
       const me = mpMyInfo();
       const players = Object.assign({}, m.players || {});
       players[me.uid] = { uid: me.uid, name: me.name, score: 0, combo: 0, finished: false };
@@ -3260,8 +3439,7 @@
       if (window.AGOrbNet && AGOrbNet.broadcastTransient) {
         try { AGOrbNet.broadcastTransient('nm_match_ping', Object.assign({}, m, { players, t: Date.now() })); } catch (_) {}
       }
-      if (m.status === 'waiting' || (m.status === 'countdown' && m.startAt > Date.now())) mpOpenLobbyModal(m.id);
-      else mpLaunchMatchDoc(m, false);
+      mpOpenLobbyModal(m.id);
     });
     mpPanel.querySelectorAll('[data-mspec]').forEach(b => b.onclick = () => {
       const m = mpMatches.find(x => x.id === b.dataset.mspec);
