@@ -421,7 +421,7 @@
 <div id="menu-screen">
   <div class="nm-wrap">
     <div class="nm-top">
-      <a class="nm-back" href="./index.html?v=20270101t">← UltimateGames</a>
+      <a class="nm-back" href="./index.html?v=20270101u">← UltimateGames</a>
       <div id="nm-acc-wrap"></div>
     </div>
 
@@ -477,8 +477,8 @@
 </div>
 
 <script src="./vendor/peerjs.min.js"></script>
-<script src="./orb-wars-net.js?v=20270101t"></script>
-<script src="./ug-account.js?v=20270101t"></script>
+<script src="./orb-wars-net.js?v=20270101u"></script>
+<script src="./ug-account.js?v=20270101u"></script>
 <script>
 (function () {
   'use strict';
@@ -3076,14 +3076,15 @@
       if (cl) { spec = { kind: 'custom', data: cl }; title = cl.name; }
     }
     const id = 'nmm_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
-    const startAt = Date.now() + 10000;
     const doc = {
       id, title, spec, hostUid: me.uid, hostName: me.name,
-      status: 'lobby', startAt,
+      status: 'waiting', startAt: 0,
       players: { [me.uid]: { uid: me.uid, name: me.name, score: 0, combo: 0, finished: false } },
       t: Date.now()
     };
     await db.doc('nm_matches/' + id).set(doc).catch(() => {});
+    // Ensure local cache has it immediately even before snapshot fires
+    if (!mpMatches.find(x => x.id === id)) mpMatches.unshift(doc);
     mpOpenLobbyModal(id);
   }
 
@@ -3094,38 +3095,67 @@
       const m = mpMatches.find(x => x.id === matchId);
       if (!m) { mpLeaveMatch(); modalBg.classList.add('hide'); return; }
       const me = mpMyInfo();
+      const isHost = (m.hostUid === me.uid);
       const plist = Object.values(m.players || {});
-      const rem = Math.max(0, Math.ceil((m.startAt - Date.now()) / 1000));
-      if (m.status === 'active' || rem <= 0) {
+      const isCounting = (m.status === 'countdown' && m.startAt > 0);
+      const rem = isCounting ? Math.max(0, Math.ceil((m.startAt - Date.now()) / 1000)) : 0;
+
+      if (m.status === 'active' || (isCounting && rem <= 0)) {
         clearInterval(mpCountdownTimer); mpCountdownTimer = 0;
         const db = (window.UGAccount && UGAccount.getDb && UGAccount.getDb()) || (window.AGOrbNet && AGOrbNet.db);
-        if (m.status === 'lobby' && m.hostUid === me.uid && db) {
+        if (m.status !== 'active' && isHost && db) {
           db.doc('nm_matches/' + matchId).update({ status: 'active', t: Date.now() }).catch(() => {});
         }
         modalBg.classList.add('hide');
         mpLaunchMatchDoc(m, false);
         return;
       }
+
+      const statusLine = isCounting
+        ? `Starting in <b style="color:#ffd400;font-size:22px">${rem}s</b>`
+        : `<span style="color:#39ff14;font-weight:900">⏳ Waiting for players...</span>${isHost ? ' Press <b>START</b> when ready!' : ' Waiting for host to start!'}`;
+
       modalCard.innerHTML = `
-        <h2 style="color:#00e5ff">⚔️ MATCH LOBBY</h2>
-        <p><b>${escHtml(m.title)}</b> · Starting in <b style="color:#ffd400;font-size:20px">${rem}s</b></p>
-        <div style="display:flex;flex-direction:column;gap:6px;margin:10px 0">
-          ${plist.map(p => `<div class="nm-row-card" style="padding:7px 12px"><b>${escHtml(p.name)}</b><span style="color:#39ff14;font-size:12px">READY</span></div>`).join('')}
+        <h2 style="color:#00e5ff">⚔️ MATCH WAITING ROOM</h2>
+        <p><b>${escHtml(m.title)}</b><br>${statusLine}</p>
+        <div style="font-size:11px;font-weight:900;color:#94a3b8;text-align:left;margin-top:8px">PLAYERS IN ROOM (${plist.length})</div>
+        <div style="display:flex;flex-direction:column;gap:6px;margin:8px 0 12px;max-height:36vh;overflow-y:auto">
+          ${plist.map(p => `<div class="nm-row-card" style="padding:8px 12px"><b>${escHtml(p.name)}${p.uid === m.hostUid ? ' 👑' : ''}</b><span style="color:#39ff14;font-size:12px;font-weight:900">READY</span></div>`).join('')}
         </div>
         <div class="modal-btns">
-          ${m.hostUid === me.uid ? '<button class="nm-btn pri" id="lob-go" type="button">▶ START NOW</button>' : ''}
-          <button class="nm-btn" style="--c:#ff3b5c" id="lob-leave" type="button">LEAVE</button>
+          ${(isHost && !isCounting) ? '<button class="nm-btn pri" id="lob-cd" type="button">▶ START (10s COUNTDOWN)</button>' : ''}
+          ${isHost ? '<button class="nm-btn" style="--c:#39ff14" id="lob-go" type="button">⚡ START NOW</button>' : ''}
+          <button class="nm-btn" style="--c:#ff3b5c" id="lob-leave" type="button">LEAVE ROOM</button>
         </div>`;
       modalBg.classList.remove('hide');
+
+      const cdBtn = document.getElementById('lob-cd');
+      if (cdBtn) cdBtn.onclick = () => {
+        const db = (window.UGAccount && UGAccount.getDb && UGAccount.getDb()) || (window.AGOrbNet && AGOrbNet.db);
+        if (db) db.doc('nm_matches/' + matchId).update({ status: 'countdown', startAt: Date.now() + 10000, t: Date.now() }).catch(() => {});
+      };
       const goBtn = document.getElementById('lob-go');
       if (goBtn) goBtn.onclick = () => {
         const db = (window.UGAccount && UGAccount.getDb && UGAccount.getDb()) || (window.AGOrbNet && AGOrbNet.db);
         if (db) db.doc('nm_matches/' + matchId).update({ status: 'active', startAt: Date.now(), t: Date.now() }).catch(() => {});
       };
-      document.getElementById('lob-leave').onclick = () => { mpLeaveMatch(); modalBg.classList.add('hide'); };
+      document.getElementById('lob-leave').onclick = async () => {
+        const db = (window.UGAccount && UGAccount.getDb && UGAccount.getDb()) || (window.AGOrbNet && AGOrbNet.db);
+        if (db && m.status !== 'active') {
+          if (isHost && plist.length <= 1) {
+            await db.doc('nm_matches/' + matchId).delete().catch(() => {});
+          } else {
+            const nextP = Object.assign({}, m.players || {});
+            delete nextP[me.uid];
+            await db.doc('nm_matches/' + matchId).update({ players: nextP, t: Date.now() }).catch(() => {});
+          }
+        }
+        mpLeaveMatch();
+        modalBg.classList.add('hide');
+      };
     };
     renderLob();
-    mpCountdownTimer = setInterval(renderLob, 400);
+    mpCountdownTimer = setInterval(renderLob, 350);
   }
 
   function renderMpPanel() {
@@ -3146,26 +3176,28 @@
     const activeList = mpMatches.filter(m => m && (now - (m.t || 0) < 420000));
     const listHtml = activeList.length ? activeList.map(m => {
       const pCount = Object.keys(m.players || {}).length;
-      const isLob = m.status === 'lobby' && m.startAt > now;
+      const isWait = m.status === 'waiting';
+      const isCd = m.status === 'countdown' && m.startAt > now;
+      const stTxt = isWait ? '🟢 WAITING ROOM' : (isCd ? `⏳ STARTING (${Math.max(1, Math.ceil((m.startAt - now) / 1000))}s)` : '🔴 LIVE');
       return `
         <div class="nm-row-card">
           <div>
             <div style="font-size:15px;font-weight:950;color:#fff">${escHtml(m.title)}</div>
-            <div style="font-size:12px;color:#67e8f9">Host: ${escHtml(m.hostName || 'Player')} · 👥 ${pCount} · ${isLob ? '⏳ Starting soon' : '🔴 LIVE'}</div>
+            <div style="font-size:12px;color:#67e8f9">Host: ${escHtml(m.hostName || 'Player')} · 👥 ${pCount} · ${stTxt}</div>
           </div>
           <div style="display:flex;gap:6px">
             <button class="nm-btn pri" data-mjoin="${m.id}" type="button">⚔️ JOIN</button>
-            <button class="nm-btn" data-mspec="${m.id}" type="button">👁 SPECTATE</button>
+            ${(!isWait && !isCd) ? `<button class="nm-btn" data-mspec="${m.id}" type="button">👁 SPECTATE</button>` : ''}
           </div>
         </div>`;
-    }).join('') : `<div style="text-align:center;color:#94a3b8;padding:14px">No live matches right now — create one above! Everyone gets their own huge 2 grids on top, opponents' little grids at the bottom, and a live scoreboard on the right!</div>`;
+    }).join('') : `<div style="text-align:center;color:#94a3b8;padding:14px">No matches right now — create a Waiting Room above! Everyone gets their own huge 2 grids on top, opponents' little grids at the bottom, and a live scoreboard on the right!</div>`;
 
     mpPanel.innerHTML = `
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
         <select class="nm-select" id="mp-level-sel" style="flex:1;min-width:200px">${opts.join('')}</select>
-        <button class="nm-btn pri" id="mp-create-btn" type="button">⚔️ CREATE MATCH (10s)</button>
+        <button class="nm-btn pri" id="mp-create-btn" type="button">⚔️ CREATE MATCH ROOM</button>
       </div>
-      <div style="font-size:11.5px;font-weight:900;color:#94a3b8;margin-top:4px">LIVE &amp; OPEN MATCHES (Highest Score Wins!)</div>
+      <div style="font-size:11.5px;font-weight:900;color:#94a3b8;margin-top:4px">OPEN WAITING ROOMS &amp; LIVE MATCHES (Highest Score Wins!)</div>
       ${listHtml}`;
 
     document.getElementById('mp-create-btn').onclick = () => {
@@ -3182,7 +3214,7 @@
         players[me.uid] = { uid: me.uid, name: me.name, score: 0, combo: 0, finished: false };
         await db.doc('nm_matches/' + m.id).update({ players, t: Date.now() }).catch(() => {});
       }
-      if (m.status === 'lobby' && m.startAt > Date.now()) mpOpenLobbyModal(m.id);
+      if (m.status === 'waiting' || (m.status === 'countdown' && m.startAt > Date.now())) mpOpenLobbyModal(m.id);
       else mpLaunchMatchDoc(m, false);
     });
     mpPanel.querySelectorAll('[data-mspec]').forEach(b => b.onclick = () => {
