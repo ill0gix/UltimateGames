@@ -151,6 +151,43 @@
 
   let store = lsGetJson(DB_KEY, {});
   let kv = lsGetJson(KV_KEY, {});
+  const CHAT_ARCHIVE_KEY = 'ug_chat_archive_v1';
+  let chatArchive = lsGetJson(CHAT_ARCHIVE_KEY, {});
+  if (!chatArchive || typeof chatArchive !== 'object') chatArchive = {};
+  let idbHydrated = false;
+
+  function isChatPath(k) {
+    return !!(k && (k.startsWith('ug_chat_global/') || k.startsWith('dms/')));
+  }
+  function absorbChatIntoArchive(obj) {
+    if (!obj || typeof obj !== 'object') return false;
+    let added = false;
+    for (const [k, v] of Object.entries(obj)) {
+      if (!isChatPath(k) || !v || v._deleted) continue;
+      const cur = chatArchive[k];
+      if (!cur || (v.t || 0) > (cur.t || 0)) {
+        chatArchive[k] = clone(v);
+        added = true;
+      }
+    }
+    return added;
+  }
+  function restoreArchiveIntoStore() {
+    let restored = false;
+    for (const [k, v] of Object.entries(chatArchive)) {
+      if (!isChatPath(k) || !v || v._deleted) continue;
+      const cur = store[k];
+      if (!cur || (v.t || 0) > (cur.t || 0)) {
+        store[k] = clone(v);
+        restored = true;
+      }
+    }
+    return restored;
+  }
+  // Immediately restore any archived chat messages into store on boot, and archive any store chat messages
+  restoreArchiveIntoStore();
+  absorbChatIntoArchive(store);
+
   const wn = readWinName();
   if (wn && typeof wn === 'object') {
     if (wn.db) store = Object.assign({}, wn.db, store);
@@ -185,12 +222,20 @@
     const doKv = persistDirtyKv;
     persistDirtyDb = false;
     persistDirtyKv = false;
-    if (doDb) lsSetStoreSafe(store);
+    if (doDb) {
+      const chatChanged = absorbChatIntoArchive(store);
+      if (chatChanged) {
+        lsSetJson(CHAT_ARCHIVE_KEY, chatArchive);
+        if (idbHydrated) idbSet('chat_archive', chatArchive);
+      }
+      // Never overwrite localStorage or IndexedDB with a partial boot store before IndexedDB finishes hydrating!
+      if (idbHydrated) lsSetStoreSafe(store);
+    }
     if (doKv) {
       lsSetJson(KV_KEY, kv);
       writeWinName({ kv });
     }
-    if (doDb || doKv) idbSet('bundle', { db: store, kv });
+    if ((doDb || doKv) && idbHydrated) idbSet('bundle', { db: store, kv });
   }
 
   function scheduleLocalPersist(dirtyDb, dirtyKv) {
@@ -535,9 +580,9 @@
         out[k] = v;
       }
     }
-    // Always sync latest 150 global chat messages immediately on connect!
+    // Always sync latest 500 global chat messages immediately on connect!
     globalChat.sort((a, b) => ((a[1] && a[1].t) || 0) - ((b[1] && b[1].t) || 0));
-    for (const [k, v] of globalChat.slice(-150)) out[k] = v;
+    for (const [k, v] of globalChat.slice(-500)) out[k] = v;
     return out;
   }
 
@@ -1498,9 +1543,30 @@
     initPromise = (async () => {
       // 1. Hydrate from IndexedDB (bounded by strict timeout in openIDB/idbGet)
       try {
-        const idbBundle = await idbGet('bundle');
-        if (idbBundle && applyHydrated(idbBundle.db, idbBundle.kv)) notifyAll();
-      } catch (_) {}
+        const [idbBundle, idbChatArc] = await Promise.all([
+          idbGet('bundle').catch(() => null),
+          idbGet('chat_archive').catch(() => null)
+        ]);
+        let hydChanged = false;
+        if (idbChatArc && typeof idbChatArc === 'object') {
+          if (absorbChatIntoArchive(idbChatArc)) hydChanged = true;
+          if (restoreArchiveIntoStore()) hydChanged = true;
+        }
+        if (idbBundle && applyHydrated(idbBundle.db, idbBundle.kv)) hydChanged = true;
+        if (absorbChatIntoArchive(store)) hydChanged = true;
+        if (restoreArchiveIntoStore()) hydChanged = true;
+        idbHydrated = true;
+        if (Object.keys(chatArchive).length) {
+          lsSetJson(CHAT_ARCHIVE_KEY, chatArchive);
+          idbSet('chat_archive', chatArchive);
+        }
+        if (hydChanged) {
+          scheduleLocalPersist(true, true);
+          notifyAll();
+        }
+      } catch (_) {
+        idbHydrated = true;
+      }
 
       // 2. Hydrate from Arcade server disk API only when not on static hosts, with strict timeout
       const host = (typeof location !== 'undefined' && location.hostname) ? location.hostname.toLowerCase() : '';

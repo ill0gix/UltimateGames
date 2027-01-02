@@ -187,6 +187,8 @@
   const onlineMap = Object.create(null);
   const nameMap = Object.create(null);
   const avatarMap = Object.create(null);
+  const profileCacheByUid = new Map();
+  const profileCacheByUser = new Map();
   const listeners = new Set();
 
   function getAvatar(checkUid, checkUser) {
@@ -716,6 +718,8 @@
           snap.docs.forEach(d => {
             const v = d.data();
             if (!v || !d.id) return;
+            profileCacheByUid.set(d.id, v);
+            if (v.user) profileCacheByUser.set(nk(v.user), v);
             const av = isSafeAvatar(v.avatar) ? v.avatar : '';
             avatarMap[d.id] = av;
             if (v.user) avatarMap['u:' + nk(v.user)] = av;
