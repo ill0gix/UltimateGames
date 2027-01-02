@@ -234,6 +234,123 @@
   .res-stat small { display: block; font-size: 10px; color: #94a3b8; font-weight: 800; }
   .res-stat b { font-size: 17px; font-weight: 950; color: #fff; }
   .modal-btns { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+
+  /* ---- Menu Tabs & Online / Custom Panels ---- */
+  .nm-tabs {
+    display: flex; gap: 8px; flex-wrap: wrap; justify-content: center;
+  }
+  .nm-tab {
+    padding: 9px 16px; border-radius: 12px; cursor: pointer;
+    background: rgba(15, 23, 42, 0.85); color: #94a3b8;
+    border: 1.5px solid rgba(148, 163, 184, 0.25);
+    font-weight: 900; font-size: 13px; letter-spacing: 0.4px; transition: .15s;
+  }
+  .nm-tab:hover { color: #fff; border-color: rgba(0,229,255,0.5); }
+  .nm-tab.on {
+    color: #04101d; border-color: #00e5ff;
+    background: linear-gradient(135deg, #00e5ff, #38bdf8);
+    box-shadow: 0 0 18px rgba(0, 229, 255, 0.4);
+  }
+  .nm-builder-cta {
+    width: 100%; padding: 13px 18px; border-radius: 16px; cursor: pointer;
+    background: linear-gradient(135deg, rgba(0,229,255,0.16), rgba(168,85,247,0.18));
+    border: 1.5px solid rgba(0, 229, 255, 0.55); color: #fff;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    font-weight: 950; font-size: 15px; transition: .15s;
+  }
+  .nm-builder-cta:hover { transform: translateY(-2px); box-shadow: 0 8px 26px rgba(0,229,255,0.28); }
+  .nm-panel {
+    background: rgba(15, 23, 42, 0.82); border: 1.5px solid rgba(148,163,184,0.24);
+    border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .nm-panel.hide, .nm-songs.hide, .nm-ctrl-bar.hide { display: none; }
+  .nm-row-card {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    background: rgba(6, 10, 22, 0.85); border: 1.5px solid rgba(148,163,184,0.22);
+    border-radius: 14px; padding: 12px 14px;
+  }
+  .nm-select {
+    padding: 8px 12px; border-radius: 10px; background: #090f22; color: #fff;
+    border: 1.5px solid rgba(0,229,255,0.45); font-weight: 800; font-size: 13px;
+  }
+
+  /* ---- Level Builder UI ---- */
+  #builder-top {
+    position: fixed; top: 8px; left: 10px; right: 10px; z-index: 25;
+    background: rgba(8, 12, 26, 0.92); backdrop-filter: blur(8px);
+    border: 1.5px solid rgba(0, 229, 255, 0.42); border-radius: 14px;
+    padding: 7px 10px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    box-shadow: 0 8px 26px rgba(0,0,0,0.6);
+  }
+  #builder-top.hide, #builder-bar.hide { display: none; }
+  .ed-in {
+    background: rgba(2, 6, 23, 0.9); color: #fff; font-weight: 800; font-size: 12.5px;
+    border: 1.5px solid rgba(148,163,184,0.35); border-radius: 9px; padding: 6px 9px; width: 150px;
+  }
+  .ed-btn {
+    padding: 6px 10px; border-radius: 9px; cursor: pointer;
+    background: rgba(15, 23, 42, 0.9); color: #e2e8f0;
+    border: 1.5px solid rgba(148,163,184,0.35); font-weight: 900; font-size: 12px;
+  }
+  .ed-btn:hover { border-color: #00e5ff; color: #fff; }
+  .ed-btn.on { background: rgba(0, 229, 255, 0.25); border-color: #00e5ff; color: #fff; }
+  .ed-btn.go { background: rgba(46, 230, 107, 0.22); border-color: #2ee66b; color: #86efac; }
+  .ed-btn.warn { border-color: rgba(255,59,92,0.55); color: #fda4af; }
+  .ed-song-tag { font-size: 11.5px; font-weight: 800; color: #67e8f9; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  #builder-bar {
+    position: fixed; left: 10px; right: 10px; bottom: 8px; z-index: 25;
+    background: rgba(8, 12, 26, 0.92); backdrop-filter: blur(8px);
+    border: 1.5px solid rgba(0, 229, 255, 0.42); border-radius: 14px;
+    padding: 8px 12px; display: flex; flex-direction: column; gap: 6px;
+  }
+  .ed-bar-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .ed-time { font-weight: 900; font-size: 12.5px; font-variant-numeric: tabular-nums; color: #fff; }
+  .ed-hint { font-size: 11px; color: #94a3b8; }
+  .ed-hint b { color: #ffd400; }
+  #ed-track {
+    position: relative; width: 100%; height: 28px; border-radius: 8px;
+    background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.2);
+    cursor: pointer; overflow: hidden; touch-action: none;
+  }
+  #ed-fill {
+    position: absolute; top: 0; bottom: 0; left: 0; width: 0%;
+    background: linear-gradient(90deg, rgba(0,229,255,0.28), rgba(255,43,214,0.28));
+    pointer-events: none;
+  }
+  #ed-ticks { position: absolute; inset: 0; pointer-events: none; }
+  .ed-tick { position: absolute; top: 3px; bottom: 3px; width: 3px; border-radius: 2px; transform: translateX(-50%); }
+  #ed-head {
+    position: absolute; top: 0; bottom: 0; left: 0%; width: 3px;
+    background: #ffffff; box-shadow: 0 0 10px #00e5ff; transform: translateX(-50%); pointer-events: none;
+  }
+
+  /* ---- Live Right-Side Match Scoreboard ---- */
+  #nm-live-ranks {
+    position: fixed; top: 70px; right: 10px; z-index: 18;
+    width: 178px; max-height: calc(64vh - 60px); overflow-y: auto;
+    background: rgba(6, 10, 22, 0.86); backdrop-filter: blur(8px);
+    border: 1.5px solid rgba(0, 229, 255, 0.45); border-radius: 14px;
+    padding: 8px 9px; display: flex; flex-direction: column; gap: 5px;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.65);
+  }
+  #nm-live-ranks.hide, #nm-specbar.hide { display: none; }
+  .lr-title { font-size: 10px; font-weight: 950; letter-spacing: 0.9px; color: #00e5ff; text-align: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 4px; }
+  .lr-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    padding: 5px 7px; border-radius: 9px; font-size: 11.5px; font-weight: 800;
+    background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(255,255,255,0.08);
+  }
+  .lr-row.me { background: rgba(0, 229, 255, 0.2); border-color: #00e5ff; }
+  .lr-rank { color: #ffd400; font-weight: 950; min-width: 20px; }
+  .lr-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #f8fafc; }
+  .lr-score { color: #67e8f9; font-variant-numeric: tabular-nums; font-weight: 950; }
+  #nm-specbar {
+    position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 19;
+    background: rgba(168, 85, 247, 0.28); border: 1.5px solid #c084fc;
+    border-radius: 999px; padding: 5px 14px; font-size: 12px; font-weight: 900; color: #fff;
+    display: flex; align-items: center; gap: 10px;
+  }
 </style>
 </head>
 <body>
@@ -253,6 +370,42 @@
   </div>
 </div>
 
+<div id="nm-specbar" class="hide"></div>
+<div id="nm-live-ranks" class="hide"></div>
+
+<div id="builder-top" class="hide">
+  <button class="ed-btn" id="ed-menu" type="button">← MENU</button>
+  <input class="ed-in" id="ed-name" maxlength="28" placeholder="My NoteMaster Level" value="My Custom Level">
+  <button class="ed-btn on" id="ed-song-btn" type="button">🎵 SONG</button>
+  <span class="ed-song-tag" id="ed-song-lbl">Back On Track</span>
+  <button class="ed-btn on" id="ed-tool-place" type="button" title="Press keys 1-8 or tap lanes while listening to place notes">■ PLACE</button>
+  <button class="ed-btn" id="ed-tool-erase" type="button" title="Click a lane near a note (or right-click) to erase it">✕ ERASE</button>
+  <button class="ed-btn" id="ed-undo" type="button">↶ UNDO</button>
+  <button class="ed-btn warn" id="ed-clear" type="button">🗑 CLEAR</button>
+  <button class="ed-btn" id="ed-save" type="button" style="border-color:#ffd400;color:#ffd400">💾 SAVE</button>
+  <button class="ed-btn" id="ed-upload" type="button" style="border-color:#00e5ff;color:#00e5ff">↑ UPLOAD</button>
+  <button class="ed-btn hide" id="ed-adm-save" type="button" style="border-color:#ffd400;color:#ffd400">💾 SAVE ONLINE</button>
+  <button class="ed-btn go hide" id="ed-adm-acc" type="button">✓ ACCEPT &amp; LIVE</button>
+  <button class="ed-btn go" id="ed-test" type="button">▶ TEST PLAY</button>
+</div>
+
+<div id="builder-bar" class="hide">
+  <div class="ed-bar-row">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <button class="ed-btn go" id="ed-play-btn" type="button">▶ PLAY SONG</button>
+      <span class="ed-time" id="ed-time">0:00.0 / 3:01.0</span>
+      <span class="ed-btn" style="pointer-events:none" id="ed-count">0 notes</span>
+    </div>
+    <div class="ed-hint">Press <b>1–4 &amp; 5–8</b> (or tap lanes) <b>while listening</b> — notes spawn earlier so they hit right when you clicked!</div>
+  </div>
+  <div id="ed-track" title="Click or drag anywhere on the song bar to jump">
+    <div id="ed-fill"></div>
+    <div id="ed-ticks"></div>
+    <div id="ed-head"></div>
+  </div>
+</div>
+<input type="file" id="ed-file-in" accept="audio/*,video/*" style="display:none">
+
 <div id="load-banner" class="hide">
   <div style="font-size:20px;font-weight:950;color:#00e5ff" id="load-title">🎵 Loading Song...</div>
   <div style="font-size:13px;color:#cbd5e1;margin-top:6px" id="load-sub">Syncing beatmap &amp; real audio</div>
@@ -261,13 +414,13 @@
 <div id="menu-screen">
   <div class="nm-wrap">
     <div class="nm-top">
-      <a class="nm-back" href="./index.html?v=20270101q">← UltimateGames</a>
+      <a class="nm-back" href="./index.html?v=20270101r">← UltimateGames</a>
       <div id="nm-acc-wrap"></div>
     </div>
 
     <div class="nm-hero">
       <h1 class="nm-title">NOTEMASTER</h1>
-      <p class="nm-sub">Two-hand 8-lane rhythm showdown! Smash falling neon squares inside the <b>0.30s</b> click area to the beat of <b>5 real songs</b> (including <b>Camellia</b>). Use <b>1 2 3 4</b> (Left Hand) &amp; <b>5 6 7 8</b> (Right Hand) on PC — or <b>multi-touch tap</b> any lanes at once on mobile!</p>
+      <p class="nm-sub">Two-hand 8-lane rhythm showdown! Smash falling neon squares inside the <b>0.30s</b> click area to the beat of <b>5 real songs</b> (including <b>Camellia</b>), build your own levels while listening, or battle live in <b>Online Matches</b>!</p>
       <div class="nm-pills">
         <span class="nm-pill">👐 <b>2 Hands</b> · 8 Lanes</span>
         <span class="nm-pill">⌨️ Default: <b>1234</b> + <b>5678</b></span>
@@ -276,7 +429,19 @@
       </div>
     </div>
 
-    <div class="nm-ctrl-bar">
+    <div class="nm-tabs" id="nm-tabs">
+      <button class="nm-tab on" data-tab="main" type="button">🎵 MAIN SONGS</button>
+      <button class="nm-tab" data-tab="custom" type="button">🛠 MY LEVELS</button>
+      <button class="nm-tab" data-tab="online" type="button">🌐 ONLINE LEVELS</button>
+      <button class="nm-tab" data-tab="mp" type="button">⚔️ ONLINE MATCHES</button>
+    </div>
+
+    <button class="nm-builder-cta" id="btn-open-builder" type="button">
+      <span>🛠 LEVEL BUILDER <small style="font-weight:700;color:#94a3b8;font-size:12px;margin-left:6px">Place Notes While Listening · 5 Real Songs + Your File</small></span>
+      <span style="color:#00e5ff">CREATE →</span>
+    </button>
+
+    <div class="nm-ctrl-bar" id="ctrl-bar">
       <div class="nm-diff-row" id="diff-row">
         <span style="font-size:11.5px;font-weight:900;color:#94a3b8;margin-right:4px">DIFFICULTY:</span>
         <button class="nm-diff-btn on" data-diff="0" style="--dc:#2ee66b" type="button">1 · EASY</button>
@@ -292,6 +457,9 @@
     </div>
 
     <div class="nm-songs" id="song-grid"></div>
+    <div class="nm-panel hide" id="custom-panel"></div>
+    <div class="nm-panel hide" id="online-panel"></div>
+    <div class="nm-panel hide" id="mp-panel"></div>
   </div>
 </div>
 
@@ -300,8 +468,8 @@
 </div>
 
 <script src="./vendor/peerjs.min.js"></script>
-<script src="./orb-wars-net.js?v=20270101q"></script>
-<script src="./ug-account.js?v=20270101q"></script>
+<script src="./orb-wars-net.js?v=20270101r"></script>
+<script src="./ug-account.js?v=20270101r"></script>
 <script>
 (function () {
   'use strict';
@@ -888,7 +1056,11 @@
   }));
 
   // Compute responsive 8-lane geometry (4 Left + center gap + 4 Right)
-  let geo = { laneX: [], laneW: 60, hitY: 500, topY: 72, padH: 64, totalW: 600, startX: 100, gap: 22 };
+  let geo = { laneX: [], laneW: 60, hitY: 500, topY: 72, boardBottom: 600, miniAreaY: 0, padH: 64, totalW: 600, startX: 100, gap: 22 };
+  let mpActiveId = '';
+  let mpSpectating = false;
+  function isMatchView() { return !!mpActiveId && (state === 'play' || state === 'pause'); }
+
   function resize() {
     DPR = Math.min(2, window.devicePixelRatio || 1);
     CW = window.innerWidth; CH = window.innerHeight;
@@ -897,20 +1069,38 @@
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
 
     const isNarrow = CW < 640;
-    const gap = isNarrow ? 12 : 28;
-    const sideMargin = isNarrow ? 8 : Math.max(24, CW * 0.08);
-    const maxBoardW = Math.min(820, CW - sideMargin * 2);
-    const laneW = Math.max(36, Math.floor((maxBoardW - gap) / 8));
+    const inMatch = isMatchView();
+    const inBuild = (state === 'build');
+    const rightReserve = (inMatch && CW >= 700) ? 194 : 0;
+    const availW = CW - rightReserve;
+    const gap = isNarrow ? 12 : (inMatch ? 24 : 28);
+    const sideMargin = isNarrow ? 8 : Math.max(18, availW * 0.05);
+    const maxBoardW = Math.min(inMatch ? 860 : 820, availW - sideMargin * 2);
+    const laneW = Math.max(32, Math.floor((maxBoardW - gap) / 8));
     const totalW = laneW * 8 + gap;
-    const startX = Math.floor((CW - totalW) / 2);
+    const startX = Math.max(8, Math.floor((availW - totalW) / 2));
     const laneX = [];
     for (let i = 0; i < 8; i++) {
       laneX.push(startX + i * laneW + (i >= 4 ? gap : 0));
     }
-    const padH = isNarrow ? 76 : 68;
-    const hitY = CH - Math.max(96, padH + 34);
-    const topY = isNarrow ? 74 : 84;
-    geo = { laneX, laneW, hitY, topY, padH, totalW, startX, gap };
+    const padH = isNarrow ? 72 : 64;
+    let topY = isNarrow ? 74 : 84;
+    let hitY = CH - Math.max(96, padH + 34);
+    let boardBottom = CH - 28;
+    let miniAreaY = 0;
+
+    if (inBuild) {
+      topY = CW < 820 ? 108 : 68;
+      hitY = CH - 134;
+      boardBottom = CH - 92;
+    } else if (inMatch) {
+      // Your 2 grids HUGE at the top (~67% height), opponents' little grids neatly along the bottom!
+      topY = isNarrow ? 62 : 66;
+      boardBottom = Math.floor(CH * 0.67);
+      hitY = boardBottom - Math.max(36, Math.min(54, Math.floor(laneW * 0.62)));
+      miniAreaY = boardBottom + 10;
+    }
+    geo = { laneX, laneW, hitY, topY, boardBottom, miniAreaY, padH, totalW, startX, gap };
   }
   window.addEventListener('resize', resize);
   resize();
@@ -1039,6 +1229,8 @@
   async function startSong(song, diffIdx) {
     ensureSfxCtx();
     stopMusic();
+    curCustomObj = null;
+    curFromBuilder = false;
     curSong = song;
     curDiff = DIFFS[Math.max(0, Math.min(DIFFS.length - 1, diffIdx))];
     curActualDur = song.dur || 180;
@@ -1197,6 +1389,7 @@
       sub: combo >= 3 ? `${combo} COMBO!` : ''
     };
     updateHud();
+    if (mpActiveId && !mpSpectating) mpBroadcastLiveState(true);
   }
 
   function triggerLaneRelease(lane) {
@@ -1207,23 +1400,27 @@
     n.state = 'miss';
     nMiss++;
     combo = 0;
-    if (!practiceMode) health = Math.max(0, health - 9.5);
+    const noDie = practiceMode || !!mpActiveId;
+    if (!noDie) health = Math.max(0, health - 9.5);
     redFlash = 0.75;
     shake = Math.min(11, shake + 5.5);
     playHitSfx('miss', n.lane);
     judgePop = { txt: 'MISS', col: '#ff3b5c', life: 1.0, sub: '' };
     updateHud();
-    if (!practiceMode && health <= 0) {
+    if (mpActiveId && !mpSpectating) mpBroadcastLiveState(true);
+    if (!noDie && health <= 0) {
       finishSong(true);
     }
   }
 
-  // ---- Keyboard Input (2-Hand Adjustable Keybinds) ----
+  // ---- Keyboard Input (2-Hand Adjustable Keybinds + Builder Placement) ----
   window.addEventListener('keydown', e => {
+    if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA' || document.activeElement.tagName === 'SELECT')) {
+      return;
+    }
     if (waitingLane >= 0) {
       e.preventDefault();
       if (e.code === 'Escape') { waitingLane = -1; if (window._nmRefreshKb) window._nmRefreshKb(); return; }
-      // Swap if already assigned to another lane
       const existing = keybinds.indexOf(e.code);
       if (existing >= 0 && existing !== waitingLane) {
         keybinds[existing] = keybinds[waitingLane];
@@ -1234,12 +1431,24 @@
       if (window._nmRefreshKb) window._nmRefreshKb();
       return;
     }
+    if (state === 'build') {
+      if (e.code === 'Space') { e.preventDefault(); edTogglePlay(); return; }
+      if (e.repeat) return;
+      const lane = keybinds.indexOf(e.code);
+      if (lane >= 0) {
+        e.preventDefault();
+        if (edTool === 'erase') edEraseLane(lane);
+        else edPlaceNote(lane);
+      }
+      return;
+    }
     if (e.code === 'Escape' && (state === 'play' || state === 'pause')) {
       e.preventDefault();
       togglePause();
       return;
     }
     if (e.repeat) return;
+    if (mpSpectating) return;
     const lane = keybinds.indexOf(e.code);
     if (lane >= 0 && state === 'play') {
       e.preventDefault();
@@ -1252,20 +1461,35 @@
     if (lane >= 0) triggerLaneRelease(lane);
   });
 
-  // ---- Multi-Touch & Mouse Input (Tap Multiple Lanes Simultaneously on Mobile!) ----
+  // ---- Multi-Touch & Mouse Input (Tap Multiple Lanes Simultaneously on Mobile + Builder Click) ----
   function laneFromClientX(clientX) {
     for (let i = 0; i < 8; i++) {
       const lx = geo.laneX[i];
       if (clientX >= lx - 4 && clientX <= lx + geo.laneW + 4) return i;
     }
-    // Nearest lane fallback if tapping near the outer edge
     if (clientX < geo.laneX[0]) return 0;
     if (clientX > geo.laneX[7] + geo.laneW) return 7;
     return -1;
   }
 
+  cv.addEventListener('contextmenu', e => {
+    if (state === 'build') {
+      e.preventDefault();
+      const lane = laneFromClientX(e.clientX);
+      if (lane >= 0) edEraseLane(lane);
+    }
+  });
+
   cv.addEventListener('pointerdown', e => {
-    if (state !== 'play') return;
+    if (state === 'build') {
+      e.preventDefault();
+      const lane = laneFromClientX(e.clientX);
+      if (lane < 0) return;
+      if (e.button === 2 || edTool === 'erase') edEraseLane(lane);
+      else edPlaceNote(lane);
+      return;
+    }
+    if (state !== 'play' || mpSpectating) return;
     e.preventDefault();
     const lane = laneFromClientX(e.clientX);
     if (lane >= 0) {
@@ -1278,7 +1502,6 @@
     if (!activeTouches.has(e.pointerId)) return;
     const lane = activeTouches.get(e.pointerId);
     activeTouches.delete(e.pointerId);
-    // Keep laneDown true only if another finger is still holding that same lane
     let stillHeld = false;
     for (const v of activeTouches.values()) if (v === lane) { stillHeld = true; break; }
     if (!stillHeld) triggerLaneRelease(lane);
@@ -1293,20 +1516,28 @@
       state = 'pause';
       if (audioEl) try { audioEl.pause(); } catch (_) {}
       if (!forcePause) {
+        const backLbl = curFromBuilder ? '← BACK TO BUILDER' : (mpActiveId ? '← LEAVE MATCH' : '← MENU');
         modalCard.innerHTML = `
           <h2 style="color:#00e5ff">⏸ PAUSED</h2>
           <p>${curSong ? curSong.name + ' · ' + curDiff.name : ''}</p>
           <div class="modal-btns">
             <button class="nm-btn pri" id="p-res" type="button">▶ RESUME</button>
-            <button class="nm-btn" id="p-retry" type="button">↻ RESTART</button>
+            ${mpActiveId ? '' : '<button class="nm-btn" id="p-retry" type="button">↻ RESTART</button>'}
             <button class="nm-btn" id="p-kb" type="button">⌨️ KEYBINDS</button>
-            <button class="nm-btn" id="p-menu" style="--c:#ff3b5c" type="button">← MENU</button>
+            <button class="nm-btn" id="p-menu" style="--c:#ff3b5c" type="button">${backLbl}</button>
           </div>`;
         modalBg.classList.remove('hide');
         document.getElementById('p-res').onclick = () => togglePause();
-        document.getElementById('p-retry').onclick = () => startSong(curSong, curDiff.id);
+        const rBtn = document.getElementById('p-retry');
+        if (rBtn) rBtn.onclick = () => {
+          if (curCustomObj) startCustomLevel(curCustomObj, curFromBuilder);
+          else startSong(curSong, curDiff.id);
+        };
         document.getElementById('p-kb').onclick = () => openKeybindsModal();
-        document.getElementById('p-menu').onclick = backToMenu;
+        document.getElementById('p-menu').onclick = () => {
+          if (curFromBuilder) openBuilder(curCustomObj, !!adminEditDoc);
+          else { mpLeaveMatch(); backToMenu(); }
+        };
       }
     } else if (state === 'pause') {
       modalBg.classList.add('hide');
@@ -1321,13 +1552,20 @@
 
   function backToMenu() {
     stopMusic();
+    edPlaying = false;
+    curFromBuilder = false;
+    mpLeaveMatch();
     state = 'menu';
     hudEl.classList.add('hide');
     progWrap.classList.add('hide');
+    builderTopEl.classList.add('hide');
+    builderBarEl.classList.add('hide');
+    liveRanksEl.classList.add('hide');
+    specBarEl.classList.add('hide');
     modalBg.classList.add('hide');
     loadBanner.classList.add('hide');
     menuEl.classList.remove('hide');
-    renderSongGrid();
+    renderCurrentTab();
   }
 
   function finishSong(failed) {
@@ -1346,7 +1584,13 @@
       rank = 'FAIL'; rCol = '#ff3b5c';
     }
 
-    if (!failed && !practiceMode && curSong) {
+    if (mpActiveId) {
+      mpSubmitFinalScore(score, +acc.toFixed(1), maxCombo);
+      showMatchPodium(acc, rank, rCol);
+      return;
+    }
+
+    if (!failed && !practiceMode && curSong && !curCustomObj) {
       const bKey = curSong.id + '_' + curDiff.id;
       if (!bestMap[bKey] || score > bestMap[bKey].score) {
         bestMap[bKey] = { score, acc: +acc.toFixed(1), rank };
@@ -1368,10 +1612,16 @@
       </div>
       <div class="modal-btns">
         <button class="nm-btn pri" id="r-again" type="button">▶ PLAY AGAIN</button>
+        ${curFromBuilder ? '<button class="nm-btn" id="r-build" type="button">🛠 BACK TO BUILDER</button>' : ''}
         <button class="nm-btn" id="r-menu" type="button">🎵 SONG SELECT</button>
       </div>`;
     modalBg.classList.remove('hide');
-    document.getElementById('r-again').onclick = () => startSong(curSong, curDiff.id);
+    document.getElementById('r-again').onclick = () => {
+      if (curCustomObj) startCustomLevel(curCustomObj, curFromBuilder);
+      else startSong(curSong, curDiff.id);
+    };
+    const rb = document.getElementById('r-build');
+    if (rb) rb.onclick = () => openBuilder(curCustomObj, !!adminEditDoc);
     document.getElementById('r-menu').onclick = backToMenu;
   }
 
@@ -1448,12 +1698,135 @@
     }
   }
 
+  function drawOpponentMiniGrids() {
+    if (!mpActiveId) return;
+    const opps = mpGetOpponents();
+    const y0 = geo.miniAreaY;
+    const areaH = CH - y0 - 8;
+    if (areaH < 56) return;
+
+    const totalAvailW = CW - 20;
+    if (!opps.length) {
+      // Show subtle waiting bar along bottom if playing solo in a match room
+      ctx.save();
+      ctx.fillStyle = 'rgba(8, 13, 28, 0.72)';
+      ctx.strokeStyle = 'rgba(0, 229, 255, 0.25)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(10, y0, totalAvailW, areaH, 12);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.85)';
+      ctx.font = '800 13px system-ui, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('⚔️ LIVE MATCH — Other players\' mini-grids appear here as they join!', CW * 0.5, y0 + areaH * 0.5);
+      ctx.restore();
+      return;
+    }
+
+    const show = opps.slice(0, 6);
+    const cardGap = 10;
+    const cardW = Math.min(280, Math.floor((totalAvailW - cardGap * (show.length - 1)) / show.length));
+    const startX = Math.floor((CW - (cardW * show.length + cardGap * (show.length - 1))) / 2);
+    const scrollTime = (curDiff && curDiff.scrollTime) || 1.15;
+
+    for (let oi = 0; oi < show.length; oi++) {
+      const op = show[oi];
+      const cx0 = startX + oi * (cardW + cardGap);
+      const headerH = 22;
+      const innerX = cx0 + 6;
+      const innerW = cardW - 12;
+      const mGap = Math.max(4, Math.floor(innerW * 0.05));
+      const mLaneW = (innerW - mGap) / 8;
+      const mTop = y0 + headerH + 2;
+      const mBot = y0 + areaH - 6;
+      const mHitY = mBot - Math.max(10, Math.min(18, mLaneW * 0.7));
+      const mTravel = Math.max(24, mHitY - mTop);
+      const mSq = Math.max(5, Math.min(mLaneW - 2, 16));
+      const opT = (op.songTime > 0 && Math.abs(op.songTime - songTime) < 2.5) ? op.songTime : songTime;
+      const mask = op.laneMask || 0;
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(7, 11, 24, 0.9)';
+      ctx.strokeStyle = op.finished ? '#39ff14' : 'rgba(0, 229, 255, 0.42)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(cx0, y0, cardW, areaH, 12);
+      ctx.fill(); ctx.stroke();
+
+      // Header: Player name + live score
+      ctx.font = '900 11px system-ui, sans-serif';
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#f8fafc';
+      const nm = String(op.name || 'Player').slice(0, 12);
+      ctx.fillText(nm, cx0 + 8, y0 + 12);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#67e8f9';
+      ctx.fillText(`${(op.score || 0).toLocaleString()}`, cx0 + cardW - 8, y0 + 12);
+
+      // Two mini-grid outlines (Left 4 + Right 4)
+      ctx.strokeStyle = 'rgba(0, 229, 255, 0.25)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(innerX, mTop, mLaneW * 4, mBot - mTop);
+      ctx.strokeStyle = 'rgba(57, 255, 20, 0.25)';
+      ctx.strokeRect(innerX + mLaneW * 4 + mGap, mTop, mLaneW * 4, mBot - mTop);
+
+      // Mini lanes, live press flashes & receptors
+      for (let l = 0; l < 8; l++) {
+        const lx = innerX + l * mLaneW + (l >= 4 ? mGap : 0);
+        const col = LANE_COLORS[l];
+        const pressed = !!(mask & (1 << l));
+        if (pressed) {
+          ctx.fillStyle = col;
+          ctx.globalAlpha = 0.28;
+          ctx.fillRect(lx, mTop, mLaneW, mHitY - mTop);
+        }
+        ctx.globalAlpha = pressed ? 1 : 0.65;
+        ctx.strokeStyle = col;
+        ctx.lineWidth = pressed ? 2 : 1;
+        ctx.strokeRect(lx + (mLaneW - mSq) * 0.5, mHitY - mSq * 0.5, mSq, mSq);
+      }
+
+      // Live falling mini square notes synced to opponent's time!
+      ctx.globalAlpha = 0.95;
+      for (let ni = 0; ni < notes.length; ni++) {
+        const n = notes[ni];
+        const dtN = n.time - opT;
+        if (dtN > scrollTime) break;
+        if (dtN < -0.08) continue;
+        const ny = mHitY - (dtN / scrollTime) * mTravel;
+        if (ny < mTop) continue;
+        const lx = innerX + n.lane * mLaneW + (n.lane >= 4 ? mGap : 0);
+        ctx.fillStyle = LANE_COLORS[n.lane];
+        ctx.fillRect(lx + (mLaneW - mSq) * 0.5, ny - mSq * 0.5, mSq, mSq);
+      }
+      ctx.restore();
+    }
+  }
+
   function frame(now) {
     const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
     lastTs = now;
     const nowSec = now * 0.001;
 
-    if (state === 'play' && curSong) {
+    if (state === 'build') {
+      if (edPlaying) {
+        if (!edUseFallback && audioEl && !audioEl.paused && !isNaN(audioEl.currentTime)) {
+          edTime = audioEl.currentTime;
+        } else {
+          edTime = (now - edFallbackStart) / 1000;
+        }
+        const dur = Math.max(1, (edSong && edSong.dur) || 120);
+        if (edTime >= dur) {
+          edTime = dur;
+          edTogglePlay();
+        }
+        edUpdateBar();
+      }
+      const bpm = (edSong && edSong.bpm) || 120;
+      const ph = edTime / (60 / bpm);
+      beatPulse = edPlaying ? Math.pow(Math.max(0, 1 - (ph - Math.floor(ph)) * 3.2), 2) : 0;
+    } else if (state === 'play' && curSong) {
       if (!useFallbackClock && audioEl && !audioEl.paused && !isNaN(audioEl.currentTime) && audioEl.currentTime > 0) {
         songTime = audioEl.currentTime;
       } else {
@@ -1465,11 +1838,13 @@
       beatPulse = Math.pow(Math.max(0, 1 - (ph - Math.floor(ph)) * 3.2), 2);
 
       // Check missed notes (passed 0.30s past the click area)
-      for (let i = 0; i < notes.length; i++) {
-        const n = notes[i];
-        if (n.state === 'pending' && songTime - n.time > HIT_WINDOW) {
-          registerMiss(n);
-          if (state !== 'play') break;
+      if (!mpSpectating) {
+        for (let i = 0; i < notes.length; i++) {
+          const n = notes[i];
+          if (n.state === 'pending' && songTime - n.time > HIT_WINDOW) {
+            registerMiss(n);
+            if (state !== 'play') break;
+          }
         }
       }
 
@@ -1481,12 +1856,16 @@
         progFill.style.width = pct.toFixed(2) + '%';
 
         // Update live section tag in HUD (INTRO, BUILD-UP, DROP 1, BREAKDOWN, FINAL BOSS DROP, etc.)
-        const sec = getSectionAt(curSong, songTime, effDur);
-        if (sec && sec.label && sec.label !== curSectionLabel) {
-          curSectionLabel = sec.label;
-          const subEl = document.getElementById('hud-sub');
-          if (subEl) subEl.textContent = `${curSong.artist} · ${curDiff.name} · ${sec.label}`;
+        if (curSong.sections && curSong.sections.length) {
+          const sec = getSectionAt(curSong, songTime, effDur);
+          if (sec && sec.label && sec.label !== curSectionLabel) {
+            curSectionLabel = sec.label;
+            const subEl = document.getElementById('hud-sub');
+            if (subEl) subEl.textContent = `${curSong.artist} · ${curDiff.name} · ${sec.label}`;
+          }
         }
+
+        if (mpActiveId && !mpSpectating) mpBroadcastLiveState(false);
 
         const audioDone = !useFallbackClock && audioEl && audioEl.ended;
         const allDone = notes.length > 0 && notes.every(n => n.state !== 'pending');
@@ -1509,46 +1888,52 @@
 
     drawBackground(dt, nowSec);
 
-    if (state === 'play' || state === 'pause') {
+    if (state === 'play' || state === 'pause' || state === 'build') {
+      const inBuild = (state === 'build');
+      const inMatch = isMatchView();
+      const activeTime = inBuild ? edTime : songTime;
+      const activeNotes = inBuild ? edNotes : notes;
+      const scrollTime = inBuild ? 1.15 : (curDiff.scrollTime || 1.2);
+
       ctx.save();
-      if (shake > 0.1) {
+      if (shake > 0.1 && !inBuild) {
         ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
       }
 
-      drawSideDancers();
+      if (!inBuild && !inMatch) drawSideDancers();
 
-      const { laneX, laneW, hitY, topY, padH, totalW, startX, gap } = geo;
-      const scrollTime = curDiff.scrollTime || 1.2;
-      const travelH = Math.max(180, hitY - topY);
+      const { laneX, laneW, hitY, topY, boardBottom, totalW } = geo;
+      const travelH = Math.max(140, hitY - topY);
+      const boardH = Math.max(160, boardBottom - topY + 12);
 
       // Left Hand & Right Hand Board Backplates
       const handW = laneW * 4;
       ctx.fillStyle = 'rgba(8, 13, 28, 0.84)';
-      ctx.strokeStyle = 'rgba(0, 229, 255, 0.35)';
+      ctx.strokeStyle = 'rgba(0, 229, 255, 0.38)';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.roundRect(laneX[0] - 4, topY - 12, handW + 8, CH - topY + 2, 16);
+      ctx.roundRect(laneX[0] - 4, topY - 12, handW + 8, boardH, 16);
       ctx.fill(); ctx.stroke();
 
-      ctx.strokeStyle = 'rgba(57, 255, 20, 0.35)';
+      ctx.strokeStyle = 'rgba(57, 255, 20, 0.38)';
       ctx.beginPath();
-      ctx.roundRect(laneX[4] - 4, topY - 12, handW + 8, CH - topY + 2, 16);
+      ctx.roundRect(laneX[4] - 4, topY - 12, handW + 8, boardH, 16);
       ctx.fill(); ctx.stroke();
 
       // Hand headers
       ctx.font = '900 11px system-ui, sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillStyle = 'rgba(0, 229, 255, 0.78)';
-      ctx.fillText('LEFT HAND', laneX[0] + handW * 0.5, topY + 4);
-      ctx.fillStyle = 'rgba(57, 255, 20, 0.78)';
-      ctx.fillText('RIGHT HAND', laneX[4] + handW * 0.5, topY + 4);
+      ctx.fillStyle = 'rgba(0, 229, 255, 0.82)';
+      ctx.fillText(inMatch ? 'YOUR LEFT HAND' : 'LEFT HAND', laneX[0] + handW * 0.5, topY + 4);
+      ctx.fillStyle = 'rgba(57, 255, 20, 0.82)';
+      ctx.fillText(inMatch ? 'YOUR RIGHT HAND' : 'RIGHT HAND', laneX[4] + handW * 0.5, topY + 4);
 
       // Lane guides & active press light beams
       for (let i = 0; i < 8; i++) {
         const lx = laneX[i], col = LANE_COLORS[i];
         ctx.strokeStyle = 'rgba(255,255,255,0.07)';
         ctx.lineWidth = 1;
-        ctx.strokeRect(lx, topY + 12, laneW, CH - topY - 12);
+        ctx.strokeRect(lx, topY + 12, laneW, boardBottom - topY - 12);
 
         const glow = Math.max(laneDown[i] ? 0.55 : 0, laneFlash[i]);
         if (glow > 0.01) {
@@ -1565,7 +1950,7 @@
       }
 
       // Click Area / Receptor Row (Glowing target squares)
-      const sqSize = Math.min(laneW - 10, 56);
+      const sqSize = Math.min(laneW - 10, inMatch ? 50 : 56);
       ctx.save();
       ctx.fillStyle = 'rgba(255,255,255,0.06)';
       ctx.fillRect(laneX[0], hitY - sqSize * 0.55, handW, sqSize * 1.1);
@@ -1595,20 +1980,24 @@
         // Keybind label inside receptor
         ctx.globalAlpha = 1;
         ctx.fillStyle = laneDown[i] ? '#ffffff' : col;
-        ctx.font = `900 ${Math.max(13, Math.floor(laneW * 0.3))}px system-ui, sans-serif`;
+        ctx.font = `900 ${Math.max(12, Math.floor(laneW * 0.28))}px system-ui, sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(fmtKey(keybinds[i]), 0, 1);
         ctx.restore();
       }
 
-      // Falling Square Notes
-      for (let i = 0; i < notes.length; i++) {
-        const n = notes[i];
-        if (n.state !== 'pending') continue;
-        const dtNote = n.time - songTime;
-        if (dtNote > scrollTime + 0.08) break;
-        if (dtNote < -HIT_WINDOW - 0.08) continue;
+      // Falling Square Notes (clipped cleanly inside the top board!)
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, topY + 8, CW, boardBottom - topY - 4);
+      ctx.clip();
+      for (let i = 0; i < activeNotes.length; i++) {
+        const n = activeNotes[i];
+        if (!inBuild && n.state !== 'pending') continue;
+        const dtNote = n.time - activeTime;
+        if (!inBuild && dtNote > scrollTime + 0.08) break;
+        if (dtNote > scrollTime + 0.08 || dtNote < -HIT_WINDOW - 0.12) continue;
 
         const y = hitY - (dtNote / scrollTime) * travelH;
         const cx = laneX[n.lane] + laneW * 0.5;
@@ -1617,21 +2006,18 @@
 
         ctx.save();
         ctx.translate(cx, y);
-        // Outer neon square glow
         ctx.globalAlpha = 0.28;
         ctx.fillStyle = col;
         ctx.beginPath();
         ctx.roundRect(-ns * 0.6, -ns * 0.6, ns * 1.2, ns * 1.2, 12);
         ctx.fill();
 
-        // Crisp glowing square body
         ctx.globalAlpha = 1;
         ctx.fillStyle = col;
         ctx.beginPath();
         ctx.roundRect(-ns * 0.5, -ns * 0.5, ns, ns, 9);
         ctx.fill();
 
-        // Inner bright highlight square
         ctx.fillStyle = 'rgba(255,255,255,0.45)';
         ctx.beginPath();
         ctx.roundRect(-ns * 0.3, -ns * 0.3, ns * 0.6, ns * 0.6, 5);
@@ -1644,6 +2030,7 @@
         ctx.stroke();
         ctx.restore();
       }
+      ctx.restore();
 
       // Shockwaves & Square Particles
       for (let i = shockwaves.length - 1; i >= 0; i--) {
@@ -1680,24 +2067,26 @@
         ctx.restore();
       }
 
-      // Health / Groove Bar (bottom)
-      const hbW = Math.min(440, totalW);
-      const hbX = (CW - hbW) * 0.5;
-      const hbY = CH - 22;
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
-      ctx.beginPath();
-      ctx.roundRect(hbX, hbY, hbW, 12, 6);
-      ctx.fill();
-      const hpCol = health > 50 ? '#39ff14' : (health > 25 ? '#ffd400' : '#ff3b5c');
-      ctx.fillStyle = practiceMode ? '#00e5ff' : hpCol;
-      ctx.beginPath();
-      ctx.roundRect(hbX, hbY, hbW * Math.max(0, Math.min(1, health / 100)), 12, 6);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.28)';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.roundRect(hbX, hbY, hbW, 12, 6);
-      ctx.stroke();
+      // Health / Groove Bar (solo play only — Online Matches use infinite health so highest score wins!)
+      if (!inBuild && !inMatch) {
+        const hbW = Math.min(440, totalW);
+        const hbX = (CW - hbW) * 0.5;
+        const hbY = CH - 22;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+        ctx.beginPath();
+        ctx.roundRect(hbX, hbY, hbW, 12, 6);
+        ctx.fill();
+        const hpCol = health > 50 ? '#39ff14' : (health > 25 ? '#ffd400' : '#ff3b5c');
+        ctx.fillStyle = practiceMode ? '#00e5ff' : hpCol;
+        ctx.beginPath();
+        ctx.roundRect(hbX, hbY, hbW * Math.max(0, Math.min(1, health / 100)), 12, 6);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(hbX, hbY, hbW, 12, 6);
+        ctx.stroke();
+      }
 
       // Big Animated Judgement & Combo Popup
       if (judgePop) {
@@ -1706,11 +2095,12 @@
           judgePop = null;
         } else {
           const sc = 0.85 + Math.sin(Math.min(1, (1 - judgePop.life) * 5) * Math.PI * 0.5) * 0.25;
+          const jx = geo.startX + geo.totalW * 0.5;
           ctx.save();
-          ctx.translate(CW * 0.5, topY + travelH * 0.36);
+          ctx.translate(jx, topY + travelH * 0.36);
           ctx.scale(sc, sc);
           ctx.globalAlpha = Math.min(1, judgePop.life * 1.6);
-          ctx.font = '950 38px system-ui, sans-serif';
+          ctx.font = '950 36px system-ui, sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.strokeStyle = 'rgba(0,0,0,0.85)';
@@ -1719,28 +2109,922 @@
           ctx.fillStyle = judgePop.col;
           ctx.fillText(judgePop.txt, 0, 0);
           if (judgePop.sub) {
-            ctx.font = '900 18px system-ui, sans-serif';
-            ctx.strokeText(judgePop.sub, 0, 32);
+            ctx.font = '900 17px system-ui, sans-serif';
+            ctx.strokeText(judgePop.sub, 0, 30);
             ctx.fillStyle = '#ffffff';
-            ctx.fillText(judgePop.sub, 0, 32);
+            ctx.fillText(judgePop.sub, 0, 30);
           }
           ctx.restore();
         }
       }
 
       // Red miss vignette
-      if (redFlash > 0.01) {
+      if (redFlash > 0.01 && !inBuild) {
         ctx.fillStyle = `rgba(255, 40, 80, ${(redFlash * 0.22).toFixed(3)})`;
         ctx.fillRect(0, 0, CW, CH);
       }
 
       ctx.restore();
+
+      // Render everyone else's little grids along the bottom during Online Matches!
+      if (inMatch) drawOpponentMiniGrids();
     }
 
     requestAnimationFrame(frame);
   }
 
-  renderSongGrid();
+  // =========================================================================
+  // LEVEL BUILDER, CUSTOM LEVELS, ONLINE LEVELS & ONLINE MULTIPLAYER MATCHES
+  // =========================================================================
+  const CUSTOM_KEY = 'ug_notemaster_custom_v1';
+  const builderTopEl = document.getElementById('builder-top');
+  const builderBarEl = document.getElementById('builder-bar');
+  const liveRanksEl = document.getElementById('nm-live-ranks');
+  const specBarEl = document.getElementById('nm-specbar');
+  const ctrlBarEl = document.getElementById('ctrl-bar');
+  const customPanel = document.getElementById('custom-panel');
+  const onlinePanel = document.getElementById('online-panel');
+  const mpPanel = document.getElementById('mp-panel');
+  const edNameEl = document.getElementById('ed-name');
+  const edSongLbl = document.getElementById('ed-song-lbl');
+  const edPlayBtn = document.getElementById('ed-play-btn');
+  const edTimeEl = document.getElementById('ed-time');
+  const edCountEl = document.getElementById('ed-count');
+  const edTrackEl = document.getElementById('ed-track');
+  const edFillEl = document.getElementById('ed-fill');
+  const edTicksEl = document.getElementById('ed-ticks');
+  const edHeadEl = document.getElementById('ed-head');
+  const edFileIn = document.getElementById('ed-file-in');
+
+  const BUNDLED_LOCAL_SONGS = [
+    { id: 'loc_verity', name: "Hey, It's Me, It's Verity", artist: 'User Original', bpm: 136, dur: 92, src: './audio/beatbash/lv6_verity.mp3' },
+    { id: 'loc_echoes', name: 'Echoes', artist: 'User Original', bpm: 128, dur: 90, src: './audio/beatbash/gr_echoes.mp3' },
+    { id: 'loc_danger', name: 'Danger Storm', artist: 'Kevin MacLeod', bpm: 135, dur: 82, src: './audio/beatbash/lv4_dangerstorm.mp3' },
+    { id: 'loc_crowd', name: 'Crowd Hammer', artist: 'Kevin MacLeod', bpm: 145, dur: 86, src: './audio/beatbash/lv5_crowdhammer.mp3' },
+    { id: 'loc_aggr', name: 'Aggressor', artist: 'Kevin MacLeod', bpm: 140, dur: 65, src: './audio/beatbash/inst9_aggressor.mp3' },
+    { id: 'loc_cipher', name: 'Cipher', artist: 'Kevin MacLeod', bpm: 126, dur: 65, src: './audio/beatbash/inst6_cipher.mp3' },
+    { id: 'loc_aitech', name: 'Aitech', artist: 'Kevin MacLeod', bpm: 128, dur: 96, src: './audio/beatbash/lv2_aitech.mp3' },
+    { id: 'loc_bigrock', name: 'Big Rock', artist: 'Kevin MacLeod', bpm: 132, dur: 98, src: './audio/beatbash/lv3_bigrock.mp3' },
+    { id: 'loc_monkeys', name: 'Monkeys Spinning Monkeys', artist: 'Kevin MacLeod', bpm: 120, dur: 68, src: './audio/beatbash/lv1_monkeys.mp3' }
+  ];
+
+  function escHtml(s) {
+    return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+  function fmtTime(sec) {
+    const s = Math.max(0, +sec || 0);
+    const m = Math.floor(s / 60);
+    const r = (s % 60).toFixed(1).padStart(4, '0');
+    return `${m}:${r}`;
+  }
+  function isUgAdmin() {
+    try { return !!(window.UGAccount && UGAccount.getState && UGAccount.getState().admin); } catch (_) { return false; }
+  }
+
+  let menuTab = 'main';
+  let customLevels = [];
+  try { customLevels = JSON.parse(localStorage.getItem(CUSTOM_KEY) || '[]') || []; } catch (_) { customLevels = []; }
+  function saveCustomLevels() {
+    try { localStorage.setItem(CUSTOM_KEY, JSON.stringify(customLevels)); } catch (_) {}
+  }
+
+  let onlineLevels = [];
+  let curCustomObj = null;
+  let curFromBuilder = false;
+  let adminEditDoc = null;
+
+  // ---- Builder State ----
+  let edId = '';
+  let edSong = null;
+  let edNotes = [];
+  let edUndoStack = [];
+  let edTool = 'place';
+  let edTime = 0;
+  let edPlaying = false;
+  let edUseFallback = false;
+  let edFallbackStart = 0;
+
+  function edSetTool(t) {
+    edTool = t;
+    document.getElementById('ed-tool-place').classList.toggle('on', t === 'place');
+    document.getElementById('ed-tool-erase').classList.toggle('on', t === 'erase');
+  }
+
+  function edUpdateBar() {
+    const dur = Math.max(1, (edSong && edSong.dur) || 120);
+    const pct = Math.max(0, Math.min(100, (edTime / dur) * 100));
+    edFillEl.style.width = pct.toFixed(2) + '%';
+    edHeadEl.style.left = pct.toFixed(2) + '%';
+    edTimeEl.textContent = `${fmtTime(edTime)} / ${fmtTime(dur)}`;
+    edCountEl.textContent = `${edNotes.length} note${edNotes.length === 1 ? '' : 's'}`;
+    edPlayBtn.textContent = edPlaying ? '⏸ PAUSE' : '▶ PLAY SONG';
+    edPlayBtn.classList.toggle('go', !edPlaying);
+    edPlayBtn.classList.toggle('on', edPlaying);
+  }
+
+  function edRenderTicks() {
+    const dur = Math.max(1, (edSong && edSong.dur) || 120);
+    edTicksEl.innerHTML = edNotes.map(n => {
+      const p = Math.max(0, Math.min(100, (n.time / dur) * 100));
+      const c = LANE_COLORS[n.lane % 8];
+      return `<span class="ed-tick" style="left:${p.toFixed(2)}%;background:${c}"></span>`;
+    }).join('');
+    edUpdateBar();
+  }
+
+  function edSetTime(t) {
+    const dur = Math.max(1, (edSong && edSong.dur) || 120);
+    edTime = Math.max(0, Math.min(dur, t));
+    if (audioEl && audioEl.src) {
+      try { audioEl.currentTime = edTime; } catch (_) {}
+    }
+    if (edPlaying) edFallbackStart = performance.now() - edTime * 1000;
+    edUpdateBar();
+  }
+
+  async function loadBuilderSong(songObj) {
+    if (!songObj) return;
+    edSong = Object.assign({}, songObj);
+    edSongLbl.textContent = edSong.name || 'Custom Song';
+    let url = edSong.inlineAudio || edSong.src || '';
+    if (!url && edSong.archiveId) url = await resolveSongUrl(edSong);
+    if (!audioEl) { audioEl = new Audio(); audioEl.preload = 'auto'; }
+    audioEl.onloadedmetadata = () => {
+      if (state === 'build' && isFinite(audioEl.duration) && audioEl.duration > 5) {
+        edSong.dur = Math.round(audioEl.duration);
+        edRenderTicks();
+      }
+    };
+    audioEl.pause();
+    audioEl.src = url || edSong.fallbackSrc || './audio/beatbash/lv1_monkeys.mp3';
+    audioEl.currentTime = 0;
+    edTime = 0;
+    edPlaying = false;
+    edRenderTicks();
+  }
+
+  async function edTogglePlay() {
+    if (!edSong) return;
+    if (edPlaying) {
+      edPlaying = false;
+      if (audioEl) try { audioEl.pause(); } catch (_) {}
+      edUpdateBar();
+      return;
+    }
+    if (!audioEl || !audioEl.src) await loadBuilderSong(edSong);
+    const dur = Math.max(1, edSong.dur || 120);
+    if (edTime >= dur - 0.3) edTime = 0;
+    edPlaying = true;
+    edUseFallback = false;
+    edFallbackStart = performance.now() - edTime * 1000;
+    try {
+      audioEl.currentTime = edTime;
+      await audioEl.play();
+    } catch (_) {
+      edUseFallback = true;
+      edFallbackStart = performance.now() - edTime * 1000;
+    }
+    edUpdateBar();
+  }
+
+  // Place note at exact current edTime (so during gameplay it spawns scrollTime earlier and arrives right when you clicked!)
+  function edPlaceNote(lane) {
+    if (lane < 0 || lane > 7) return;
+    const t = Math.max(0.25, +edTime.toFixed(3));
+    const note = { time: t, lane, state: 'pending', hitAt: 0 };
+    edNotes.push(note);
+    edUndoStack.push(note);
+    laneFlash[lane] = 1.0;
+    laneBounce[lane] = 1.0;
+    const cx = geo.laneX[lane] + geo.laneW * 0.5;
+    spawnSquareBurst(cx, geo.hitY, LANE_COLORS[lane], 8);
+    playHitSfx('perfect', lane);
+    edRenderTicks();
+  }
+
+  function edEraseLane(lane) {
+    let bestIdx = -1, bestDt = 0.55;
+    for (let i = 0; i < edNotes.length; i++) {
+      if (edNotes[i].lane !== lane) continue;
+      const d = Math.abs(edNotes[i].time - edTime);
+      if (d < bestDt) { bestDt = d; bestIdx = i; }
+    }
+    if (bestIdx >= 0) {
+      edNotes.splice(bestIdx, 1);
+      playHitSfx('miss', lane);
+      edRenderTicks();
+    }
+  }
+
+  function buildCustomObj() {
+    const name = (edNameEl.value || 'My Custom Level').trim().slice(0, 28) || 'My Custom Level';
+    const sCopy = {
+      id: edSong.id, name: edSong.name, artist: edSong.artist || '',
+      bpm: edSong.bpm || 128, dur: edSong.dur || 120,
+      archiveId: edSong.archiveId || '', matchHint: edSong.matchHint || '',
+      src: edSong.src || '', fallbackSrc: edSong.fallbackSrc || './audio/beatbash/lv1_monkeys.mp3',
+      isFile: !!edSong.isFile,
+      inlineAudio: edSong.inlineAudio || ''
+    };
+    return {
+      id: edId || ('nm_' + Date.now().toString(36)),
+      name,
+      song: sCopy,
+      notes: edNotes.map(n => ({ time: +n.time.toFixed(3), lane: n.lane })).sort((a, b) => a.time - b.time || a.lane - b.lane),
+      updatedAt: Date.now()
+    };
+  }
+
+  function saveCurrentCustomLevel(showToast) {
+    const obj = buildCustomObj();
+    edId = obj.id;
+    const idx = customLevels.findIndex(c => c.id === obj.id);
+    if (idx >= 0) customLevels[idx] = obj;
+    else customLevels.unshift(obj);
+    saveCustomLevels();
+    if (showToast) {
+      judgePop = { txt: 'SAVED!', col: '#2ee66b', life: 1.0, sub: `${obj.notes.length} notes` };
+      playHitSfx('perfect', 4);
+    }
+    return obj;
+  }
+
+  async function openBuilder(existing, isAdminEdit) {
+    stopMusic();
+    mpLeaveMatch();
+    edPlaying = false;
+    adminEditDoc = isAdminEdit ? existing : null;
+    if (existing) {
+      edId = existing.id || ('nm_' + Date.now().toString(36));
+      edNameEl.value = existing.name || 'My Custom Level';
+      edNotes = (existing.notes || []).map(n => ({ time: +n.time || 0, lane: n.lane || 0, state: 'pending', hitAt: 0 }));
+      edSong = Object.assign({}, existing.song || SONGS[0]);
+    } else if (!edSong) {
+      edId = 'nm_' + Date.now().toString(36);
+      edNameEl.value = 'My Custom Level';
+      edNotes = [];
+      edSong = Object.assign({}, SONGS[0]);
+    }
+    edUndoStack = [];
+    edTime = 0;
+
+    const admMode = !!adminEditDoc;
+    document.getElementById('ed-save').classList.toggle('hide', admMode);
+    document.getElementById('ed-upload').classList.toggle('hide', admMode);
+    document.getElementById('ed-adm-save').classList.toggle('hide', !admMode);
+    document.getElementById('ed-adm-acc').classList.toggle('hide', !admMode);
+
+    state = 'build';
+    menuEl.classList.add('hide');
+    modalBg.classList.add('hide');
+    hudEl.classList.add('hide');
+    progWrap.classList.add('hide');
+    liveRanksEl.classList.add('hide');
+    specBarEl.classList.add('hide');
+    builderTopEl.classList.remove('hide');
+    builderBarEl.classList.remove('hide');
+    edSetTool('place');
+    resize();
+    await loadBuilderSong(edSong);
+  }
+
+  function openSongPickerModal() {
+    if (edPlaying) edTogglePlay();
+    const realBtns = SONGS.map(s => `<button class="nm-btn" data-pick="real:${s.id}" style="width:100%;text-align:left;--c:${s.col}" type="button"><b>${escHtml(s.name)}</b> <small style="color:#94a3b8">by ${escHtml(s.artist)} (${s.bpm} BPM)</small></button>`).join('');
+    const locBtns = BUNDLED_LOCAL_SONGS.map(s => `<button class="nm-btn" data-pick="loc:${s.id}" style="width:100%;text-align:left;--c:#38bdf8" type="button"><b>${escHtml(s.name)}</b> <small style="color:#94a3b8">by ${escHtml(s.artist)}</small></button>`).join('');
+    modalCard.innerHTML = `
+      <h2 style="color:#00e5ff">🎵 CHOOSE SONG</h2>
+      <p>Pick one of the 5 real NoteMaster songs, a bundled track, or upload your own audio/video file!</p>
+      <div style="display:flex;flex-direction:column;gap:7px;max-height:54vh;overflow-y:auto;text-align:left">
+        <button class="nm-btn pri" id="ed-pick-file" type="button">📁 UPLOAD YOUR OWN AUDIO / VIDEO FILE</button>
+        <div style="font-size:11px;font-weight:900;color:#ffd400;margin-top:6px">5 REAL NOTEMASTER SONGS</div>
+        ${realBtns}
+        <div style="font-size:11px;font-weight:900;color:#67e8f9;margin-top:6px">BUNDLED TRACKS</div>
+        ${locBtns}
+      </div>
+      <div class="modal-btns"><button class="nm-btn" id="sp-close" type="button">CLOSE</button></div>`;
+    modalBg.classList.remove('hide');
+    document.getElementById('sp-close').onclick = () => modalBg.classList.add('hide');
+    document.getElementById('ed-pick-file').onclick = () => edFileIn.click();
+    modalCard.querySelectorAll('[data-pick]').forEach(b => {
+      b.onclick = () => {
+        const [kind, id] = b.dataset.pick.split(':');
+        const found = kind === 'real' ? SONGS.find(x => x.id === id) : BUNDLED_LOCAL_SONGS.find(x => x.id === id);
+        if (found) { modalBg.classList.add('hide'); loadBuilderSong(found); }
+      };
+    });
+  }
+
+  edFileIn.onchange = async () => {
+    const f = edFileIn.files && edFileIn.files[0];
+    if (!f) return;
+    modalBg.classList.add('hide');
+    let dataUrl = '';
+    let dur = 90;
+    try {
+      if (window.UGAccount && UGAccount.compressFileToAudio) {
+        const res = await UGAccount.compressFileToAudio(f, 160000);
+        if (res && res.dataUrl) { dataUrl = res.dataUrl; dur = res.duration || 90; }
+      }
+    } catch (_) {}
+    if (!dataUrl) {
+      dataUrl = await new Promise(res => {
+        const fr = new FileReader();
+        fr.onload = () => res(fr.result || '');
+        fr.onerror = () => res('');
+        fr.readAsDataURL(f);
+      });
+    }
+    if (dataUrl) {
+      loadBuilderSong({
+        id: 'file_' + Date.now().toString(36),
+        name: f.name.replace(/\.[^.]+$/, '').slice(0, 28),
+        artist: 'Custom File',
+        bpm: 128, dur,
+        isFile: true,
+        inlineAudio: dataUrl.length <= 240000 ? dataUrl : '',
+        src: dataUrl
+      });
+    }
+    edFileIn.value = '';
+  };
+
+  // Timeline scrubbing
+  let edScrub = false;
+  function scrubFromEvt(e) {
+    const r = edTrackEl.getBoundingClientRect();
+    const frac = Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width)));
+    const dur = Math.max(1, (edSong && edSong.dur) || 120);
+    edSetTime(frac * dur);
+  }
+  edTrackEl.addEventListener('pointerdown', e => { edScrub = true; scrubFromEvt(e); });
+  window.addEventListener('pointermove', e => { if (edScrub) scrubFromEvt(e); });
+  window.addEventListener('pointerup', () => { edScrub = false; });
+
+  // Launch a Custom or Online NoteMaster Level
+  async function startCustomLevel(clv, fromBuilder) {
+    if (!clv || !clv.notes || !clv.notes.length) return;
+    ensureSfxCtx();
+    stopMusic();
+    curCustomObj = clv;
+    curFromBuilder = !!fromBuilder;
+    const s = clv.song || SONGS[0];
+    curSong = Object.assign({ bpm: 128, offset: 0, dur: 120, artist: 'Custom' }, s, { name: clv.name || s.name });
+    curDiff = DIFFS[2]; // crisp 1.12s scroll speed for custom levels
+    const lastNoteT = clv.notes.reduce((m, n) => Math.max(m, +n.time || 0), 5);
+    curActualDur = Math.max(lastNoteT + 2.5, curSong.dur || 60);
+    curSectionLabel = '';
+    notes = clv.notes.map(n => ({ time: Math.max(0.2, +n.time || 0), lane: ((+n.lane || 0) % 8 + 8) % 8, state: 'pending', hitAt: 0 }))
+      .sort((a, b) => a.time - b.time || a.lane - b.lane);
+
+    score = 0; combo = 0; maxCombo = 0;
+    nPerf = 0; nGreat = 0; nGood = 0; nOk = 0; nMiss = 0;
+    health = 65; beatPulse = 0; shake = 0; redFlash = 0;
+    particles = []; shockwaves = []; judgePop = null;
+    laneDown.fill(false); laneFlash.fill(0); laneBounce.fill(0);
+    activeTouches.clear();
+
+    menuEl.classList.add('hide');
+    modalBg.classList.add('hide');
+    builderTopEl.classList.add('hide');
+    builderBarEl.classList.add('hide');
+    loadBanner.classList.remove('hide');
+    document.getElementById('load-title').textContent = `🎵 ${clv.name}`;
+    document.getElementById('load-sub').textContent = `${notes.length} notes · Loading audio...`;
+
+    let url = s.inlineAudio || s.src || '';
+    if (!url && s.archiveId) url = await resolveSongUrl(s);
+    if (!url) url = s.fallbackSrc || './audio/beatbash/lv1_monkeys.mp3';
+
+    if (!audioEl) { audioEl = new Audio(); audioEl.preload = 'auto'; }
+    audioEl.onloadedmetadata = () => {
+      if ((state === 'play' || state === 'pause') && isFinite(audioEl.duration) && audioEl.duration > 10) {
+        curActualDur = Math.max(lastNoteT + 1.5, audioEl.duration);
+      }
+    };
+    audioEl.pause();
+    audioEl.currentTime = 0;
+    audioEl.src = url;
+    let startedAudio = false;
+    try {
+      await Promise.race([
+        audioEl.play().then(() => { startedAudio = true; }),
+        new Promise(res => setTimeout(res, 3200))
+      ]);
+    } catch (_) {}
+    if (!startedAudio && url !== (s.fallbackSrc || './audio/beatbash/lv1_monkeys.mp3')) {
+      try {
+        audioEl.pause();
+        audioEl.src = s.fallbackSrc || './audio/beatbash/lv1_monkeys.mp3';
+        audioEl.currentTime = 0;
+        await Promise.race([audioEl.play().then(() => { startedAudio = true; }), new Promise(res => setTimeout(res, 1500))]);
+      } catch (_) {}
+    }
+
+    loadBanner.classList.add('hide');
+    hudEl.classList.remove('hide');
+    progWrap.classList.remove('hide');
+    document.getElementById('hud-song').innerHTML = `${escHtml(clv.name)}<small id="hud-sub">${escHtml(s.name || 'Custom')} · CUSTOM</small>`;
+    updateHud();
+
+    songTime = 0;
+    useFallbackClock = !startedAudio;
+    fallbackStartPerf = performance.now();
+    state = 'play';
+    resize();
+  }
+
+  // Builder buttons
+  document.getElementById('btn-open-builder').onclick = () => openBuilder(null, false);
+  document.getElementById('ed-menu').onclick = backToMenu;
+  document.getElementById('ed-song-btn').onclick = openSongPickerModal;
+  document.getElementById('ed-tool-place').onclick = () => edSetTool('place');
+  document.getElementById('ed-tool-erase').onclick = () => edSetTool('erase');
+  document.getElementById('ed-play-btn').onclick = edTogglePlay;
+  document.getElementById('ed-undo').onclick = () => {
+    while (edUndoStack.length) {
+      const ref = edUndoStack.pop();
+      const idx = edNotes.indexOf(ref);
+      if (idx >= 0) { edNotes.splice(idx, 1); edRenderTicks(); return; }
+    }
+    if (edNotes.length) { edNotes.pop(); edRenderTicks(); }
+  };
+  document.getElementById('ed-clear').onclick = () => {
+    if (!edNotes.length) return;
+    modalCard.innerHTML = `<h2 style="color:#ff3b5c">CLEAR ALL NOTES?</h2><p>Remove all <b>${edNotes.length}</b> notes from this level?</p><div class="modal-btns"><button class="nm-btn" style="--c:#ff3b5c" id="c-yes" type="button">🗑 YES, CLEAR</button><button class="nm-btn" id="c-no" type="button">CANCEL</button></div>`;
+    modalBg.classList.remove('hide');
+    document.getElementById('c-no').onclick = () => modalBg.classList.add('hide');
+    document.getElementById('c-yes').onclick = () => {
+      modalBg.classList.add('hide');
+      edNotes = []; edUndoStack = []; edRenderTicks();
+    };
+  };
+  document.getElementById('ed-save').onclick = () => saveCurrentCustomLevel(true);
+  document.getElementById('ed-test').onclick = () => {
+    if (!edNotes.length) {
+      judgePop = { txt: 'PLACE NOTES FIRST!', col: '#ffd400', life: 1.0, sub: 'Press 1-8 or tap lanes!' };
+      return;
+    }
+    const obj = adminEditDoc ? Object.assign({}, adminEditDoc, buildCustomObj(), { id: adminEditDoc.id }) : saveCurrentCustomLevel(false);
+    startCustomLevel(obj, true);
+  };
+
+  async function uploadCustomLevel() {
+    const obj = buildCustomObj();
+    if (!obj.notes.length) { judgePop = { txt: 'PLACE NOTES FIRST!', col: '#ffd400', life: 1.0, sub: '' }; return; }
+    const stA = window.UGAccount ? UGAccount.getState() : {};
+    const db = window.UGAccount && UGAccount.getDb ? UGAccount.getDb() : (window.AGOrbNet && AGOrbNet.db);
+    if (!stA.signedIn || !db) {
+      modalCard.innerHTML = `<h2 style="color:#ffd400">SIGN IN REQUIRED</h2><p>Sign in to your UltimateGames account to upload NoteMaster levels!</p><div class="modal-btns"><button class="nm-btn pri" id="m-ok" type="button">OK</button></div>`;
+      modalBg.classList.remove('hide');
+      document.getElementById('m-ok').onclick = () => modalBg.classList.add('hide');
+      return;
+    }
+    saveCurrentCustomLevel(false);
+    const id = 'nm_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+    const doc = {
+      id, name: obj.name, song: obj.song, notes: obj.notes,
+      authorUid: stA.uid, authorUser: stA.user, authorDisp: stA.disp || stA.user,
+      status: stA.admin ? 'approved' : 'pending',
+      plays: 0, t: Date.now(), createdAt: Date.now()
+    };
+    await db.doc('nm_levels/' + id).set(doc).catch(() => {});
+    modalCard.innerHTML = `<h2 style="color:#2ee66b">${stA.admin ? 'PUBLISHED LIVE!' : 'SUBMITTED FOR REVIEW'}</h2><p>"<b>${escHtml(obj.name)}</b>" (${obj.notes.length} notes) has been uploaded to NoteMaster Online Levels!</p><div class="modal-btns"><button class="nm-btn pri" id="m-ok" type="button">AWESOME</button></div>`;
+    modalBg.classList.remove('hide');
+    document.getElementById('m-ok').onclick = () => modalBg.classList.add('hide');
+  }
+  document.getElementById('ed-upload').onclick = uploadCustomLevel;
+
+  async function adminSaveOnline(alsoAccept) {
+    const db = window.UGAccount && UGAccount.getDb ? UGAccount.getDb() : (window.AGOrbNet && AGOrbNet.db);
+    if (!isUgAdmin() || !adminEditDoc || !db) return;
+    const obj = buildCustomObj();
+    const upd = Object.assign({}, adminEditDoc, {
+      name: obj.name, song: obj.song, notes: obj.notes,
+      status: alsoAccept ? 'approved' : (adminEditDoc.status || 'pending'),
+      t: Date.now()
+    });
+    await db.doc('nm_levels/' + adminEditDoc.id).set(upd).catch(() => {});
+    adminEditDoc = upd;
+    if (alsoAccept) { adminEditDoc = null; menuTab = 'online'; backToMenu(); }
+    else { judgePop = { txt: 'SAVED ONLINE!', col: '#2ee66b', life: 1.0, sub: '' }; }
+  }
+  document.getElementById('ed-adm-save').onclick = () => adminSaveOnline(false);
+  document.getElementById('ed-adm-acc').onclick = () => adminSaveOnline(true);
+
+  // ---- Custom Levels & Online Levels Panels ----
+  function renderCustomPanel() {
+    if (!customLevels.length) {
+      customPanel.innerHTML = `<div style="text-align:center;color:#94a3b8;padding:18px">No custom levels yet! Click <b>🛠 LEVEL BUILDER</b> above to make your first 2-hand NoteMaster chart!</div>`;
+      return;
+    }
+    customPanel.innerHTML = customLevels.map(cl => `
+      <div class="nm-row-card">
+        <div>
+          <div style="font-size:16px;font-weight:950;color:#fff">${escHtml(cl.name)}</div>
+          <div style="font-size:12px;color:#67e8f9">♪ ${escHtml(cl.song && cl.song.name || 'Song')} · ${cl.notes ? cl.notes.length : 0} notes</div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="nm-btn pri" data-cplay="${cl.id}" type="button">▶ PLAY</button>
+          <button class="nm-btn" data-cedit="${cl.id}" type="button">✏️ EDIT</button>
+          <button class="nm-btn" style="--c:#ff3b5c" data-cdel="${cl.id}" type="button">🗑</button>
+        </div>
+      </div>`).join('');
+    customPanel.querySelectorAll('[data-cplay]').forEach(b => b.onclick = () => {
+      const cl = customLevels.find(x => x.id === b.dataset.cplay);
+      if (cl) startCustomLevel(cl, false);
+    });
+    customPanel.querySelectorAll('[data-cedit]').forEach(b => b.onclick = () => {
+      const cl = customLevels.find(x => x.id === b.dataset.cedit);
+      if (cl) openBuilder(cl, false);
+    });
+    customPanel.querySelectorAll('[data-cdel]').forEach(b => b.onclick = () => {
+      const cl = customLevels.find(x => x.id === b.dataset.cdel);
+      if (!cl) return;
+      modalCard.innerHTML = `<h2 style="color:#ff3b5c">DELETE LEVEL?</h2><p>Delete "<b>${escHtml(cl.name)}</b>" permanently?</p><div class="modal-btns"><button class="nm-btn" style="--c:#ff3b5c" id="dl-y" type="button">🗑 DELETE</button><button class="nm-btn" id="dl-n" type="button">CANCEL</button></div>`;
+      modalBg.classList.remove('hide');
+      document.getElementById('dl-n').onclick = () => modalBg.classList.add('hide');
+      document.getElementById('dl-y').onclick = () => {
+        modalBg.classList.add('hide');
+        customLevels = customLevels.filter(x => x.id !== cl.id);
+        saveCustomLevels();
+        renderCustomPanel();
+      };
+    });
+  }
+
+  function renderOnlinePanel() {
+    const adm = isUgAdmin();
+    const live = onlineLevels.filter(x => x.status === 'approved').sort((a, b) => (b.plays || 0) - (a.plays || 0));
+    const pend = adm ? onlineLevels.filter(x => x.status === 'pending') : [];
+    let html = '';
+    if (pend.length) {
+      html += `<div style="font-size:12px;font-weight:950;color:#ffd400">⏳ PENDING ADMIN REVIEW (${pend.length})</div>`;
+      html += pend.map(d => `
+        <div class="nm-row-card" style="border-color:rgba(255,212,0,0.45)">
+          <div>
+            <div style="font-size:15px;font-weight:950;color:#fff">${escHtml(d.name)}</div>
+            <div style="font-size:12px;color:#94a3b8">by ${escHtml(d.authorDisp || d.authorUser || 'Player')} · ♪ ${escHtml(d.song && d.song.name || 'Song')} · ${(d.notes || []).length} notes</div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button class="nm-btn" data-oplay="${d.id}" type="button">▶ TEST</button>
+            <button class="nm-btn" style="--c:#2ee66b" data-oacc="${d.id}" type="button">✓ ACCEPT</button>
+            <button class="nm-btn" style="--c:#ff3b5c" data-odel="${d.id}" type="button">✕ DECLINE</button>
+          </div>
+        </div>`).join('');
+    }
+    if (!live.length) {
+      html += `<div style="text-align:center;color:#94a3b8;padding:18px">No online NoteMaster levels yet! Build one in the Level Builder and upload it!</div>`;
+    } else {
+      html += live.map(d => `
+        <div class="nm-row-card">
+          <div>
+            <div style="font-size:16px;font-weight:950;color:#fff">${escHtml(d.name)}</div>
+            <div style="font-size:12px;color:#67e8f9">by ${escHtml(d.authorDisp || d.authorUser || 'Player')} · ♪ ${escHtml(d.song && d.song.name || 'Song')} · ${(d.notes || []).length} notes · ▶ ${d.plays || 0}</div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button class="nm-btn pri" data-oplay="${d.id}" type="button">▶ PLAY</button>
+            ${adm ? `<button class="nm-btn" data-oedit="${d.id}" type="button">✏️ EDIT</button><button class="nm-btn" style="--c:#ff3b5c" data-odel="${d.id}" type="button">🗑</button>` : ''}
+          </div>
+        </div>`).join('');
+    }
+    onlinePanel.innerHTML = html;
+    const db = window.UGAccount && UGAccount.getDb ? UGAccount.getDb() : (window.AGOrbNet && AGOrbNet.db);
+    onlinePanel.querySelectorAll('[data-oplay]').forEach(b => b.onclick = () => {
+      const d = onlineLevels.find(x => x.id === b.dataset.oplay);
+      if (!d) return;
+      if (d.status === 'approved' && db) db.doc('nm_levels/' + d.id).update({ plays: (d.plays || 0) + 1, t: Date.now() }).catch(() => {});
+      startCustomLevel(d, false);
+    });
+    onlinePanel.querySelectorAll('[data-oedit]').forEach(b => b.onclick = () => {
+      const d = onlineLevels.find(x => x.id === b.dataset.oedit);
+      if (d) openBuilder(d, true);
+    });
+    onlinePanel.querySelectorAll('[data-oacc]').forEach(b => b.onclick = () => {
+      if (db) db.doc('nm_levels/' + b.dataset.oacc).update({ status: 'approved', t: Date.now() }).catch(() => {});
+    });
+    onlinePanel.querySelectorAll('[data-odel]').forEach(b => b.onclick = () => {
+      if (db) db.doc('nm_levels/' + b.dataset.odel).delete().catch(() => {});
+    });
+  }
+
+  // ---- Online Multiplayer Matches (Huge Top 2-Grids + Little Opponent Mini-Grids Bottom + Live Right Scoreboard!) ----
+  let mpMatches = [];
+  let mpLiveStates = new Map(); // uid -> { uid, name, score, combo, laneMask, songTime, finished, ts }
+  let mpLastSend = 0;
+  let mpCountdownTimer = 0;
+
+  function mpMyInfo() {
+    const st = window.UGAccount ? UGAccount.getState() : {};
+    const myUid = st.uid || (window.AGOrbNet && AGOrbNet.getUid ? AGOrbNet.getUid() : 'guest');
+    const myName = st.disp || st.user || ('Player_' + String(myUid).slice(-4));
+    return { uid: myUid, name: myName };
+  }
+
+  function mpGetOpponents() {
+    const me = mpMyInfo().uid;
+    const m = mpMatches.find(x => x.id === mpActiveId);
+    const out = new Map();
+    if (m && m.players) {
+      for (const [uid, p] of Object.entries(m.players)) {
+        if (uid === me) continue;
+        out.set(uid, { uid, name: p.name || 'Player', score: p.score || 0, combo: p.combo || 0, laneMask: 0, songTime: 0, finished: !!p.finished });
+      }
+    }
+    const now = Date.now();
+    for (const [uid, st] of mpLiveStates.entries()) {
+      if (uid === me || st.matchId !== mpActiveId || now - st.ts > 20000) continue;
+      out.set(uid, Object.assign(out.get(uid) || {}, st));
+    }
+    return Array.from(out.values()).sort((a, b) => (b.score || 0) - (a.score || 0));
+  }
+
+  function mpRenderLiveRanks() {
+    if (!mpActiveId || (state !== 'play' && state !== 'pause')) {
+      liveRanksEl.classList.add('hide');
+      return;
+    }
+    const me = mpMyInfo();
+    const list = mpGetOpponents();
+    if (!mpSpectating) {
+      list.push({ uid: me.uid, name: me.name, score, combo, isMe: true });
+    }
+    list.sort((a, b) => (b.score || 0) - (a.score || 0));
+    liveRanksEl.innerHTML = `<div class="lr-title">🏆 LIVE SCORES</div>` + list.map((p, i) => `
+      <div class="lr-row${p.isMe ? ' me' : ''}">
+        <span class="lr-rank">#${i + 1}</span>
+        <span class="lr-name">${escHtml(p.name)}</span>
+        <span class="lr-score">${(p.score || 0).toLocaleString()}</span>
+      </div>`).join('');
+    liveRanksEl.classList.remove('hide');
+  }
+
+  function mpBroadcastLiveState(force) {
+    if (!mpActiveId || mpSpectating) return;
+    const now = performance.now();
+    if (!force && now - mpLastSend < 110) return;
+    mpLastSend = now;
+    let mask = 0;
+    for (let i = 0; i < 8; i++) if (laneDown[i] || laneFlash[i] > 0.35) mask |= (1 << i);
+    const me = mpMyInfo();
+    const pkt = { matchId: mpActiveId, uid: me.uid, name: me.name, score, combo, laneMask: mask, songTime: +songTime.toFixed(2), finished: false, ts: Date.now() };
+    if (window.AGOrbNet && AGOrbNet.broadcastTransient) {
+      try { AGOrbNet.broadcastTransient('nm_m_state', pkt); } catch (_) {}
+    }
+    mpRenderLiveRanks();
+  }
+
+  async function mpSubmitFinalScore(finalScore, acc, mCombo) {
+    const db = window.UGAccount && UGAccount.getDb ? UGAccount.getDb() : (window.AGOrbNet && AGOrbNet.db);
+    const me = mpMyInfo();
+    if (window.AGOrbNet && AGOrbNet.broadcastTransient) {
+      try { AGOrbNet.broadcastTransient('nm_m_state', { matchId: mpActiveId, uid: me.uid, name: me.name, score: finalScore, combo: mCombo, laneMask: 0, songTime, finished: true, ts: Date.now() }); } catch (_) {}
+    }
+    const m = mpMatches.find(x => x.id === mpActiveId);
+    if (m && db && !mpSpectating) {
+      const players = Object.assign({}, m.players || {});
+      players[me.uid] = { uid: me.uid, name: me.name, score: finalScore, acc, maxCombo: mCombo, finished: true };
+      await db.doc('nm_matches/' + mpActiveId).update({ players, t: Date.now() }).catch(() => {});
+    }
+  }
+
+  function showMatchPodium(acc, rank, rCol) {
+    const me = mpMyInfo();
+    const list = mpGetOpponents();
+    if (!mpSpectating) list.push({ uid: me.uid, name: me.name, score, combo: maxCombo, isMe: true });
+    list.sort((a, b) => (b.score || 0) - (a.score || 0));
+    const winner = list[0];
+    const rows = list.map((p, i) => `
+      <div class="nm-row-card" style="padding:8px 12px;${p.isMe ? 'border-color:#00e5ff' : ''}">
+        <span style="font-weight:950;color:${i === 0 ? '#ffd400' : '#94a3b8'}">#${i + 1} ${escHtml(p.name)} ${i === 0 ? '👑' : ''}</span>
+        <span style="font-weight:950;color:#67e8f9">${(p.score || 0).toLocaleString()}</span>
+      </div>`).join('');
+    modalCard.innerHTML = `
+      <h2 style="color:#ffd400">🏆 MATCH COMPLETE!</h2>
+      <p>Winner: <b style="color:#39ff14">${escHtml(winner ? winner.name : me.name)}</b> · Your Rank: <b style="color:${rCol}">${rank}</b> (${acc.toFixed(1)}%)</p>
+      <div style="display:flex;flex-direction:column;gap:6px;margin:12px 0">${rows}</div>
+      <div class="modal-btns"><button class="nm-btn pri" id="mp-done-btn" type="button">← BACK TO MATCHES</button></div>`;
+    modalBg.classList.remove('hide');
+    document.getElementById('mp-done-btn').onclick = () => { menuTab = 'mp'; backToMenu(); };
+  }
+
+  function mpLeaveMatch() {
+    if (mpCountdownTimer) { clearInterval(mpCountdownTimer); mpCountdownTimer = 0; }
+    mpActiveId = '';
+    mpSpectating = false;
+    liveRanksEl.classList.add('hide');
+    specBarEl.classList.add('hide');
+  }
+
+  async function mpLaunchMatchDoc(m, spectate) {
+    mpActiveId = m.id;
+    mpSpectating = !!spectate;
+    mpLiveStates.clear();
+    if (mpSpectating) {
+      specBarEl.innerHTML = `👁 SPECTATING: ${escHtml(m.title)} <button class="ed-btn warn" id="sp-leave" type="button">LEAVE</button>`;
+      specBarEl.classList.remove('hide');
+      document.getElementById('sp-leave').onclick = backToMenu;
+    } else {
+      specBarEl.classList.add('hide');
+    }
+    const spec = m.spec || { kind: 'main', songId: SONGS[0].id, diffId: 0 };
+    if (spec.kind === 'custom' && spec.data) {
+      await startCustomLevel(spec.data, false);
+    } else {
+      const s = SONGS.find(x => x.id === spec.songId) || SONGS[0];
+      await startSong(s, spec.diffId || 0);
+    }
+    mpRenderLiveRanks();
+    resize();
+  }
+
+  async function mpCreateMatch(specVal) {
+    const db = window.UGAccount && UGAccount.getDb ? UGAccount.getDb() : (window.AGOrbNet && AGOrbNet.db);
+    if (!db) return;
+    const me = mpMyInfo();
+    let spec = { kind: 'main', songId: SONGS[0].id, diffId: selectedDiff };
+    let title = `${SONGS[0].name} (${DIFFS[selectedDiff].name})`;
+    if (specVal.startsWith('main:')) {
+      const parts = specVal.split(':');
+      const s = SONGS.find(x => x.id === parts[1]) || SONGS[0];
+      const d = parseInt(parts[2], 10) || 0;
+      spec = { kind: 'main', songId: s.id, diffId: d };
+      title = `${s.name} (${DIFFS[d].name})`;
+    } else if (specVal.startsWith('online:')) {
+      const doc = onlineLevels.find(x => x.id === specVal.slice(7));
+      if (doc) { spec = { kind: 'custom', data: { id: doc.id, name: doc.name, song: doc.song, notes: doc.notes } }; title = doc.name; }
+    } else if (specVal.startsWith('custom:')) {
+      const cl = customLevels.find(x => x.id === specVal.slice(7));
+      if (cl) { spec = { kind: 'custom', data: cl }; title = cl.name; }
+    }
+    const id = 'nmm_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
+    const startAt = Date.now() + 10000;
+    const doc = {
+      id, title, spec, hostUid: me.uid, hostName: me.name,
+      status: 'lobby', startAt,
+      players: { [me.uid]: { uid: me.uid, name: me.name, score: 0, combo: 0, finished: false } },
+      t: Date.now()
+    };
+    await db.doc('nm_matches/' + id).set(doc).catch(() => {});
+    mpOpenLobbyModal(id);
+  }
+
+  function mpOpenLobbyModal(matchId) {
+    mpActiveId = matchId;
+    if (mpCountdownTimer) clearInterval(mpCountdownTimer);
+    const renderLob = () => {
+      const m = mpMatches.find(x => x.id === matchId);
+      if (!m) { mpLeaveMatch(); modalBg.classList.add('hide'); return; }
+      const me = mpMyInfo();
+      const plist = Object.values(m.players || {});
+      const rem = Math.max(0, Math.ceil((m.startAt - Date.now()) / 1000));
+      if (m.status === 'active' || rem <= 0) {
+        clearInterval(mpCountdownTimer); mpCountdownTimer = 0;
+        const db = window.UGAccount && UGAccount.getDb ? UGAccount.getDb() : (window.AGOrbNet && AGOrbNet.db);
+        if (m.status === 'lobby' && m.hostUid === me.uid && db) {
+          db.doc('nm_matches/' + matchId).update({ status: 'active', t: Date.now() }).catch(() => {});
+        }
+        modalBg.classList.add('hide');
+        mpLaunchMatchDoc(m, false);
+        return;
+      }
+      modalCard.innerHTML = `
+        <h2 style="color:#00e5ff">⚔️ MATCH LOBBY</h2>
+        <p><b>${escHtml(m.title)}</b> · Starting in <b style="color:#ffd400;font-size:20px">${rem}s</b></p>
+        <div style="display:flex;flex-direction:column;gap:6px;margin:10px 0">
+          ${plist.map(p => `<div class="nm-row-card" style="padding:7px 12px"><b>${escHtml(p.name)}</b><span style="color:#39ff14;font-size:12px">READY</span></div>`).join('')}
+        </div>
+        <div class="modal-btns">
+          ${m.hostUid === me.uid ? '<button class="nm-btn pri" id="lob-go" type="button">▶ START NOW</button>' : ''}
+          <button class="nm-btn" style="--c:#ff3b5c" id="lob-leave" type="button">LEAVE</button>
+        </div>`;
+      modalBg.classList.remove('hide');
+      const goBtn = document.getElementById('lob-go');
+      if (goBtn) goBtn.onclick = () => {
+        const db = window.UGAccount && UGAccount.getDb ? UGAccount.getDb() : (window.AGOrbNet && AGOrbNet.db);
+        if (db) db.doc('nm_matches/' + matchId).update({ status: 'active', startAt: Date.now(), t: Date.now() }).catch(() => {});
+      };
+      document.getElementById('lob-leave').onclick = () => { mpLeaveMatch(); modalBg.classList.add('hide'); };
+    };
+    renderLob();
+    mpCountdownTimer = setInterval(renderLob, 400);
+  }
+
+  function renderMpPanel() {
+    const opts = [];
+    for (const s of SONGS) {
+      for (const d of DIFFS) {
+        opts.push(`<option value="main:${s.id}:${d.id}">${escHtml(s.name)} — ${d.name}</option>`);
+      }
+    }
+    for (const ol of onlineLevels.filter(x => x.status === 'approved')) {
+      opts.push(`<option value="online:${ol.id}">🌐 ${escHtml(ol.name)}</option>`);
+    }
+    for (const cl of customLevels) {
+      opts.push(`<option value="custom:${cl.id}">🛠 ${escHtml(cl.name)}</option>`);
+    }
+
+    const now = Date.now();
+    const activeList = mpMatches.filter(m => m && (now - (m.t || 0) < 420000));
+    const listHtml = activeList.length ? activeList.map(m => {
+      const pCount = Object.keys(m.players || {}).length;
+      const isLob = m.status === 'lobby' && m.startAt > now;
+      return `
+        <div class="nm-row-card">
+          <div>
+            <div style="font-size:15px;font-weight:950;color:#fff">${escHtml(m.title)}</div>
+            <div style="font-size:12px;color:#67e8f9">Host: ${escHtml(m.hostName || 'Player')} · 👥 ${pCount} · ${isLob ? '⏳ Starting soon' : '🔴 LIVE'}</div>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button class="nm-btn pri" data-mjoin="${m.id}" type="button">⚔️ JOIN</button>
+            <button class="nm-btn" data-mspec="${m.id}" type="button">👁 SPECTATE</button>
+          </div>
+        </div>`;
+    }).join('') : `<div style="text-align:center;color:#94a3b8;padding:14px">No live matches right now — create one above! Everyone gets their own huge 2 grids on top, opponents' little grids at the bottom, and a live scoreboard on the right!</div>`;
+
+    mpPanel.innerHTML = `
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <select class="nm-select" id="mp-level-sel" style="flex:1;min-width:200px">${opts.join('')}</select>
+        <button class="nm-btn pri" id="mp-create-btn" type="button">⚔️ CREATE MATCH (10s)</button>
+      </div>
+      <div style="font-size:11.5px;font-weight:900;color:#94a3b8;margin-top:4px">LIVE &amp; OPEN MATCHES (Highest Score Wins!)</div>
+      ${listHtml}`;
+
+    document.getElementById('mp-create-btn').onclick = () => {
+      const sel = document.getElementById('mp-level-sel');
+      mpCreateMatch(sel ? sel.value : '');
+    };
+    const db = window.UGAccount && UGAccount.getDb ? UGAccount.getDb() : (window.AGOrbNet && AGOrbNet.db);
+    mpPanel.querySelectorAll('[data-mjoin]').forEach(b => b.onclick = async () => {
+      const m = mpMatches.find(x => x.id === b.dataset.mjoin);
+      if (!m) return;
+      const me = mpMyInfo();
+      if (db) {
+        const players = Object.assign({}, m.players || {});
+        players[me.uid] = { uid: me.uid, name: me.name, score: 0, combo: 0, finished: false };
+        await db.doc('nm_matches/' + m.id).update({ players, t: Date.now() }).catch(() => {});
+      }
+      if (m.status === 'lobby' && m.startAt > Date.now()) mpOpenLobbyModal(m.id);
+      else mpLaunchMatchDoc(m, false);
+    });
+    mpPanel.querySelectorAll('[data-mspec]').forEach(b => b.onclick = () => {
+      const m = mpMatches.find(x => x.id === b.dataset.mspec);
+      if (m) mpLaunchMatchDoc(m, true);
+    });
+  }
+
+  // ---- Tab Switching & Realtime DB Subscriptions ----
+  function renderCurrentTab() {
+    document.querySelectorAll('.nm-tab').forEach(t => t.classList.toggle('on', t.dataset.tab === menuTab));
+    ctrlBarEl.classList.toggle('hide', menuTab !== 'main');
+    songGrid.classList.toggle('hide', menuTab !== 'main');
+    customPanel.classList.toggle('hide', menuTab !== 'custom');
+    onlinePanel.classList.toggle('hide', menuTab !== 'online');
+    mpPanel.classList.toggle('hide', menuTab !== 'mp');
+    if (menuTab === 'main') renderSongGrid();
+    else if (menuTab === 'custom') renderCustomPanel();
+    else if (menuTab === 'online') renderOnlinePanel();
+    else if (menuTab === 'mp') renderMpPanel();
+  }
+  document.querySelectorAll('.nm-tab').forEach(t => {
+    t.onclick = () => { menuTab = t.dataset.tab || 'main'; renderCurrentTab(); };
+  });
+
+  // Subscribe to nm_levels, nm_matches, and transient live match states
+  function initOnlineSync() {
+    const db = window.UGAccount && UGAccount.getDb ? UGAccount.getDb() : (window.AGOrbNet && AGOrbNet.db);
+    if (db) {
+      try {
+        db.collection('nm_levels').onSnapshot(snap => {
+          onlineLevels = snap.docs.map(d => Object.assign({ id: d.id }, d.data())).filter(x => x && x.name);
+          if (state === 'menu' && (menuTab === 'online' || menuTab === 'mp')) renderCurrentTab();
+        }, () => {});
+        db.collection('nm_matches').onSnapshot(snap => {
+          mpMatches = snap.docs.map(d => Object.assign({ id: d.id }, d.data())).filter(x => x && x.id);
+          if (state === 'menu' && menuTab === 'mp') renderMpPanel();
+          if (mpActiveId && (state === 'play' || state === 'pause')) mpRenderLiveRanks();
+        }, () => {});
+      } catch (_) {}
+    }
+    if (window.AGOrbNet && AGOrbNet.onTransient) {
+      try {
+        AGOrbNet.onTransient('nm_m_state', pkt => {
+          if (!pkt || !pkt.uid || !pkt.matchId) return;
+          mpLiveStates.set(pkt.uid, Object.assign({}, pkt, { ts: Date.now() }));
+          if (mpActiveId && pkt.matchId === mpActiveId && (state === 'play' || state === 'pause')) {
+            mpRenderLiveRanks();
+          }
+        });
+      } catch (_) {}
+    }
+  }
+  if (window.AGOrbNet && AGOrbNet.init) {
+    AGOrbNet.init().then(initOnlineSync).catch(initOnlineSync);
+  } else {
+    initOnlineSync();
+  }
+
+  renderCurrentTab();
   requestAnimationFrame(frame);
 
   // Test/debug handle
@@ -1751,11 +3035,23 @@
       nPerf, nGreat, nGood, nOk, nMiss,
       keybinds: keybinds.slice(),
       noteCount: notes.length,
-      pendingCount: notes.filter(n => n.state === 'pending').length
+      pendingCount: notes.filter(n => n.state === 'pending').length,
+      mpActiveId, geo: Object.assign({}, geo)
     }),
+    getBuilderState: () => ({ state, edTime, edPlaying, edTool, noteCount: edNotes.length, notes: edNotes.slice() }),
+    openBuilder,
+    edPlaceNote,
+    edSetTime,
     startSong,
+    startCustomLevel,
     triggerLanePress,
     triggerLaneRelease,
+    injectMockOpponent: (uid, name, sc, laneMask) => {
+      if (!mpActiveId) mpActiveId = 'test_match';
+      mpLiveStates.set(uid, { matchId: mpActiveId, uid, name, score: sc, combo: 5, laneMask: laneMask || 0, songTime, finished: false, ts: Date.now() });
+      resize();
+      mpRenderLiveRanks();
+    },
     setSongTimeForTest: t => { useFallbackClock = true; fallbackStartPerf = performance.now() - t * 1000; songTime = t; }
   };
 })();

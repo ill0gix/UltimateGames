@@ -607,9 +607,9 @@
     const prio1 = [], prio2 = [], rest = [];
     for (const e of entries) {
       const k = e[0];
-      if (k.startsWith('admin_events/') || k.startsWith('admin_sfx/') || k.startsWith('online/') || k.startsWith('ug_chat_global/') || k.startsWith('dms/') || k.startsWith('names/') || k.startsWith('profiles/') || k.startsWith('ug_mp_')) {
+      if (k.startsWith('admin_events/') || k.startsWith('admin_sfx/') || k.startsWith('online/') || k.startsWith('ug_chat_global/') || k.startsWith('dms/') || k.startsWith('names/') || k.startsWith('profiles/') || k.startsWith('ug_mp_') || k.startsWith('nm_matches/')) {
         prio1.push(e);
-      } else if (k.startsWith('user_games/') || k.startsWith('ug_votes/') || k.startsWith('bb_levels/') || k.startsWith('gr_levels/') || k.startsWith('follows/') || k.startsWith('gp_tx/')) {
+      } else if (k.startsWith('user_games/') || k.startsWith('ug_votes/') || k.startsWith('bb_levels/') || k.startsWith('gr_levels/') || k.startsWith('nm_levels/') || k.startsWith('follows/') || k.startsWith('gp_tx/')) {
         prio2.push(e);
       } else {
         rest.push(e);
