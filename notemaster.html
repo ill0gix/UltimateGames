@@ -351,6 +351,14 @@
     border-radius: 999px; padding: 5px 14px; font-size: 12px; font-weight: 900; color: #fff;
     display: flex; align-items: center; gap: 10px;
   }
+  #hud-bot-badge {
+    position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 19;
+    padding: 3px 12px; border-radius: 999px; pointer-events: none;
+    background: rgba(255, 212, 0, 0.22); border: 1.5px solid #ffd400;
+    color: #ffd400; font-size: 11px; font-weight: 950; letter-spacing: 1.6px;
+    box-shadow: 0 0 14px rgba(255, 212, 0, 0.45);
+  }
+  #hud-bot-badge.hide, .nm-btn.hide { display: none; }
 </style>
 </head>
 <body>
@@ -363,13 +371,12 @@
     <div class="hud-stat"><small>SCORE</small><b id="hud-score">0</b></div>
     <div class="hud-stat"><small>ACC</small><b id="hud-acc">100.0%</b></div>
     <div class="hud-stat"><small>COMBO</small><b id="hud-combo">0</b></div>
-  </div>
-  <div style="display:flex;gap:8px">
     <button class="hud-btn" id="btn-hud-kb" type="button">⌨️ KEYS</button>
     <button class="hud-btn" id="btn-hud-pause" type="button">⏸ PAUSE</button>
   </div>
 </div>
 
+<div id="hud-bot-badge" class="hide">BOT</div>
 <div id="nm-specbar" class="hide"></div>
 <div id="nm-live-ranks" class="hide"></div>
 
@@ -414,7 +421,7 @@
 <div id="menu-screen">
   <div class="nm-wrap">
     <div class="nm-top">
-      <a class="nm-back" href="./index.html?v=20270101s">← UltimateGames</a>
+      <a class="nm-back" href="./index.html?v=20270101t">← UltimateGames</a>
       <div id="nm-acc-wrap"></div>
     </div>
 
@@ -451,6 +458,8 @@
         <button class="nm-diff-btn" data-diff="4" style="--dc:#ff2bd6" type="button">5 · EXTREME</button>
       </div>
       <div class="nm-action-btns">
+        <button class="nm-btn" id="btn-bot" type="button" title="Bot plays the song automatically (shows BOT at top)">🤖 BOT: OFF</button>
+        <button class="nm-btn hide" id="btn-optimal" type="button" style="--c:#a855f7" title="Admin Stealth Auto-Play — no indicator">Optimal Mode idk: OFF</button>
         <button class="nm-btn" id="btn-practice" type="button" title="No game over when health hits 0">🛡 PRACTICE: OFF</button>
         <button class="nm-btn" id="btn-keybinds" type="button">⌨️ KEYBINDS</button>
       </div>
@@ -468,8 +477,8 @@
 </div>
 
 <script src="./vendor/peerjs.min.js"></script>
-<script src="./orb-wars-net.js?v=20270101s"></script>
-<script src="./ug-account.js?v=20270101s"></script>
+<script src="./orb-wars-net.js?v=20270101t"></script>
+<script src="./ug-account.js?v=20270101t"></script>
 <script>
 (function () {
   'use strict';
@@ -1105,18 +1114,77 @@
   window.addEventListener('resize', resize);
   resize();
 
+  const hudBotBadge = document.getElementById('hud-bot-badge');
+  const btnBot = document.getElementById('btn-bot');
+  const btnOptimal = document.getElementById('btn-optimal');
+  let botMode = 'off'; // 'off' | 'bot' | 'optimal'
+  let runUsedPublicBot = false;
+  const botReleaseAt = new Array(8).fill(0);
+  const npsCache = new Map();
+
+  function getSongNps(song, diffIdx) {
+    const key = song.id + '_' + diffIdx;
+    if (npsCache.has(key)) return npsCache.get(key);
+    const arr = generateBeatmap(song, diffIdx, song.dur);
+    const val = (arr.length / Math.max(1, song.dur || 60)).toFixed(1);
+    npsCache.set(key, val);
+    return val;
+  }
+
+  function calcNotesNps(noteArr, durFallback) {
+    if (!noteArr || !noteArr.length) return '0.0';
+    let maxT = 0;
+    for (let i = 0; i < noteArr.length; i++) if (noteArr[i].time > maxT) maxT = noteArr[i].time;
+    const span = Math.max(5, durFallback || maxT || 30);
+    return (noteArr.length / span).toFixed(1);
+  }
+
+  function syncBotButtons() {
+    const adm = isUgAdmin();
+    if (!adm && botMode === 'optimal') botMode = 'off';
+    if (btnBot) {
+      btnBot.classList.toggle('on', botMode === 'bot');
+      btnBot.textContent = botMode === 'bot' ? '🤖 BOT: ON' : '🤖 BOT: OFF';
+    }
+    if (btnOptimal) {
+      btnOptimal.classList.toggle('hide', !adm);
+      btnOptimal.classList.toggle('on', botMode === 'optimal' && adm);
+      btnOptimal.textContent = (botMode === 'optimal' && adm) ? 'Optimal Mode idk: ON' : 'Optimal Mode idk: OFF';
+    }
+    if (hudBotBadge) {
+      const showBadge = (state === 'play' || state === 'pause') && botMode === 'bot';
+      hudBotBadge.classList.toggle('hide', !showBadge);
+    }
+  }
+
+  if (btnBot) {
+    btnBot.onclick = () => {
+      botMode = (botMode === 'bot') ? 'off' : 'bot';
+      syncBotButtons();
+    };
+  }
+  if (btnOptimal) {
+    btnOptimal.onclick = () => {
+      if (!isUgAdmin()) return;
+      botMode = (botMode === 'optimal') ? 'off' : 'optimal';
+      syncBotButtons();
+    };
+  }
+
   // ---- Menu Rendering ----
   function renderSongGrid() {
+    syncBotButtons();
     songGrid.innerHTML = SONGS.map(s => {
       const bKey = s.id + '_' + selectedDiff;
       const best = bestMap[bKey];
       const bestTxt = best ? `Best: <b>${best.score.toLocaleString()}</b> (${best.rank})` : 'No score yet';
       const recBadge = s.recDiff === selectedDiff ? ' · ★ MATCHED' : '';
+      const nps = getSongNps(s, selectedDiff);
       return `
         <div class="nm-card" data-sid="${s.id}" style="--sc:${s.col}">
           <div class="nm-card-top">
             <span class="nm-lv-tag">SONG ${s.num}${recBadge}</span>
-            <span class="nm-bpm">${s.bpm}${s.doubleTime ? '×2' : ''} BPM · ${Math.floor(s.dur / 60)}:${String(s.dur % 60).padStart(2, '0')}</span>
+            <span class="nm-bpm">${s.bpm}${s.doubleTime ? '×2' : ''} BPM · ${Math.floor(s.dur / 60)}:${String(s.dur % 60).padStart(2, '0')} · <b style="color:#fff">${nps} n/s</b></span>
           </div>
           <div class="nm-sname">${s.name}</div>
           <div class="nm-artist">by ${s.artist}</div>
@@ -1297,12 +1365,15 @@
     hudEl.classList.remove('hide');
     progWrap.classList.remove('hide');
     document.getElementById('hud-song').innerHTML = `${song.name}<small id="hud-sub">${song.artist} · ${curDiff.name}</small>`;
+    runUsedPublicBot = (botMode === 'bot');
+    botReleaseAt.fill(0);
     updateHud();
 
     songTime = 0;
     useFallbackClock = !startedAudio;
     fallbackStartPerf = performance.now();
     state = 'play';
+    syncBotButtons();
     resize();
   }
 
@@ -1517,12 +1588,15 @@
       if (audioEl) try { audioEl.pause(); } catch (_) {}
       if (!forcePause) {
         const backLbl = curFromBuilder ? '← BACK TO BUILDER' : (mpActiveId ? '← LEAVE MATCH' : '← MENU');
+        const adm = isUgAdmin();
         modalCard.innerHTML = `
           <h2 style="color:#00e5ff">⏸ PAUSED</h2>
           <p>${curSong ? curSong.name + ' · ' + curDiff.name : ''}</p>
           <div class="modal-btns">
             <button class="nm-btn pri" id="p-res" type="button">▶ RESUME</button>
             ${mpActiveId ? '' : '<button class="nm-btn" id="p-retry" type="button">↻ RESTART</button>'}
+            ${mpActiveId ? '' : `<button class="nm-btn${botMode === 'bot' ? ' on' : ''}" id="p-bot" type="button">🤖 BOT: ${botMode === 'bot' ? 'ON' : 'OFF'}</button>`}
+            ${adm ? `<button class="nm-btn${botMode === 'optimal' ? ' on' : ''}" style="--c:#a855f7" id="p-opt" type="button">Optimal Mode idk: ${botMode === 'optimal' ? 'ON' : 'OFF'}</button>` : ''}
             <button class="nm-btn" id="p-kb" type="button">⌨️ KEYBINDS</button>
             <button class="nm-btn" id="p-menu" style="--c:#ff3b5c" type="button">${backLbl}</button>
           </div>`;
@@ -1533,6 +1607,25 @@
           if (curCustomObj) startCustomLevel(curCustomObj, curFromBuilder);
           else startSong(curSong, curDiff.id);
         };
+        const pBot = document.getElementById('p-bot');
+        if (pBot) pBot.onclick = () => {
+          botMode = (botMode === 'bot') ? 'off' : 'bot';
+          if (botMode === 'bot') runUsedPublicBot = true;
+          syncBotButtons();
+          pBot.classList.toggle('on', botMode === 'bot');
+          pBot.textContent = '🤖 BOT: ' + (botMode === 'bot' ? 'ON' : 'OFF');
+          const po = document.getElementById('p-opt');
+          if (po) { po.classList.remove('on'); po.textContent = 'Optimal Mode idk: OFF'; }
+        };
+        const pOpt = document.getElementById('p-opt');
+        if (pOpt) pOpt.onclick = () => {
+          botMode = (botMode === 'optimal') ? 'off' : 'optimal';
+          syncBotButtons();
+          pOpt.classList.toggle('on', botMode === 'optimal');
+          pOpt.textContent = 'Optimal Mode idk: ' + (botMode === 'optimal' ? 'ON' : 'OFF');
+          const pb = document.getElementById('p-bot');
+          if (pb) { pb.classList.remove('on'); pb.textContent = '🤖 BOT: OFF'; }
+        };
         document.getElementById('p-kb').onclick = () => openKeybindsModal();
         document.getElementById('p-menu').onclick = () => {
           if (curFromBuilder) openBuilder(curCustomObj, !!adminEditDoc);
@@ -1542,6 +1635,7 @@
     } else if (state === 'pause') {
       modalBg.classList.add('hide');
       state = 'play';
+      syncBotButtons();
       fallbackStartPerf = performance.now() - songTime * 1000;
       if (!useFallbackClock && audioEl) {
         audioEl.play().catch(() => { useFallbackClock = true; });
@@ -1557,6 +1651,7 @@
     mpLeaveMatch();
     state = 'menu';
     hudEl.classList.add('hide');
+    if (hudBotBadge) hudBotBadge.classList.add('hide');
     progWrap.classList.add('hide');
     builderTopEl.classList.add('hide');
     builderBarEl.classList.add('hide');
@@ -1565,12 +1660,14 @@
     modalBg.classList.add('hide');
     loadBanner.classList.add('hide');
     menuEl.classList.remove('hide');
+    syncBotButtons();
     renderCurrentTab();
   }
 
   function finishSong(failed) {
     stopMusic();
     state = 'results';
+    if (hudBotBadge) hudBotBadge.classList.add('hide');
     const total = Math.max(1, nPerf + nGreat + nGood + nOk + nMiss);
     const acc = (nPerf * 100 + nGreat * 80 + nGood * 55 + nOk * 30) / total;
     let rank = 'D', rCol = '#ff3b5c';
@@ -1590,7 +1687,8 @@
       return;
     }
 
-    if (!failed && !practiceMode && curSong && !curCustomObj) {
+    const usedPubBot = runUsedPublicBot || (botMode === 'bot');
+    if (!failed && !practiceMode && !usedPubBot && curSong && !curCustomObj) {
       const bKey = curSong.id + '_' + curDiff.id;
       if (!bestMap[bKey] || score > bestMap[bKey].score) {
         bestMap[bKey] = { score, acc: +acc.toFixed(1), rank };
@@ -1598,9 +1696,10 @@
       }
     }
 
+    const headTitle = failed ? '💥 TRACK FAILED' : (usedPubBot ? '🤖 BOT RUN COMPLETE' : '🏆 TRACK CLEARED!');
     modalCard.innerHTML = `
-      <h2 style="color:${rCol}">${failed ? '💥 TRACK FAILED' : '🏆 TRACK CLEARED!'}</h2>
-      <p><b>${curSong.name}</b> by ${curSong.artist} · <span style="color:${curDiff.col}">${curDiff.name}</span>${practiceMode ? ' (Practice)' : ''}</p>
+      <h2 style="color:${rCol}">${headTitle}</h2>
+      <p><b>${curSong.name}</b> by ${curSong.artist} · <span style="color:${curDiff.col}">${curDiff.name}</span>${practiceMode ? ' (Practice)' : ''}${usedPubBot ? ' (BOT)' : ''}</p>
       <div class="res-rank" style="color:${rCol}">${rank}</div>
       <div class="res-grid">
         <div class="res-stat"><small>SCORE</small><b>${score.toLocaleString()}</b></div>
@@ -1836,6 +1935,40 @@
       const beatSec = 60 / (curSong.bpm || 120);
       const ph = ((songTime - (curSong.offset || 0)) / beatSec);
       beatPulse = Math.pow(Math.max(0, 1 - (ph - Math.floor(ph)) * 3.2), 2);
+
+      // Auto-play Bot (Public BOT = crisp perfect + top badge; Admin Optimal Mode idk = subtle human timing + ZERO indicator!)
+      if (!mpSpectating && botMode !== 'off') {
+        if (botMode === 'optimal' && !isUgAdmin()) {
+          botMode = 'off';
+          syncBotButtons();
+        } else {
+          const isOpt = (botMode === 'optimal');
+          for (let l = 0; l < 8; l++) {
+            if (botReleaseAt[l] > 0 && songTime >= botReleaseAt[l]) {
+              botReleaseAt[l] = 0;
+              triggerLaneRelease(l);
+            }
+          }
+          for (let i = 0; i < notes.length; i++) {
+            const n = notes[i];
+            if (n.state !== 'pending') continue;
+            if (isOpt && n._optJit === undefined) {
+              // Subtle human-like variance well inside the 0.065s PERFECT window -> always 100% PERFECT!
+              n._optJit = (Math.random() - 0.5) * 0.044;
+            }
+            const trigT = isOpt ? (n.time + n._optJit) : (n.time - 0.006);
+            if (songTime >= trigT) {
+              if (songTime - n.time > PERFECT_WIN) {
+                // Frame lag spike safety: still land a clean PERFECT hit so bot never misses!
+                n.time = songTime;
+              }
+              triggerLanePress(n.lane);
+              botReleaseAt[n.lane] = songTime + (isOpt ? (0.065 + Math.random() * 0.045) : 0.075);
+            }
+            if (n.time > songTime + 0.12) break;
+          }
+        }
+      }
 
       // Check missed notes (passed 0.30s past the click area)
       if (!mpSpectating) {
@@ -2216,7 +2349,7 @@
     edFillEl.style.width = pct.toFixed(2) + '%';
     edHeadEl.style.left = pct.toFixed(2) + '%';
     edTimeEl.textContent = `${fmtTime(edTime)} / ${fmtTime(dur)}`;
-    edCountEl.textContent = `${edNotes.length} note${edNotes.length === 1 ? '' : 's'}`;
+    edCountEl.textContent = `${edNotes.length} note${edNotes.length === 1 ? '' : 's'} · ${(edNotes.length / dur).toFixed(2)} n/s`;
     edPlayBtn.textContent = edPlaying ? '⏸ PAUSE' : '▶ PLAY SONG';
     edPlayBtn.classList.toggle('go', !edPlaying);
     edPlayBtn.classList.toggle('on', edPlaying);
@@ -2550,12 +2683,15 @@
     hudEl.classList.remove('hide');
     progWrap.classList.remove('hide');
     document.getElementById('hud-song').innerHTML = `${escHtml(clv.name)}<small id="hud-sub">${escHtml(s.name || 'Custom')} · CUSTOM</small>`;
+    runUsedPublicBot = (botMode === 'bot');
+    botReleaseAt.fill(0);
     updateHud();
 
     songTime = 0;
     useFallbackClock = !startedAudio;
     fallbackStartPerf = performance.now();
     state = 'play';
+    syncBotButtons();
     resize();
   }
 
@@ -2692,11 +2828,13 @@
       customPanel.innerHTML = `<div style="text-align:center;color:#94a3b8;padding:18px">No custom levels yet! Click <b>🛠 LEVEL BUILDER</b> above to make your first 2-hand NoteMaster chart!</div>`;
       return;
     }
-    customPanel.innerHTML = customLevels.map(cl => `
+    customPanel.innerHTML = customLevels.map(cl => {
+      const nps = calcNotesNps(cl.notes, cl.song && cl.song.dur);
+      return `
       <div class="nm-row-card">
         <div>
           <div style="font-size:16px;font-weight:950;color:#fff">${escHtml(cl.name)}</div>
-          <div style="font-size:12px;color:#67e8f9">♪ ${escHtml(cl.song && cl.song.name || 'Song')} · ${cl.notes ? cl.notes.length : 0} notes</div>
+          <div style="font-size:12px;color:#67e8f9">♪ ${escHtml(cl.song && cl.song.name || 'Song')} · ${cl.notes ? cl.notes.length : 0} notes · <b style="color:#fff">${nps} n/s</b></div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
           <button class="nm-btn pri" data-cplay="${cl.id}" type="button">▶ PLAY</button>
@@ -2704,7 +2842,8 @@
           <button class="nm-btn" style="--c:#00e5ff" data-cup="${cl.id}" type="button">↑ UPLOAD</button>
           <button class="nm-btn" style="--c:#ff3b5c" data-cdel="${cl.id}" type="button">🗑</button>
         </div>
-      </div>`).join('');
+      </div>`;
+    }).join('');
     customPanel.querySelectorAll('[data-cplay]').forEach(b => b.onclick = () => {
       const cl = customLevels.find(x => x.id === b.dataset.cplay);
       if (cl) startCustomLevel(cl, false);
@@ -2743,7 +2882,7 @@
         <div class="nm-row-card" style="border-color:rgba(255,212,0,0.45)">
           <div>
             <div style="font-size:15px;font-weight:950;color:#fff">${escHtml(d.name)}</div>
-            <div style="font-size:12px;color:#94a3b8">by ${escHtml(d.authorDisp || d.authorUser || 'Player')} · ♪ ${escHtml(d.song && d.song.name || 'Song')} · ${(d.notes || []).length} notes</div>
+            <div style="font-size:12px;color:#94a3b8">by ${escHtml(d.authorDisp || d.authorUser || 'Player')} · ♪ ${escHtml(d.song && d.song.name || 'Song')} · ${(d.notes || []).length} notes · <b style="color:#fff">${calcNotesNps(d.notes, d.song && d.song.dur)} n/s</b></div>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button class="nm-btn" data-oplay="${d.id}" type="button">▶ TEST</button>
@@ -2759,7 +2898,7 @@
         <div class="nm-row-card">
           <div>
             <div style="font-size:16px;font-weight:950;color:#fff">${escHtml(d.name)}</div>
-            <div style="font-size:12px;color:#67e8f9">by ${escHtml(d.authorDisp || d.authorUser || 'Player')} · ♪ ${escHtml(d.song && d.song.name || 'Song')} · ${(d.notes || []).length} notes · ▶ ${d.plays || 0}</div>
+            <div style="font-size:12px;color:#67e8f9">by ${escHtml(d.authorDisp || d.authorUser || 'Player')} · ♪ ${escHtml(d.song && d.song.name || 'Song')} · ${(d.notes || []).length} notes · <b style="color:#fff">${calcNotesNps(d.notes, d.song && d.song.dur)} n/s</b> · ▶ ${d.plays || 0}</div>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button class="nm-btn pri" data-oplay="${d.id}" type="button">▶ PLAY</button>
@@ -3103,6 +3242,10 @@
     initOnlineSync();
   }
 
+  if (window.UGAccount && UGAccount.onChange) {
+    try { UGAccount.onChange(() => { syncBotButtons(); }); } catch (_) {}
+  }
+
   renderCurrentTab();
   requestAnimationFrame(frame);
 
@@ -3112,6 +3255,7 @@
     getState: () => ({
       state, songTime, score, combo, maxCombo, health,
       nPerf, nGreat, nGood, nOk, nMiss,
+      botMode, isAdmin: isUgAdmin(),
       keybinds: keybinds.slice(),
       noteCount: notes.length,
       pendingCount: notes.filter(n => n.state === 'pending').length,
