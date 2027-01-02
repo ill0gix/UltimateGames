@@ -421,7 +421,7 @@
 <div id="menu-screen">
   <div class="nm-wrap">
     <div class="nm-top">
-      <a class="nm-back" href="./index.html?v=20270101u">← UltimateGames</a>
+      <a class="nm-back" href="./index.html?v=20270101v">← UltimateGames</a>
       <div id="nm-acc-wrap"></div>
     </div>
 
@@ -477,8 +477,8 @@
 </div>
 
 <script src="./vendor/peerjs.min.js"></script>
-<script src="./orb-wars-net.js?v=20270101u"></script>
-<script src="./ug-account.js?v=20270101u"></script>
+<script src="./orb-wars-net.js?v=20270101v"></script>
+<script src="./ug-account.js?v=20270101v"></script>
 <script>
 (function () {
   'use strict';
@@ -3083,13 +3083,19 @@
       t: Date.now()
     };
     await db.doc('nm_matches/' + id).set(doc).catch(() => {});
-    // Ensure local cache has it immediately even before snapshot fires
-    if (!mpMatches.find(x => x.id === id)) mpMatches.unshift(doc);
+    // Ensure local cache has it immediately & broadcast instant ping to all online players!
+    const localCopy = Object.assign({ _seenAt: Date.now() }, doc);
+    if (!mpMatches.find(x => x.id === id)) mpMatches.unshift(localCopy);
+    if (window.AGOrbNet && AGOrbNet.broadcastTransient) {
+      try { AGOrbNet.broadcastTransient('nm_match_ping', doc); } catch (_) {}
+    }
     mpOpenLobbyModal(id);
   }
 
+  let mpLastPingAt = 0;
   function mpOpenLobbyModal(matchId) {
     mpActiveId = matchId;
+    mpLastPingAt = 0;
     if (mpCountdownTimer) clearInterval(mpCountdownTimer);
     const renderLob = () => {
       const m = mpMatches.find(x => x.id === matchId);
@@ -3100,11 +3106,23 @@
       const isCounting = (m.status === 'countdown' && m.startAt > 0);
       const rem = isCounting ? Math.max(0, Math.ceil((m.startAt - Date.now()) / 1000)) : 0;
 
+      // Host broadcasts room presence every 2.5s so new players opening NoteMaster see it immediately!
+      if (isHost && m.status !== 'active' && Date.now() - mpLastPingAt >= 2500) {
+        mpLastPingAt = Date.now();
+        if (window.AGOrbNet && AGOrbNet.broadcastTransient) {
+          try { AGOrbNet.broadcastTransient('nm_match_ping', Object.assign({}, m, { t: Date.now() })); } catch (_) {}
+        }
+      }
+
       if (m.status === 'active' || (isCounting && rem <= 0)) {
         clearInterval(mpCountdownTimer); mpCountdownTimer = 0;
         const db = (window.UGAccount && UGAccount.getDb && UGAccount.getDb()) || (window.AGOrbNet && AGOrbNet.db);
         if (m.status !== 'active' && isHost && db) {
+          const act = Object.assign({}, m, { status: 'active', t: Date.now() });
           db.doc('nm_matches/' + matchId).update({ status: 'active', t: Date.now() }).catch(() => {});
+          if (window.AGOrbNet && AGOrbNet.broadcastTransient) {
+            try { AGOrbNet.broadcastTransient('nm_match_ping', act); } catch (_) {}
+          }
         }
         modalBg.classList.add('hide');
         mpLaunchMatchDoc(m, false);
@@ -3132,18 +3150,29 @@
       const cdBtn = document.getElementById('lob-cd');
       if (cdBtn) cdBtn.onclick = () => {
         const db = (window.UGAccount && UGAccount.getDb && UGAccount.getDb()) || (window.AGOrbNet && AGOrbNet.db);
-        if (db) db.doc('nm_matches/' + matchId).update({ status: 'countdown', startAt: Date.now() + 10000, t: Date.now() }).catch(() => {});
+        const startAt = Date.now() + 10000;
+        if (db) db.doc('nm_matches/' + matchId).update({ status: 'countdown', startAt, t: Date.now() }).catch(() => {});
+        if (window.AGOrbNet && AGOrbNet.broadcastTransient) {
+          try { AGOrbNet.broadcastTransient('nm_match_ping', Object.assign({}, m, { status: 'countdown', startAt, t: Date.now() })); } catch (_) {}
+        }
       };
       const goBtn = document.getElementById('lob-go');
       if (goBtn) goBtn.onclick = () => {
         const db = (window.UGAccount && UGAccount.getDb && UGAccount.getDb()) || (window.AGOrbNet && AGOrbNet.db);
-        if (db) db.doc('nm_matches/' + matchId).update({ status: 'active', startAt: Date.now(), t: Date.now() }).catch(() => {});
+        const nowT = Date.now();
+        if (db) db.doc('nm_matches/' + matchId).update({ status: 'active', startAt: nowT, t: nowT }).catch(() => {});
+        if (window.AGOrbNet && AGOrbNet.broadcastTransient) {
+          try { AGOrbNet.broadcastTransient('nm_match_ping', Object.assign({}, m, { status: 'active', startAt: nowT, t: nowT })); } catch (_) {}
+        }
       };
       document.getElementById('lob-leave').onclick = async () => {
         const db = (window.UGAccount && UGAccount.getDb && UGAccount.getDb()) || (window.AGOrbNet && AGOrbNet.db);
         if (db && m.status !== 'active') {
           if (isHost && plist.length <= 1) {
             await db.doc('nm_matches/' + matchId).delete().catch(() => {});
+            if (window.AGOrbNet && AGOrbNet.broadcastTransient) {
+              try { AGOrbNet.broadcastTransient('nm_match_ping', { id: matchId, _deleted: true }); } catch (_) {}
+            }
           } else {
             const nextP = Object.assign({}, m.players || {});
             delete nextP[me.uid];
@@ -3173,7 +3202,12 @@
     }
 
     const now = Date.now();
-    const activeList = mpMatches.filter(m => m && (now - (m.t || 0) < 420000));
+    // Clock-skew-proof freshness check: accept if seen locally within 15m OR within ±15m of t
+    const activeList = mpMatches.filter(m => {
+      if (!m || m._deleted) return false;
+      if (m._seenAt && now - m._seenAt < 900000) return true;
+      return Math.abs(now - (m.t || 0)) < 900000;
+    });
     const listHtml = activeList.length ? activeList.map(m => {
       const pCount = Object.keys(m.players || {}).length;
       const isWait = m.status === 'waiting';
@@ -3196,6 +3230,7 @@
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
         <select class="nm-select" id="mp-level-sel" style="flex:1;min-width:200px">${opts.join('')}</select>
         <button class="nm-btn pri" id="mp-create-btn" type="button">⚔️ CREATE MATCH ROOM</button>
+        <button class="nm-btn" id="mp-refresh-btn" type="button" title="Refresh live matches">🔄</button>
       </div>
       <div style="font-size:11.5px;font-weight:900;color:#94a3b8;margin-top:4px">OPEN WAITING ROOMS &amp; LIVE MATCHES (Highest Score Wins!)</div>
       ${listHtml}`;
@@ -3204,15 +3239,26 @@
       const sel = document.getElementById('mp-level-sel');
       mpCreateMatch(sel ? sel.value : '');
     };
+    document.getElementById('mp-refresh-btn').onclick = () => {
+      if (window.AGOrbNet) {
+        try { if (AGOrbNet.requestSync) AGOrbNet.requestSync(); } catch (_) {}
+        try { if (AGOrbNet.broadcastTransient) AGOrbNet.broadcastTransient('nm_match_ask', { t: Date.now() }); } catch (_) {}
+      }
+      renderMpPanel();
+    };
     const db = (window.UGAccount && UGAccount.getDb && UGAccount.getDb()) || (window.AGOrbNet && AGOrbNet.db);
     mpPanel.querySelectorAll('[data-mjoin]').forEach(b => b.onclick = async () => {
       const m = mpMatches.find(x => x.id === b.dataset.mjoin);
       if (!m) return;
       const me = mpMyInfo();
+      const players = Object.assign({}, m.players || {});
+      players[me.uid] = { uid: me.uid, name: me.name, score: 0, combo: 0, finished: false };
+      m.players = players;
       if (db) {
-        const players = Object.assign({}, m.players || {});
-        players[me.uid] = { uid: me.uid, name: me.name, score: 0, combo: 0, finished: false };
         await db.doc('nm_matches/' + m.id).update({ players, t: Date.now() }).catch(() => {});
+      }
+      if (window.AGOrbNet && AGOrbNet.broadcastTransient) {
+        try { AGOrbNet.broadcastTransient('nm_match_ping', Object.assign({}, m, { players, t: Date.now() })); } catch (_) {}
       }
       if (m.status === 'waiting' || (m.status === 'countdown' && m.startAt > Date.now())) mpOpenLobbyModal(m.id);
       else mpLaunchMatchDoc(m, false);
@@ -3234,11 +3280,32 @@
     if (menuTab === 'main') renderSongGrid();
     else if (menuTab === 'custom') renderCustomPanel();
     else if (menuTab === 'online') renderOnlinePanel();
-    else if (menuTab === 'mp') renderMpPanel();
+    else if (menuTab === 'mp') {
+      if (window.AGOrbNet) {
+        try { if (AGOrbNet.requestSync) AGOrbNet.requestSync(); } catch (_) {}
+        try { if (AGOrbNet.broadcastTransient) AGOrbNet.broadcastTransient('nm_match_ask', { t: Date.now() }); } catch (_) {}
+      }
+      renderMpPanel();
+    }
   }
   document.querySelectorAll('.nm-tab').forEach(t => {
     t.onclick = () => { menuTab = t.dataset.tab || 'main'; renderCurrentTab(); };
   });
+
+  function mergeMatchDoc(doc) {
+    if (!doc || !doc.id) return;
+    if (doc._deleted) {
+      mpMatches = mpMatches.filter(x => x.id !== doc.id);
+      return;
+    }
+    const idx = mpMatches.findIndex(x => x.id === doc.id);
+    const merged = Object.assign({}, idx >= 0 ? mpMatches[idx] : {}, doc, { _seenAt: Date.now() });
+    if (idx >= 0 && mpMatches[idx].players && doc.players) {
+      merged.players = Object.assign({}, mpMatches[idx].players, doc.players);
+    }
+    if (idx >= 0) mpMatches[idx] = merged;
+    else mpMatches.unshift(merged);
+  }
 
   // Subscribe to nm_levels, nm_matches, and transient live match states
   function initOnlineSync() {
@@ -3250,7 +3317,16 @@
           if (state === 'menu' && (menuTab === 'online' || menuTab === 'mp')) renderCurrentTab();
         }, () => {});
         db.collection('nm_matches').onSnapshot(snap => {
-          mpMatches = snap.docs.map(d => Object.assign({ id: d.id }, d.data())).filter(x => x && x.id);
+          const seen = new Set();
+          snap.docs.forEach(d => {
+            const v = d.data();
+            if (!v || !d.id) return;
+            seen.add(d.id);
+            mergeMatchDoc(Object.assign({ id: d.id }, v));
+          });
+          // Drop DB-deleted matches that weren't just received via fresh ping
+          const now = Date.now();
+          mpMatches = mpMatches.filter(m => seen.has(m.id) || (m._seenAt && now - m._seenAt < 8000));
           if (state === 'menu' && menuTab === 'mp') renderMpPanel();
           if (mpActiveId && (state === 'play' || state === 'pause')) mpRenderLiveRanks();
         }, () => {});
@@ -3258,6 +3334,18 @@
     }
     if (window.AGOrbNet && AGOrbNet.onTransient) {
       try {
+        AGOrbNet.onTransient('nm_match_ping', pkt => {
+          if (!pkt || !pkt.id) return;
+          mergeMatchDoc(pkt);
+          if (state === 'menu' && menuTab === 'mp') renderMpPanel();
+        });
+        AGOrbNet.onTransient('nm_match_ask', () => {
+          if (!mpActiveId) return;
+          const m = mpMatches.find(x => x.id === mpActiveId);
+          if (m && m.hostUid === mpMyInfo().uid && m.status !== 'finished') {
+            try { AGOrbNet.broadcastTransient('nm_match_ping', Object.assign({}, m, { t: Date.now() })); } catch (_) {}
+          }
+        });
         AGOrbNet.onTransient('nm_m_state', pkt => {
           if (!pkt || !pkt.uid || !pkt.matchId) return;
           mpLiveStates.set(pkt.uid, Object.assign({}, pkt, { ts: Date.now() }));

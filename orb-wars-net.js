@@ -576,7 +576,7 @@
         out[k] = prepWireDoc(k, v, now);
       } else if (k.startsWith('ug_chat_global/')) {
         globalChat.push([k, v]);
-      } else if (k.startsWith('dms/') || k.startsWith('names/') || k.startsWith('profiles/')) {
+      } else if (k.startsWith('dms/') || k.startsWith('names/') || k.startsWith('profiles/') || k.startsWith('nm_matches/') || k.startsWith('bb_matches/') || k.startsWith('gr_matches/') || k.startsWith('ug_mp_')) {
         out[k] = v;
       }
     }
