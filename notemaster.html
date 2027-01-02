@@ -414,7 +414,7 @@
 <div id="menu-screen">
   <div class="nm-wrap">
     <div class="nm-top">
-      <a class="nm-back" href="./index.html?v=20270101r">← UltimateGames</a>
+      <a class="nm-back" href="./index.html?v=20270101s">← UltimateGames</a>
       <div id="nm-acc-wrap"></div>
     </div>
 
@@ -468,8 +468,8 @@
 </div>
 
 <script src="./vendor/peerjs.min.js"></script>
-<script src="./orb-wars-net.js?v=20270101r"></script>
-<script src="./ug-account.js?v=20270101r"></script>
+<script src="./orb-wars-net.js?v=20270101s"></script>
+<script src="./ug-account.js?v=20270101s"></script>
 <script>
 (function () {
   'use strict';
@@ -2318,13 +2318,18 @@
 
   function buildCustomObj() {
     const name = (edNameEl.value || 'My Custom Level').trim().slice(0, 28) || 'My Custom Level';
+    const rawSrc = String(edSong.src || '');
+    const safeSrc = rawSrc.length > 160000 ? '' : rawSrc;
     const sCopy = {
       id: edSong.id, name: edSong.name, artist: edSong.artist || '',
       bpm: edSong.bpm || 128, dur: edSong.dur || 120,
       archiveId: edSong.archiveId || '', matchHint: edSong.matchHint || '',
-      src: edSong.src || '', fallbackSrc: edSong.fallbackSrc || './audio/beatbash/lv1_monkeys.mp3',
+      src: safeSrc, fallbackSrc: edSong.fallbackSrc || './audio/beatbash/lv1_monkeys.mp3',
+      kind: edSong.kind || (edSong.isFile ? 'file' : 'real'),
       isFile: !!edSong.isFile,
-      inlineAudio: edSong.inlineAudio || ''
+      audioId: edSong.audioId || '',
+      audioSize: edSong.audioSize || 0,
+      inlineAudio: (edSong.inlineAudio && edSong.inlineAudio.length <= 160000) ? edSong.inlineAudio : ''
     };
     return {
       id: edId || ('nm_' + Date.now().toString(36)),
@@ -2418,33 +2423,40 @@
   edFileIn.onchange = async () => {
     const f = edFileIn.files && edFileIn.files[0];
     if (!f) return;
-    modalBg.classList.add('hide');
-    let dataUrl = '';
-    let dur = 90;
+    modalCard.innerHTML = `<h2 style="color:#00e5ff">⏳ LOADING AUDIO...</h2><p>Extracting &amp; compressing audio for your level...</p>`;
+    modalBg.classList.remove('hide');
     try {
-      if (window.UGAccount && UGAccount.compressFileToAudio) {
-        const res = await UGAccount.compressFileToAudio(f, 160000);
-        if (res && res.dataUrl) { dataUrl = res.dataUrl; dur = res.duration || 90; }
+      const fid = 'lvl_nm_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 5);
+      let songObj;
+      if (window.UGAccount && UGAccount.extractAndCompressAudio) {
+        const res = await UGAccount.extractAndCompressAudio(f, 6);
+        if (UGAccount.saveLevelAudio) await UGAccount.saveLevelAudio(fid, res.dataUrl);
+        songObj = {
+          id: fid,
+          audioId: fid,
+          audioSize: res.sizeBytes || 0,
+          inlineAudio: res.dataUrl && res.dataUrl.length <= 160000 ? res.dataUrl : '',
+          name: (res.name || f.name.replace(/\.[^.]+$/, '')).slice(0, 32) || 'Custom Song',
+          artist: res.wasVideo ? 'Video → Audio' : (res.compressed ? 'Compressed Audio' : 'Custom Audio'),
+          kind: 'file',
+          isFile: true,
+          src: res.dataUrl,
+          dur: Math.round(res.durationSec || 90),
+          bpm: 128
+        };
+      } else {
+        const url = URL.createObjectURL(f);
+        songObj = {
+          id: fid, audioId: fid, audioSize: f.size || 0,
+          name: f.name.replace(/\.[^.]+$/, '').slice(0, 32) || 'Custom Audio',
+          artist: 'Custom Audio', kind: 'file', isFile: true, src: url, dur: 90, bpm: 128
+        };
       }
-    } catch (_) {}
-    if (!dataUrl) {
-      dataUrl = await new Promise(res => {
-        const fr = new FileReader();
-        fr.onload = () => res(fr.result || '');
-        fr.onerror = () => res('');
-        fr.readAsDataURL(f);
-      });
-    }
-    if (dataUrl) {
-      loadBuilderSong({
-        id: 'file_' + Date.now().toString(36),
-        name: f.name.replace(/\.[^.]+$/, '').slice(0, 28),
-        artist: 'Custom File',
-        bpm: 128, dur,
-        isFile: true,
-        inlineAudio: dataUrl.length <= 240000 ? dataUrl : '',
-        src: dataUrl
-      });
+      modalBg.classList.add('hide');
+      await loadBuilderSong(songObj);
+    } catch (err) {
+      modalCard.innerHTML = `<h2 style="color:#ff3b5c">AUDIO ERROR</h2><p>${escHtml((err && err.message) || 'Could not load that audio/video file.')}</p><div class="modal-btns"><button class="nm-btn pri" id="ae-ok" type="button">OK</button></div>`;
+      document.getElementById('ae-ok').onclick = () => modalBg.classList.add('hide');
     }
     edFileIn.value = '';
   };
@@ -2492,7 +2504,20 @@
     document.getElementById('load-title').textContent = `🎵 ${clv.name}`;
     document.getElementById('load-sub').textContent = `${notes.length} notes · Loading audio...`;
 
-    let url = s.inlineAudio || s.src || '';
+    let url = '';
+    if ((s.audioId || s.inlineAudio) && window.UGAccount && UGAccount.promptLevelAudioDownload) {
+      try {
+        const res = await UGAccount.promptLevelAudioDownload({
+          levelName: clv.name || 'Custom Level',
+          songName: s.name || 'Custom Audio',
+          sizeBytes: s.audioSize || 0,
+          audioId: s.audioId || '',
+          inlineAudio: s.inlineAudio || ''
+        });
+        if (res && res.ok && res.dataUrl) url = res.dataUrl;
+      } catch (_) {}
+    }
+    if (!url) url = s.inlineAudio || s.src || '';
     if (!url && s.archiveId) url = await resolveSongUrl(s);
     if (!url) url = s.fallbackSrc || './audio/beatbash/lv1_monkeys.mp3';
 
@@ -2569,34 +2594,83 @@
     startCustomLevel(obj, true);
   };
 
-  async function uploadCustomLevel() {
-    const obj = buildCustomObj();
-    if (!obj.notes.length) { judgePop = { txt: 'PLACE NOTES FIRST!', col: '#ffd400', life: 1.0, sub: '' }; return; }
-    const stA = window.UGAccount ? UGAccount.getState() : {};
-    const db = window.UGAccount && UGAccount.getDb ? UGAccount.getDb() : (window.AGOrbNet && AGOrbNet.db);
-    if (!stA.signedIn || !db) {
-      modalCard.innerHTML = `<h2 style="color:#ffd400">SIGN IN REQUIRED</h2><p>Sign in to your UltimateGames account to upload NoteMaster levels!</p><div class="modal-btns"><button class="nm-btn pri" id="m-ok" type="button">OK</button></div>`;
+  async function uploadCustomLevel(overrideObj, confirmed) {
+    if (edPlaying) edTogglePlay();
+    const obj = overrideObj || buildCustomObj();
+    if (!obj || !obj.notes || !obj.notes.length) {
+      modalCard.innerHTML = `<h2 style="color:#ffd400">EMPTY LEVEL</h2><p>Place at least one note before uploading!</p><div class="modal-btns"><button class="nm-btn pri" id="m-ok" type="button">OK</button></div>`;
       modalBg.classList.remove('hide');
       document.getElementById('m-ok').onclick = () => modalBg.classList.add('hide');
       return;
     }
-    saveCurrentCustomLevel(false);
+    if (window.UGAccount && UGAccount.init) { try { await UGAccount.init(); } catch (_) {} }
+    if (window.AGOrbNet && AGOrbNet.init) { try { await AGOrbNet.init(); } catch (_) {} }
+    const stA = (window.UGAccount && UGAccount.getState) ? UGAccount.getState() : {};
+    const db = (window.UGAccount && UGAccount.getDb && UGAccount.getDb()) || (window.AGOrbNet && AGOrbNet.db);
+    if (!stA.signedIn) {
+      modalCard.innerHTML = `<h2 style="color:#ffd400">SIGN IN REQUIRED</h2><p>Sign in to your UltimateGames account to upload NoteMaster levels!</p><div class="modal-btns"><button class="nm-btn pri" id="m-signin" type="button">SIGN IN</button><button class="nm-btn" id="m-ok" type="button">CANCEL</button></div>`;
+      modalBg.classList.remove('hide');
+      document.getElementById('m-ok').onclick = () => modalBg.classList.add('hide');
+      document.getElementById('m-signin').onclick = () => {
+        modalBg.classList.add('hide');
+        if (window.UGAccount && UGAccount.openAuthModal) UGAccount.openAuthModal();
+      };
+      return;
+    }
+    if (stA.banned) {
+      modalCard.innerHTML = `<h2 style="color:#ff3b5c">ACCOUNT BANNED</h2><p>This account cannot upload levels.</p><div class="modal-btns"><button class="nm-btn" id="m-ok" type="button">OK</button></div>`;
+      modalBg.classList.remove('hide');
+      document.getElementById('m-ok').onclick = () => modalBg.classList.add('hide');
+      return;
+    }
+    if (!db) {
+      modalCard.innerHTML = `<h2 style="color:#ff3b5c">CONNECTION NOT READY</h2><p>Online sync is still starting up. Wait a moment and try again.</p><div class="modal-btns"><button class="nm-btn pri" id="m-ok" type="button">OK</button></div>`;
+      modalBg.classList.remove('hide');
+      document.getElementById('m-ok').onclick = () => modalBg.classList.add('hide');
+      return;
+    }
+
+    const shareSong = Object.assign({}, obj.song || SONGS[0]);
+    if (shareSong.src && shareSong.src.length > 160000) shareSong.src = '';
+    if (shareSong.isFile && shareSong.audioId && window.UGAccount && UGAccount.loadLevelAudio && !shareSong.inlineAudio) {
+      try {
+        const cached = await UGAccount.loadLevelAudio(shareSong.audioId);
+        if (cached && cached.length <= 160000) shareSong.inlineAudio = cached;
+      } catch (_) {}
+    }
+
+    if (!confirmed) {
+      modalCard.innerHTML = `<h2 style="color:#00e5ff">${stA.admin ? 'PUBLISH LEVEL LIVE?' : 'SUBMIT FOR ADMIN REVIEW?'}</h2><p>Upload "<b>${escHtml(obj.name)}</b>" (${obj.notes.length} notes · ♪ ${escHtml(shareSong.name || 'Song')}) to NoteMaster Online Levels?</p><div class="modal-btns"><button class="nm-btn pri" id="m-up-go" type="button">✓ YES, UPLOAD</button><button class="nm-btn" style="--c:#ff3b5c" id="m-up-no" type="button">CANCEL</button></div>`;
+      modalBg.classList.remove('hide');
+      document.getElementById('m-up-no').onclick = () => modalBg.classList.add('hide');
+      document.getElementById('m-up-go').onclick = () => uploadCustomLevel(obj, true);
+      return;
+    }
+
+    if (!overrideObj) saveCurrentCustomLevel(false);
     const id = 'nm_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
     const doc = {
-      id, name: obj.name, song: obj.song, notes: obj.notes,
+      id, name: obj.name, song: shareSong, notes: obj.notes,
       authorUid: stA.uid, authorUser: stA.user, authorDisp: stA.disp || stA.user,
+      authorVer: !!stA.verified, authorVip: !!stA.vip, authorAdm: !!stA.admin,
       status: stA.admin ? 'approved' : 'pending',
       plays: 0, t: Date.now(), createdAt: Date.now()
     };
-    await db.doc('nm_levels/' + id).set(doc).catch(() => {});
-    modalCard.innerHTML = `<h2 style="color:#2ee66b">${stA.admin ? 'PUBLISHED LIVE!' : 'SUBMITTED FOR REVIEW'}</h2><p>"<b>${escHtml(obj.name)}</b>" (${obj.notes.length} notes) has been uploaded to NoteMaster Online Levels!</p><div class="modal-btns"><button class="nm-btn pri" id="m-ok" type="button">AWESOME</button></div>`;
-    modalBg.classList.remove('hide');
-    document.getElementById('m-ok').onclick = () => modalBg.classList.add('hide');
+    try {
+      await db.doc('nm_levels/' + id).set(doc);
+      modalCard.innerHTML = `<h2 style="color:#2ee66b">${stA.admin ? 'PUBLISHED LIVE!' : 'SUBMITTED FOR REVIEW'}</h2><p>"<b>${escHtml(obj.name)}</b>" (${obj.notes.length} notes) is now uploaded to NoteMaster Online Levels!</p><div class="modal-btns"><button class="nm-btn pri" id="m-ok" type="button">AWESOME</button></div>`;
+      modalBg.classList.remove('hide');
+      document.getElementById('m-ok').onclick = () => modalBg.classList.add('hide');
+    } catch (err) {
+      modalCard.innerHTML = `<h2 style="color:#ff3b5c">UPLOAD FAILED</h2><p>${escHtml((err && err.message) || 'Could not upload right now. Please try again.')}</p><div class="modal-btns"><button class="nm-btn pri" id="m-ok" type="button">OK</button></div>`;
+      modalBg.classList.remove('hide');
+      document.getElementById('m-ok').onclick = () => modalBg.classList.add('hide');
+    }
   }
-  document.getElementById('ed-upload').onclick = uploadCustomLevel;
+  document.getElementById('ed-upload').onclick = () => uploadCustomLevel(null, false);
 
   async function adminSaveOnline(alsoAccept) {
-    const db = window.UGAccount && UGAccount.getDb ? UGAccount.getDb() : (window.AGOrbNet && AGOrbNet.db);
+    const db = (window.UGAccount && UGAccount.getDb && UGAccount.getDb()) || (window.AGOrbNet && AGOrbNet.db);
     if (!isUgAdmin() || !adminEditDoc || !db) return;
     const obj = buildCustomObj();
     const upd = Object.assign({}, adminEditDoc, {
@@ -2627,6 +2701,7 @@
         <div style="display:flex;gap:6px;flex-wrap:wrap">
           <button class="nm-btn pri" data-cplay="${cl.id}" type="button">▶ PLAY</button>
           <button class="nm-btn" data-cedit="${cl.id}" type="button">✏️ EDIT</button>
+          <button class="nm-btn" style="--c:#00e5ff" data-cup="${cl.id}" type="button">↑ UPLOAD</button>
           <button class="nm-btn" style="--c:#ff3b5c" data-cdel="${cl.id}" type="button">🗑</button>
         </div>
       </div>`).join('');
@@ -2637,6 +2712,10 @@
     customPanel.querySelectorAll('[data-cedit]').forEach(b => b.onclick = () => {
       const cl = customLevels.find(x => x.id === b.dataset.cedit);
       if (cl) openBuilder(cl, false);
+    });
+    customPanel.querySelectorAll('[data-cup]').forEach(b => b.onclick = () => {
+      const cl = customLevels.find(x => x.id === b.dataset.cup);
+      if (cl) uploadCustomLevel(cl, false);
     });
     customPanel.querySelectorAll('[data-cdel]').forEach(b => b.onclick = () => {
       const cl = customLevels.find(x => x.id === b.dataset.cdel);
@@ -2689,7 +2768,7 @@
         </div>`).join('');
     }
     onlinePanel.innerHTML = html;
-    const db = window.UGAccount && UGAccount.getDb ? UGAccount.getDb() : (window.AGOrbNet && AGOrbNet.db);
+    const db = (window.UGAccount && UGAccount.getDb && UGAccount.getDb()) || (window.AGOrbNet && AGOrbNet.db);
     onlinePanel.querySelectorAll('[data-oplay]').forEach(b => b.onclick = () => {
       const d = onlineLevels.find(x => x.id === b.dataset.oplay);
       if (!d) return;
@@ -2775,7 +2854,7 @@
   }
 
   async function mpSubmitFinalScore(finalScore, acc, mCombo) {
-    const db = window.UGAccount && UGAccount.getDb ? UGAccount.getDb() : (window.AGOrbNet && AGOrbNet.db);
+    const db = (window.UGAccount && UGAccount.getDb && UGAccount.getDb()) || (window.AGOrbNet && AGOrbNet.db);
     const me = mpMyInfo();
     if (window.AGOrbNet && AGOrbNet.broadcastTransient) {
       try { AGOrbNet.broadcastTransient('nm_m_state', { matchId: mpActiveId, uid: me.uid, name: me.name, score: finalScore, combo: mCombo, laneMask: 0, songTime, finished: true, ts: Date.now() }); } catch (_) {}
@@ -2839,7 +2918,7 @@
   }
 
   async function mpCreateMatch(specVal) {
-    const db = window.UGAccount && UGAccount.getDb ? UGAccount.getDb() : (window.AGOrbNet && AGOrbNet.db);
+    const db = (window.UGAccount && UGAccount.getDb && UGAccount.getDb()) || (window.AGOrbNet && AGOrbNet.db);
     if (!db) return;
     const me = mpMyInfo();
     let spec = { kind: 'main', songId: SONGS[0].id, diffId: selectedDiff };
@@ -2880,7 +2959,7 @@
       const rem = Math.max(0, Math.ceil((m.startAt - Date.now()) / 1000));
       if (m.status === 'active' || rem <= 0) {
         clearInterval(mpCountdownTimer); mpCountdownTimer = 0;
-        const db = window.UGAccount && UGAccount.getDb ? UGAccount.getDb() : (window.AGOrbNet && AGOrbNet.db);
+        const db = (window.UGAccount && UGAccount.getDb && UGAccount.getDb()) || (window.AGOrbNet && AGOrbNet.db);
         if (m.status === 'lobby' && m.hostUid === me.uid && db) {
           db.doc('nm_matches/' + matchId).update({ status: 'active', t: Date.now() }).catch(() => {});
         }
@@ -2901,7 +2980,7 @@
       modalBg.classList.remove('hide');
       const goBtn = document.getElementById('lob-go');
       if (goBtn) goBtn.onclick = () => {
-        const db = window.UGAccount && UGAccount.getDb ? UGAccount.getDb() : (window.AGOrbNet && AGOrbNet.db);
+        const db = (window.UGAccount && UGAccount.getDb && UGAccount.getDb()) || (window.AGOrbNet && AGOrbNet.db);
         if (db) db.doc('nm_matches/' + matchId).update({ status: 'active', startAt: Date.now(), t: Date.now() }).catch(() => {});
       };
       document.getElementById('lob-leave').onclick = () => { mpLeaveMatch(); modalBg.classList.add('hide'); };
@@ -2954,7 +3033,7 @@
       const sel = document.getElementById('mp-level-sel');
       mpCreateMatch(sel ? sel.value : '');
     };
-    const db = window.UGAccount && UGAccount.getDb ? UGAccount.getDb() : (window.AGOrbNet && AGOrbNet.db);
+    const db = (window.UGAccount && UGAccount.getDb && UGAccount.getDb()) || (window.AGOrbNet && AGOrbNet.db);
     mpPanel.querySelectorAll('[data-mjoin]').forEach(b => b.onclick = async () => {
       const m = mpMatches.find(x => x.id === b.dataset.mjoin);
       if (!m) return;
@@ -2992,7 +3071,7 @@
 
   // Subscribe to nm_levels, nm_matches, and transient live match states
   function initOnlineSync() {
-    const db = window.UGAccount && UGAccount.getDb ? UGAccount.getDb() : (window.AGOrbNet && AGOrbNet.db);
+    const db = (window.UGAccount && UGAccount.getDb && UGAccount.getDb()) || (window.AGOrbNet && AGOrbNet.db);
     if (db) {
       try {
         db.collection('nm_levels').onSnapshot(snap => {
