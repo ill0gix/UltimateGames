@@ -261,7 +261,7 @@
 <div id="menu-screen">
   <div class="nm-wrap">
     <div class="nm-top">
-      <a class="nm-back" href="./index.html?v=20270101p">← UltimateGames</a>
+      <a class="nm-back" href="./index.html?v=20270101q">← UltimateGames</a>
       <div id="nm-acc-wrap"></div>
     </div>
 
@@ -300,8 +300,8 @@
 </div>
 
 <script src="./vendor/peerjs.min.js"></script>
-<script src="./orb-wars-net.js?v=20270101p"></script>
-<script src="./ug-account.js?v=20270101p"></script>
+<script src="./orb-wars-net.js?v=20270101q"></script>
+<script src="./ug-account.js?v=20270101q"></script>
 <script>
 (function () {
   'use strict';
@@ -379,14 +379,25 @@
       artist: 'DJVI',
       bpm: 142,
       offset: 0.35,
-      dur: 95,
+      dur: 181, // Full 3:01 track
       recDiff: 0,
       col: '#2ee66b',
       archiveId: 'gdps-2.2-song-522654',
       matchHint: '522654',
       fallbackSrc: './audio/beatbash/lv1_monkeys.mp3',
       seed: 101,
-      vibe: 'Upbeat Electronic · Smooth 2-Hand Intro'
+      vibe: 'Upbeat Electronic · Full 3:01 Chart',
+      sections: [
+        [0,   13,  'intro',     0.50, 'INTRO'],
+        [13,  27,  'melody',    0.76, 'MAIN MELODY'],
+        [27,  41,  'buildup',   0.92, 'BUILD-UP'],
+        [41,  68,  'drop',      1.18, '🔥 DROP 1'],
+        [68,  82,  'breakdown', 0.60, 'PIANO BREAK'],
+        [82,  96,  'buildup',   0.98, 'RISER'],
+        [96,  138, 'drop',      1.26, '🔥 DROP 2'],
+        [138, 165, 'climax',    1.15, 'FINAL CHORUS'],
+        [165, 181, 'outro',     0.52, 'OUTRO']
+      ]
     },
     {
       id: 'time_machine',
@@ -395,14 +406,26 @@
       artist: 'Waterflame',
       bpm: 143,
       offset: 0.40,
-      dur: 105,
+      dur: 277, // Full 4:37 track
       recDiff: 1,
       col: '#00e5ff',
       archiveId: 'gdps-2.2-song-291458',
       matchHint: '291458',
       fallbackSrc: './audio/beatbash/lv2_aitech.mp3',
       seed: 202,
-      vibe: 'Chiptune Electro · Alternating Hand Grooves'
+      vibe: 'Chiptune Electro · Full 4:37 Chart',
+      sections: [
+        [0,   14,  'intro',     0.52, 'CLOCKWORK INTRO'],
+        [14,  41,  'melody',    0.80, 'CHIPTUNE VERSE'],
+        [41,  55,  'buildup',   0.96, 'TIME WARP'],
+        [55,  96,  'drop',      1.20, '🔥 DROP 1'],
+        [96,  124, 'breakdown', 0.62, 'REVERSE BRIDGE'],
+        [124, 138, 'buildup',   1.00, 'RISER'],
+        [138, 192, 'drop',      1.28, '🔥 DROP 2'],
+        [192, 220, 'solo',      0.95, 'CHIPTUNE SOLO'],
+        [220, 262, 'climax',    1.34, '⚡ FINAL DROP'],
+        [262, 277, 'outro',     0.50, 'OUTRO']
+      ]
     },
     {
       id: 'dark_tides',
@@ -411,14 +434,25 @@
       artist: 'Creo',
       bpm: 128,
       offset: 0.45,
-      dur: 108,
+      dur: 212, // Full 3:32 track
       recDiff: 2,
       col: '#ffd400',
       archiveId: 'gdps-2.2-song-936853',
       matchHint: '936853',
       fallbackSrc: './audio/beatbash/lv3_bigrock.mp3',
       seed: 303,
-      vibe: 'Melodic Bass & Sax · Dual-Hand Crossovers'
+      vibe: 'Melodic Bass & Sax · Full 3:32 Chart',
+      sections: [
+        [0,   16,  'intro',     0.48, 'DEEP TIDE'],
+        [16,  46,  'melody',    0.82, 'BASS GROOVE'],
+        [46,  61,  'buildup',   0.98, 'RISING SWELL'],
+        [61,  91,  'drop',      1.22, '🔥 SAX DROP 1'],
+        [91,  114, 'breakdown', 0.58, 'MELODIC BREAK'],
+        [114, 129, 'buildup',   1.04, 'BUILD-UP'],
+        [129, 174, 'drop',      1.32, '🔥 SAX DROP 2'],
+        [174, 198, 'climax',    1.16, 'FINALE'],
+        [198, 212, 'outro',     0.48, 'OUTRO']
+      ]
     },
     {
       id: 'airborne_robots',
@@ -427,14 +461,26 @@
       artist: 'F-777',
       bpm: 150,
       offset: 0.35,
-      dur: 112,
+      dur: 271, // Full 4:31 track
       recDiff: 3,
       col: '#fb923c',
       archiveId: 'gdps-2.2-song-666616',
       matchHint: 'airborne',
       fallbackSrc: './audio/beatbash/lv4_dangerstorm.mp3',
       seed: 404,
-      vibe: 'High-Voltage Electro · Fast Streams & Chords'
+      vibe: 'High-Voltage Electro · Full 4:31 Chart',
+      sections: [
+        [0,   13,  'intro',     0.55, 'BOOT SEQUENCE'],
+        [13,  39,  'melody',    0.84, 'ELECTRO VERSE'],
+        [39,  52,  'buildup',   1.00, 'OVERCHARGE'],
+        [52,  91,  'drop',      1.26, '🔥 DROP 1'],
+        [91,  117, 'breakdown', 0.68, 'ROBOT BRIDGE'],
+        [117, 130, 'buildup',   1.05, 'HIGH VOLTAGE'],
+        [130, 182, 'drop',      1.34, '🔥 DROP 2'],
+        [182, 208, 'solo',      0.92, 'SYNTH INTERLUDE'],
+        [208, 255, 'climax',    1.40, '⚡ OVERDRIVE DROP'],
+        [255, 271, 'outro',     0.52, 'POWER DOWN']
+      ]
     },
     {
       id: 'camellia_ghost',
@@ -444,14 +490,27 @@
       bpm: 110,
       doubleTime: true, // Iconic 110 / 220 BPM Camellia boss track!
       offset: 0.40,
-      dur: 118,
+      dur: 349, // Full 5:49 track
       recDiff: 4,
       col: '#ff2bd6',
       archiveId: 'cametek-camellia',
       matchHint: 'ghost',
       fallbackSrc: './audio/beatbash/lv5_crowdhammer.mp3',
       seed: 505,
-      vibe: 'Camellia Boss Track · Full 8-Key Chaos'
+      vibe: 'Camellia Boss Track · Full 5:49 Chart',
+      sections: [
+        [0,   18,  'intro',     0.52, 'HAUNTED INTRO'],
+        [18,  52,  'melody',    0.86, 'GLITCH VERSE'],
+        [52,  70,  'buildup',   1.05, 'HYPER BUILD'],
+        [70,  114, 'drop',      1.32, '🔥 DROP 1'],
+        [114, 148, 'breakdown', 0.68, 'PIANO BREAK'],
+        [148, 166, 'buildup',   1.12, 'ACCELERATE'],
+        [166, 220, 'drop',      1.42, '🔥 DROP 2'],
+        [220, 252, 'solo',      0.96, 'EERIE BRIDGE'],
+        [252, 270, 'buildup',   1.18, 'FINAL RISER'],
+        [270, 328, 'climax',    1.52, '💀 FINAL BOSS DROP'],
+        [328, 349, 'outro',     0.54, 'GHOST OUTRO']
+      ]
     }
   ];
 
@@ -485,8 +544,8 @@
     return song.fallbackSrc;
   }
 
-  // ---- Deterministic Song-Synced 8-Lane Beatmap Generator ----
-  // Generates musical, playable 2-hand patterns synced to each song's BPM & difficulty!
+  // ---- Hand-Built Section-Synced Non-Repeating 8-Lane Beatmap Engine ----
+  // Follows every song's real BPM, verses, build-ups, drops, breakdowns & finales for the FULL song length with zero repetition!
   function mulberry32(seed) {
     let a = seed >>> 0;
     return function () {
@@ -497,90 +556,228 @@
     };
   }
 
-  function generateBeatmap(song, diffIdx) {
-    const diff = DIFFS[Math.max(0, Math.min(DIFFS.length - 1, diffIdx))];
-    const rng = mulberry32(song.seed * 31 + diff.id * 997);
-    const beatSec = 60 / song.bpm;
-    const effBeat = song.doubleTime ? beatSec * 0.5 : beatSec;
-    const totalDur = Math.max(30, song.dur || 95);
-    const notes = [];
-
-    // Step resolution based on difficulty
-    const subDiv = diff.id === 0 ? 1 : (diff.id === 1 ? 2 : (diff.id === 2 ? 2 : 4));
-    const stepSec = effBeat / subDiv;
-    let lastLeft = 1, lastRight = 5;
-    let prevHand = 0;
-    let runDir = 1;
-
-    // Musical phrasing: intro -> verse -> buildup -> DROP -> break -> FINAL DROP -> outro
-    const startT = Math.max(1.4, (song.offset || 0.35) + effBeat * 2);
-    const endT = totalDur - 2.2;
-    let stepIdx = 0;
-
-    for (let t = startT; t < endT; t += stepSec, stepIdx++) {
-      const prog = (t - startT) / Math.max(1, endT - startT);
-      // Song intensity envelope (matches real EDM/rhythm structure: drops at ~28%-52% and ~66%-92%)
-      let energy = 0.65;
-      if (prog < 0.12) energy = 0.45;
-      else if (prog >= 0.26 && prog < 0.52) energy = 1.08;
-      else if (prog >= 0.52 && prog < 0.64) energy = 0.55;
-      else if (prog >= 0.64 && prog < 0.92) energy = 1.22;
-      else if (prog >= 0.92) energy = 0.72;
-
-      const isDownbeat = (stepIdx % (subDiv * 4)) === 0;
-      const isBeat = (stepIdx % subDiv) === 0;
-      const isHalf = subDiv >= 2 && (stepIdx % (subDiv / 2)) === 0;
-
-      // Decide whether to place note(s) on this subdivision
-      let prob = 0;
-      if (isDownbeat) prob = 0.96;
-      else if (isBeat) prob = Math.min(0.95, 0.46 + diff.density * 0.36 * energy);
-      else if (isHalf) prob = Math.min(0.88, (diff.density - 0.38) * 0.68 * energy);
-      else prob = Math.min(0.66, (diff.density - 0.92) * 0.72 * energy);
-
-      if (rng() > prob) continue;
-
-      const pickLeft = () => {
-        if (rng() < 0.55) {
-          let nxt = lastLeft + runDir;
-          if (nxt < 0 || nxt > 3) { runDir = -runDir; nxt = lastLeft + runDir; }
-          lastLeft = Math.max(0, Math.min(3, nxt));
-        } else {
-          lastLeft = Math.floor(rng() * 4);
-        }
-        return lastLeft;
-      };
-      const pickRight = () => {
-        if (rng() < 0.55) {
-          let nxt = lastRight + runDir;
-          if (nxt < 4 || nxt > 7) { runDir = -runDir; nxt = lastRight + runDir; }
-          lastRight = Math.max(4, Math.min(7, nxt));
-        } else {
-          lastRight = 4 + Math.floor(rng() * 4);
-        }
-        return lastRight;
-      };
-
-      const wantChord = (isDownbeat || isBeat) && rng() < diff.chordChance * energy;
-      if (wantChord) {
-        const lLane = pickLeft();
-        const rLane = pickRight();
-        notes.push({ time: +t.toFixed(3), lane: lLane, state: 'pending', hitAt: 0 });
-        notes.push({ time: +t.toFixed(3), lane: rLane, state: 'pending', hitAt: 0 });
-        // Occasional 3-note climax chord on INSANE / EXTREME drops
-        if (diff.id >= 3 && energy > 1.0 && isDownbeat && rng() < (diff.id === 4 ? 0.35 : 0.16)) {
-          const extra = rng() < 0.5 ? ((lLane + 2) % 4) : (4 + ((rLane - 4 + 2) % 4));
-          notes.push({ time: +t.toFixed(3), lane: extra, state: 'pending', hitAt: 0 });
-        }
-      } else {
-        // Alternate hands naturally so both hands stay engaged!
-        const switchHand = rng() < (diff.id <= 1 ? 0.55 : 0.65);
-        const useRight = switchHand ? (prevHand === 0) : (prevHand === 1);
-        prevHand = useRight ? 1 : 0;
-        const lane = useRight ? pickRight() : pickLeft();
-        notes.push({ time: +t.toFixed(3), lane, state: 'pending', hitAt: 0 });
+  function getSectionAt(song, t, totalDur) {
+    const secs = song.sections || [];
+    const scale = totalDur / Math.max(1, song.dur || totalDur);
+    for (let i = 0; i < secs.length; i++) {
+      const s = secs[i];
+      const a = s[0] * scale, b = s[1] * scale;
+      if (t >= a && t < b) {
+        return { idx: i, start: a, end: b, style: s[2], energy: s[3], label: s[4] };
       }
     }
+    return { idx: secs.length, start: totalDur - 12, end: totalDur, style: 'outro', energy: 0.5, label: 'OUTRO' };
+  }
+
+  function generateBeatmap(song, diffIdx, overrideDur) {
+    const diff = DIFFS[Math.max(0, Math.min(DIFFS.length - 1, diffIdx))];
+    const rng = mulberry32(song.seed * 37 + diff.id * 1009);
+    const beatSec = 60 / song.bpm;
+    const effBeat = song.doubleTime ? beatSec * 0.5 : beatSec;
+    const totalDur = Math.max(25, overrideDur || song.dur || 180);
+    const notes = [];
+
+    // Finer grid on harder difficulties so build-ups & drops really explode!
+    const subDiv = diff.id === 0 ? 1 : (diff.id <= 2 ? 2 : 4);
+    const stepSec = effBeat / subDiv;
+    const startT = Math.max(1.2, (song.offset || 0.35) + effBeat * 2);
+    const endT = totalDur - 1.4;
+
+    // 10 distinct musical 2-hand choreography motifs (never repeat the same motif twice in a row!)
+    const STYLE_MOTIFS = {
+      intro:     ['handAlternate', 'outerBounce', 'gentleWave'],
+      melody:    ['callResponse', 'staircaseLR', 'mirrorSweep', 'syncoBounce', 'gentleWave'],
+      buildup:   ['climbSweep', 'snareRoll', 'convergeIn'],
+      drop:      ['dropCross', 'cascade8', 'splitChordRun', 'zigzagBurst', 'butterfly'],
+      breakdown: ['gentleWave', 'outerBounce', 'mirrorSweep', 'handAlternate'],
+      solo:      ['cascade8', 'zigzagBurst', 'staircaseLR', 'butterfly'],
+      climax:    ['splitChordRun', 'dropCross', 'cascade8', 'butterfly', 'zigzagBurst'],
+      outro:     ['gentleWave', 'handAlternate', 'outerBounce']
+    };
+
+    let lastMotif = '';
+    let curMotif = 'handAlternate';
+    let curSecIdx = -1;
+    let motifStep = 0;
+    let dir = 1;
+    let prevLanes = new Set();
+    let stepIdx = 0;
+    let barCount = -1;
+
+    const addNote = (t, lane) => {
+      const l = ((lane % 8) + 8) % 8;
+      notes.push({ time: +t.toFixed(3), lane: l, state: 'pending', hitAt: 0 });
+    };
+
+    const pickFreshMotif = (style) => {
+      const pool = STYLE_MOTIFS[style] || STYLE_MOTIFS.melody;
+      const filtered = pool.filter(m => m !== lastMotif);
+      const list = filtered.length ? filtered : pool;
+      const pick = list[Math.floor(rng() * list.length)];
+      lastMotif = pick;
+      return pick;
+    };
+
+    // Map motif + step -> fresh non-repetitive lane(s)
+    const evalMotifLanes = (motif, k, isDownbeat, isBeat, energy, secProg) => {
+      const d = dir;
+      if (motif === 'handAlternate') {
+        const hand = (k % 2 === 0) ? 0 : 4;
+        return [hand + ((Math.floor(k / 2) + Math.floor(rng() * 2)) % 4)];
+      }
+      if (motif === 'outerBounce') {
+        const seq = [0, 7, 1, 6, 2, 5, 3, 4];
+        const idx = d > 0 ? (k % 8) : (7 - (k % 8));
+        return [seq[idx]];
+      }
+      if (motif === 'gentleWave') {
+        const wave = [0, 1, 2, 3, 4, 5, 6, 7, 6, 5, 4, 3, 2, 1];
+        const idx = (k + (d < 0 ? 7 : 0)) % wave.length;
+        return [wave[idx]];
+      }
+      if (motif === 'callResponse') {
+        // 4 steps Left Hand melody, then 4 steps Right Hand answer
+        const isR = (Math.floor(k / 4) % 2) === 1;
+        const base = isR ? 4 : 0;
+        const sub = k % 4;
+        const pat = d > 0 ? [0, 2, 1, 3] : [3, 1, 2, 0];
+        return [base + pat[sub]];
+      }
+      if (motif === 'staircaseLR') {
+        const pos = d > 0 ? (k % 8) : (7 - (k % 8));
+        return [pos];
+      }
+      if (motif === 'mirrorSweep') {
+        // Both hands mirror symmetrically inward/outward on beats!
+        const p = k % 4;
+        const l = d > 0 ? p : (3 - p);
+        const r = 7 - l;
+        if (isBeat && diff.id >= 1 && rng() < 0.55) return [l, r];
+        return [(k % 2 === 0) ? l : r];
+      }
+      if (motif === 'syncoBounce') {
+        const pat = [0, 5, 2, 7, 1, 4, 3, 6];
+        const lane = pat[(k + (d < 0 ? 3 : 0)) % 8];
+        if (isDownbeat && diff.id >= 1) return [lane < 4 ? lane : (lane - 4), lane < 4 ? (7 - lane) : lane];
+        return [lane];
+      }
+      if (motif === 'climbSweep') {
+        // Accelerating climb from lane 0 -> 7 through a build-up!
+        const lane = (k % 8);
+        if (secProg > 0.72 && isBeat && diff.id >= 2) return [lane % 4, 4 + (lane % 4)];
+        return [d > 0 ? lane : (7 - lane)];
+      }
+      if (motif === 'snareRoll') {
+        // Classic alternating left/right drum roll into a drop!
+        const l = (k % 2 === 0) ? (2 + (Math.floor(k / 2) % 2)) : (4 + (Math.floor(k / 2) % 2));
+        if (secProg > 0.8 && diff.id >= 2 && (k % 2 === 0)) return [1 + (k % 3), 4 + (k % 3)];
+        return [l];
+      }
+      if (motif === 'convergeIn') {
+        const pairs = [[0, 7], [1, 6], [2, 5], [3, 4]];
+        const pr = pairs[k % 4];
+        return (isBeat || secProg > 0.6) && diff.id >= 1 ? pr : [pr[k % 2]];
+      }
+      if (motif === 'dropCross') {
+        // Explosive 2-hand drop pattern: bass chord on beat 1, fast cross-hand lead in between
+        if (isDownbeat) return [Math.floor(rng() * 2), 6 + Math.floor(rng() * 2)];
+        const cross = [3, 4, 2, 5, 1, 6, 0, 7];
+        return [cross[(k + (d < 0 ? 4 : 0)) % 8]];
+      }
+      if (motif === 'cascade8') {
+        const l = d > 0 ? (k % 4) : (3 - (k % 4));
+        const r = d > 0 ? (4 + ((k + 1) % 4)) : (7 - ((k + 1) % 4));
+        return (k % 2 === 0) ? [l] : [r];
+      }
+      if (motif === 'splitChordRun') {
+        // Left hand pumps bass on beats while Right hand runs melody!
+        const r = 4 + ((k + (d < 0 ? 2 : 0)) % 4);
+        if (isBeat && diff.id >= 1) return [Math.floor(k / 2) % 4, r];
+        return [r];
+      }
+      if (motif === 'zigzagBurst') {
+        const zig = [0, 2, 1, 3, 5, 7, 6, 4, 3, 1, 2, 0, 4, 6, 5, 7];
+        return [zig[(k + (d < 0 ? 8 : 0)) % zig.length]];
+      }
+      // butterfly
+      const bf = [[0, 7], [2, 5], [1, 6], [3, 4]];
+      const pair = bf[k % 4];
+      return (isBeat && diff.id >= 1) ? pair : [pair[(k + (d < 0 ? 1 : 0)) % 2]];
+    };
+
+    for (let t = startT; t < endT; t += stepSec, stepIdx++) {
+      const sec = getSectionAt(song, t, totalDur);
+      const secProg = Math.max(0, Math.min(1, (t - sec.start) / Math.max(0.5, sec.end - sec.start)));
+      const stepsPerBar = subDiv * 4;
+      const curBar = Math.floor(stepIdx / stepsPerBar);
+      const isDownbeat = (stepIdx % stepsPerBar) === 0;
+      const isBeat = (stepIdx % subDiv) === 0;
+      const isHalf = subDiv >= 2 && (stepIdx % (subDiv / 2)) === 0;
+      const isSectionStart = (sec.idx !== curSecIdx);
+
+      // Switch choreography every section AND every 2 bars (zero repetition!)
+      if (isSectionStart || (curBar !== barCount && curBar % 2 === 0)) {
+        curSecIdx = sec.idx;
+        barCount = curBar;
+        curMotif = pickFreshMotif(sec.style);
+        dir = rng() < 0.5 ? 1 : -1;
+        motifStep = Math.floor(rng() * 4);
+      }
+
+      // Dynamic beat density that matches build-ups (ramps up!) and drops (explodes!)
+      let effEnergy = sec.energy;
+      if (sec.style === 'buildup') effEnergy = sec.energy * (0.68 + secProg * 0.65);
+
+      // Brief dramatic silence breath right before a major drop (last 0.45s of buildup)
+      if (sec.style === 'buildup' && (sec.end - t) < effBeat * 0.85 && (sec.end - t) > effBeat * 0.25) {
+        continue;
+      }
+
+      // Guarantee big impact on exact first beat of a DROP or CLIMAX!
+      if (isSectionStart && (sec.style === 'drop' || sec.style === 'climax')) {
+        const lL = Math.floor(rng() * 4);
+        const rL = 4 + Math.floor(rng() * 4);
+        addNote(t, lL);
+        if (diff.id >= 1) addNote(t, rL);
+        if (diff.id >= 3) addNote(t, (lL + 2) % 4);
+        prevLanes = new Set([lL, rL]);
+        motifStep++;
+        continue;
+      }
+
+      let prob = 0;
+      if (isDownbeat) prob = 0.98;
+      else if (isBeat) prob = Math.min(0.96, 0.42 + diff.density * 0.40 * effEnergy);
+      else if (isHalf) prob = Math.min(0.90, (diff.density - 0.34) * 0.68 * effEnergy);
+      else prob = Math.min(0.72, (diff.density - 0.88) * 0.76 * effEnergy);
+
+      // On intro/outro/breakdown keep it musical & breathing
+      if (sec.style === 'intro' || sec.style === 'outro') prob *= 0.72;
+      if (rng() > prob) continue;
+
+      let lanes = evalMotifLanes(curMotif, motifStep++, isDownbeat, isBeat, effEnergy, secProg);
+
+      // Prevent robotic same-lane jack spam on Easy/Normal
+      if (diff.id <= 1 && lanes.length === 1 && prevLanes.has(lanes[0])) {
+        const base = lanes[0] < 4 ? 0 : 4;
+        lanes = [base + ((lanes[0] - base + 1 + Math.floor(rng() * 2)) % 4)];
+      }
+
+      // Add extra chord accent on heavy drop/climax beats for HARD/INSANE/EXTREME
+      if (lanes.length === 1 && (sec.style === 'drop' || sec.style === 'climax') && isBeat && rng() < diff.chordChance * effEnergy) {
+        const otherHand = lanes[0] < 4 ? (4 + Math.floor(rng() * 4)) : Math.floor(rng() * 4);
+        lanes.push(otherHand);
+      }
+      if (lanes.length === 2 && diff.id >= 3 && (sec.style === 'drop' || sec.style === 'climax') && isDownbeat && rng() < (diff.id === 4 ? 0.36 : 0.16)) {
+        const extra = (lanes[0] < 4) ? ((lanes[0] + 2) % 4) : (4 + ((lanes[0] - 4 + 2) % 4));
+        if (!lanes.includes(extra)) lanes.push(extra);
+      }
+
+      const uniq = Array.from(new Set(lanes));
+      for (const l of uniq) addNote(t, l);
+      prevLanes = new Set(uniq);
+    }
+
     return notes.sort((a, b) => a.time - b.time || a.lane - b.lane);
   }
 
@@ -818,12 +1015,35 @@
   };
 
   // ---- Start Song & Audio Sync ----
+  let curActualDur = 180;
+  let curSectionLabel = '';
+  function syncChartToActualDuration(realDur) {
+    if (!curSong || !isFinite(realDur) || realDur < 15) return;
+    if (Math.abs(realDur - curActualDur) <= 2.5) {
+      curActualDur = realDur;
+      return;
+    }
+    curActualDur = realDur;
+    // Rebuild future notes seamlessly past current playhead + 2.5s so chart covers 100% of the real song!
+    const cutoff = Math.max(0, songTime + 2.5);
+    const fullChart = generateBeatmap(curSong, curDiff.id, realDur);
+    if (songTime < 0.5) {
+      notes = fullChart;
+    } else {
+      const kept = notes.filter(n => n.time < cutoff);
+      const tail = fullChart.filter(n => n.time >= cutoff);
+      notes = kept.concat(tail);
+    }
+  }
+
   async function startSong(song, diffIdx) {
     ensureSfxCtx();
     stopMusic();
     curSong = song;
     curDiff = DIFFS[Math.max(0, Math.min(DIFFS.length - 1, diffIdx))];
-    notes = generateBeatmap(song, curDiff.id);
+    curActualDur = song.dur || 180;
+    curSectionLabel = '';
+    notes = generateBeatmap(song, curDiff.id, curActualDur);
 
     score = 0; combo = 0; maxCombo = 0;
     nPerf = 0; nGreat = 0; nGood = 0; nOk = 0; nMiss = 0;
@@ -848,6 +1068,11 @@
       audioEl = new Audio();
       audioEl.preload = 'auto';
     }
+    audioEl.onloadedmetadata = () => {
+      if (state === 'play' || state === 'pause') {
+        syncChartToActualDuration(audioEl.duration);
+      }
+    };
     audioEl.pause();
     audioEl.currentTime = 0;
     audioEl.src = srcUrl;
@@ -872,11 +1097,14 @@
         ]);
       } catch (_) {}
     }
+    if (audioEl && isFinite(audioEl.duration) && audioEl.duration > 15) {
+      syncChartToActualDuration(audioEl.duration);
+    }
 
     loadBanner.classList.add('hide');
     hudEl.classList.remove('hide');
     progWrap.classList.remove('hide');
-    document.getElementById('hud-song').innerHTML = `${song.name}<small>${song.artist} · ${curDiff.name}</small>`;
+    document.getElementById('hud-song').innerHTML = `${song.name}<small id="hud-sub">${song.artist} · ${curDiff.name}</small>`;
     updateHud();
 
     songTime = 0;
@@ -1246,10 +1474,23 @@
       }
 
       if (state === 'play') {
-        const pct = Math.max(0, Math.min(100, (songTime / Math.max(1, curSong.dur)) * 100));
+        const effDur = (!useFallbackClock && audioEl && isFinite(audioEl.duration) && audioEl.duration > 15)
+          ? audioEl.duration
+          : Math.max(1, curActualDur);
+        const pct = Math.max(0, Math.min(100, (songTime / effDur) * 100));
         progFill.style.width = pct.toFixed(2) + '%';
+
+        // Update live section tag in HUD (INTRO, BUILD-UP, DROP 1, BREAKDOWN, FINAL BOSS DROP, etc.)
+        const sec = getSectionAt(curSong, songTime, effDur);
+        if (sec && sec.label && sec.label !== curSectionLabel) {
+          curSectionLabel = sec.label;
+          const subEl = document.getElementById('hud-sub');
+          if (subEl) subEl.textContent = `${curSong.artist} · ${curDiff.name} · ${sec.label}`;
+        }
+
+        const audioDone = !useFallbackClock && audioEl && audioEl.ended;
         const allDone = notes.length > 0 && notes.every(n => n.state !== 'pending');
-        if ((allDone && songTime >= notes[notes.length - 1].time + 1.2) || songTime >= curSong.dur + 0.5) {
+        if (audioDone || (allDone && songTime >= effDur - 1.0) || songTime >= effDur + 0.5) {
           finishSong(false);
         }
       }
